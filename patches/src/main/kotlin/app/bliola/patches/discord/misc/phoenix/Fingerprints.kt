@@ -3,7 +3,10 @@
 package app.bliola.patches.discord.misc.phoenix
 
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.StringComparisonType
+import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.string
+import com.android.tools.smali.dexlib2.Opcode
 
 /**
  * Whether a launch, push or background start runs Phoenix instead of React Native.
@@ -14,5 +17,27 @@ internal object RunsPhoenixFingerprint : Fingerprint(
     filters = listOf(
         string("launch_client"),
         string("unhealthy_phoenix_launches")
+    )
+)
+
+/**
+ * Names the calls and events of the bridge between Discord and Phoenix by id, joined in a few long strings.
+ */
+internal object BridgeNamesFingerprint : Fingerprint(
+    name = "<clinit>",
+    filters = listOf(
+        string("\nMediaTranscoder.encodeImage\n", StringComparisonType.CONTAINS),
+        fieldAccess(opcode = Opcode.SPUT_OBJECT, type = "[Ljava/lang/String;")
+    )
+)
+
+/**
+ * Names the props of the views Phoenix builds by id.
+ */
+internal object ViewPropsFingerprint : Fingerprint(
+    name = "<clinit>",
+    strings = listOf("accessibilityId", "swipeStages", "rowAccessibilityActions"),
+    filters = listOf(
+        fieldAccess(opcode = Opcode.SPUT_OBJECT, type = "[Ljava/lang/String;")
     )
 )
