@@ -10,18 +10,17 @@ plugins {
     alias(libs.plugins.animalsniffer)
 }
 
-group = "app.template"
+group = "app.bliola"
 
 patches {
-    // TODO: Update this section with your project details.
     about {
-        name = "UserXYZ Patches"
-        description = "Patches for apps I like"
-        source = "git@github.com:UserXYZ/morphe-patches.git"
-        author = "Awesome dev"
+        name = "Bliola"
+        description = "Patches for Discord's new native client"
+        source = "git@github.com:rlauuzo/bliola-patches.git"
+        author = "rlauuzo"
         contact = "na"
-        website = "na"
-        license = "GPLv3"
+        website = "https://github.com/rlauuzo/bliola-patches"
+        license = "AGPL-3.0-or-later"
     }
 }
 
