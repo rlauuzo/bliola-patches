@@ -24,7 +24,7 @@ class LoginCopyTest {
     @Test
     fun `removes the login on logout, and a late request does not bring it back`() {
         request("a")
-        request("a", path = "/api/v9/auth/logout")
+        request("a", path = "/api/v9/auth/logout?source=settings")
         request("a")
 
         assertEquals(listOf("a", null), stores)

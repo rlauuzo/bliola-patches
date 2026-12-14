@@ -12,7 +12,7 @@ internal class LoginCopy(private val store: (String?) -> Unit) {
         if (!url.startsWith("https://discord.com/api/")) return
         // A value with a scheme, such as Bearer, is an app's token and not the account's.
         val token = headers.firstOrNull { it.first.equals("Authorization", ignoreCase = true) }?.second?.takeIf { ' ' !in it } ?: return
-        if (url.endsWith("/auth/logout")) {
+        if (url.substringBefore('?').endsWith("/auth/logout")) {
             loggedOut = token
             stored = null
             store(null)
