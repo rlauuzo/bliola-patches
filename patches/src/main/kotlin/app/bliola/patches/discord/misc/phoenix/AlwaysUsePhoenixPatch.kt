@@ -3,7 +3,10 @@
 package app.bliola.patches.discord.misc.phoenix
 
 import app.bliola.patches.discord.shared.Constants.COMPATIBILITY_DISCORD
+import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
+import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.returnEarly
 import app.morphe.patches.all.misc.hex.hexPatch
 
@@ -24,6 +27,32 @@ private val unlockPhoenixAccessPatch = hexPatch(block = {
             "lib/arm64-v8a/liblibdiscord_wasm_host.so"
 })
 
+/**
+ * Phoenix's animations can produce NaN, and Discord crashes when it rounds a border width that is NaN.
+ */
+private val skipInvalidBorderWidthPatch = patch {
+    execute {
+        AnimatedValueFingerprint.method.apply {
+            val constructorIndex = AnimatedValueFingerprint.instructionMatches.last().index
+            // The new object's register is free until the instruction before its constructor creates it.
+            val (free, width) = getInstruction(constructorIndex).registersUsed
+
+            addInstructionsAtControlFlowLabel(
+                constructorIndex - 1,
+                """
+                    invoke-static { v$width }, Ljava/lang/Float;->isNaN(F)Z
+                    move-result v$free
+                    if-eqz v$free, :valid
+                    const/4 v$free, 0x0
+                    return v$free
+                    :valid
+                    nop
+                """
+            )
+        }
+    }
+}
+
 @Suppress("unused")
 val alwaysUsePhoenixPatch = patch(
     name = "Always use Phoenix",
@@ -32,7 +61,7 @@ val alwaysUsePhoenixPatch = patch(
 ) {
     compatibleWith(COMPATIBILITY_DISCORD)
 
-    dependsOn(unlockPhoenixAccessPatch)
+    dependsOn(unlockPhoenixAccessPatch, skipInvalidBorderWidthPatch)
 
     execute {
         RunsPhoenixFingerprint.method.returnEarly(true)

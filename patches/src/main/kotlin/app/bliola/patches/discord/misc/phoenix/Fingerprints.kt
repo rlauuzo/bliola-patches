@@ -5,6 +5,7 @@ package app.bliola.patches.discord.misc.phoenix
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.StringComparisonType
 import app.morphe.patcher.fieldAccess
+import app.morphe.patcher.methodCall
 import app.morphe.patcher.string
 import com.android.tools.smali.dexlib2.Opcode
 
@@ -17,6 +18,23 @@ internal object RunsPhoenixFingerprint : Fingerprint(
     filters = listOf(
         string("launch_client"),
         string("unhealthy_phoenix_launches")
+    )
+)
+
+/**
+ * Writes one animated value of a view, given as its property and the bits of a float. The call creates the
+ * write of a border width. Returns false when nothing changes.
+ */
+internal object AnimatedValueFingerprint : Fingerprint(
+    returnType = "Z",
+    parameters = listOf("Landroid/view/View;", "I", "I"),
+    filters = listOf(
+        string("paddingTop"),
+        methodCall(
+            opcode = Opcode.INVOKE_DIRECT,
+            name = "<init>",
+            parameters = listOf("F", "I", "Ljava/lang/Object;")
+        )
     )
 )
 
