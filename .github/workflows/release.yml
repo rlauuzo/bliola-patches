@@ -12,6 +12,9 @@ jobs:
       packages: write
       id-token: write
       attestations: write
+      # semantic-release looks up the released commits' pull requests and issues.
+      issues: read
+      pull-requests: read
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
