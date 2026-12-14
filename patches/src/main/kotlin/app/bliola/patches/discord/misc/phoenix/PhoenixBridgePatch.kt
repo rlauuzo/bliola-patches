@@ -22,10 +22,7 @@ private const val GUEST_RUNTIME = "${EXTENSION_PACKAGE}phoenix/GuestRuntime;"
 
 private fun guestRuntimeMethod(name: String) = Fingerprint(definingClass = GUEST_RUNTIME, name = name)
 
-/**
- * Feature patches depend on this and call [registerPhoenixFeature].
- */
-val phoenixBridgePatch = patch {
+private val phoenixBridgePatch = patch {
     compatibleWith(COMPATIBILITY_DISCORD)
 
     dependsOn(alwaysUsePhoenixPatch)
@@ -80,9 +77,19 @@ val phoenixBridgePatch = patch {
 }
 
 /**
- * Runs the static `register()` of an extension class, given as `layout/HideGiftButton`, before Phoenix starts.
+ * A patch that runs [feature] before Phoenix starts. It names a static method of the extension that takes
+ * nothing and returns nothing, as `layout/Layout;->hideQuests`.
  */
-internal fun registerPhoenixFeature(extensionClass: String) = guestRuntimeMethod("registerFeatures").method.addInstruction(
-    0,
-    "invoke-static { }, $EXTENSION_PACKAGE$extensionClass;->register()V"
-)
+internal fun phoenixFeaturePatch(name: String, description: String, feature: String, default: Boolean = true) =
+    patch(name = name, description = description, default = default) {
+        compatibleWith(COMPATIBILITY_DISCORD)
+
+        dependsOn(phoenixBridgePatch)
+
+        execute {
+            guestRuntimeMethod("registerFeatures").method.addInstruction(
+                0,
+                "invoke-static { }, $EXTENSION_PACKAGE$feature()V"
+            )
+        }
+    }
