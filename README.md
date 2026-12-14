@@ -15,9 +15,11 @@ Click the button below, or manually add this repo url to Morphe Manager: https:/
 ## Patches list
 
 <!-- PATCHES_START -->
+> **[v1.0.0-dev.1](https://github.com/rlauuzo/bliola-patches/releases/tag/v1.0.0-dev.1)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`dev`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**3 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
 
-The list appears here with the first release.
-
+| # | App | Patches | Version | Package |
+|---|---|---|---|---|
+| 1 | [**Discord**](PATCHES.md#discord-comdiscord) | 3 | `357.17 - Stable` | [`com.discord`](https://play.google.com/store/apps/details?id=com.discord) |
 <!-- PATCHES_END -->
 
 ## Building locally
