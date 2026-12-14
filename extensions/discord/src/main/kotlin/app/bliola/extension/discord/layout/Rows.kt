@@ -22,7 +22,7 @@ private val hiddenRows = mutableListOf<ViewMatch>()
 /** Whether this list hides every row from [first] on. */
 private fun View.hidesRowsFrom(first: View?): Boolean {
     val hidden = hiddenRows.flatMap(::findAll).mapTo(HashSet()) { it.id }
-    return generateSequence(first) { it.next }.filter { it.role == "button" }.all { it.id in hidden }
+    return generateSequence(first) { it.next }.filter { it.role == "button" || it.role == "switch" }.all { it.id in hidden }
 }
 
 /**
