@@ -1,5 +1,6 @@
 [versions]
 morphe-patcher = "2.9.0"
+morphe-patches-library = "2.4.1"
 #noinspection GradleDependency
 smali = "a68ae1212f"
 gson = "2.15.0"
@@ -12,6 +13,7 @@ android-api-signature = { module = "com.toasttab.android:gummy-bears-api-26", ve
 # Gradle plugins adds the dependency during build, this declaration is here only for dependabot to provide updates.
 #noinspection UnusedVersionCatalogEntry
 morphe-patcher = { module = "io.github.morpheapp:morphe-patcher", version.ref = "morphe-patcher" }
+morphe-patches-library = { module = "io.github.morpheapp:morphe-patches-library", version.ref = "morphe-patches-library" }
 
 [plugins]
 animalsniffer = { id = "ru.vyarus.animalsniffer", version.ref = "animalsniffer" }
