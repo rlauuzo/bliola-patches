@@ -56,6 +56,7 @@ object GuestRuntime {
     private fun create(bridge: WasmRuntime.Bridge, create: (WasmRuntime.Bridge) -> Long): Long {
         if (!Phoenix.installed) {
             Phoenix.install(bridgeNames(), viewProps())
+            handleGatewayFrames()
             registerFeatures()
         }
         Views.reset()

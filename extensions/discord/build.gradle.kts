@@ -25,4 +25,6 @@ dependencies {
     implementation("app.reseam:phoenix-runtime:0.1.3")
 
     testImplementation(kotlin("test-junit"))
+    // Android has org.json, but unit tests get only stubs of it.
+    testImplementation("org.json:json:20240303")
 }
