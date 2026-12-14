@@ -1,3 +1,13 @@
+## [1.0.0-dev.2](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.1...v1.0.0-dev.2) (2026-12-14)
+
+### ✨ New Features
+
+* **Discord:** Add patches to hide quests, Nitro, the Shop and message extras ([1bfcf79](https://github.com/rlauuzo/bliola-patches/commit/1bfcf79c2af7544ea962f531a14e4aca8daff096))
+
+### 🐛 Bug Fixes
+
+* **Discord - Always use Phoenix:** Skip invalid border widths ([e37471c](https://github.com/rlauuzo/bliola-patches/commit/e37471cc0df83f4cb2b05562cebe554f52a4b47c))
+
 ## 1.0.0-dev.1 (2026-12-14)
 
 ### ✨ New Features
