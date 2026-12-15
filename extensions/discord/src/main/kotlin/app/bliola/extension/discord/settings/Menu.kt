@@ -96,6 +96,7 @@ internal class Menu(activity: Activity, private val board: SwitchBoard, private 
 
     /** Call it when a restart switch changes. The restart button shows while a feature waits, and turns once each time. */
     private fun showRestart() {
+        if (!restart.isEnabled) return
         restart.visibility = if (board.pendingRestart) View.VISIBLE else View.INVISIBLE
         if (board.pendingRestart) {
             restart.rotation = -180f

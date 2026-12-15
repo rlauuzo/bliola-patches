@@ -29,7 +29,7 @@ private val GEAR = icon("ic_mana_settings")
 private lateinit var application: Application
 private lateinit var preferences: SharedPreferences
 private val main = Handler(Looper.getMainLooper())
-private var menuOpen = false
+private var menuHost: Activity? = null
 
 private val board = SwitchBoard(
     read = { key -> if (preferences.contains(key)) preferences.getBoolean(key, false) else null },
@@ -79,9 +79,9 @@ fun addEntry() {
         val theme = Theme.of(button.ancestors.map { it.background }.toList(), night)
         main.post {
             val activity = Foreground.activity ?: return@post
-            if (menuOpen) return@post
-            Menu(activity, board, theme).show { menuOpen = false }
-            menuOpen = true
+            if (menuHost != null) return@post
+            Menu(activity, board, theme).show { menuHost = null }
+            menuHost = activity
         }
         // The copy keeps the press of Discord's settings button, which would open them over the menu.
         false
@@ -109,5 +109,7 @@ private object Foreground : Application.ActivityLifecycleCallbacks {
 
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
 
-    override fun onActivityDestroyed(activity: Activity) {}
+    override fun onActivityDestroyed(activity: Activity) {
+        if (menuHost === activity) menuHost = null
+    }
 }
