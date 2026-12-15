@@ -35,6 +35,8 @@ internal object AppIcons {
     internal var confirmed: String? = null
 
     private var latestRequest = 0
+    private var confirmedToken = 0
+    private val pending = LinkedHashMap<Int, String>()
     private val label = view { child(TEXT) }
     private val content = AppIconRow.part(view { child(label) })
     private val radio = AppIconRow.part(view { follows(label) })
@@ -66,23 +68,32 @@ internal object AppIcons {
         apply: ((String?) -> Unit) -> Unit
     ) {
         val token = ++latestRequest
+        pending[token] = id
         chosen = id
         refresh()
         apply { error ->
+            pending.remove(token)
             if (error == null) {
-                confirmed = id
+                if (token >= confirmedToken) {
+                    confirmedToken = token
+                    confirmed = id
+                }
             } else {
                 onError(error)
-                if (latestRequest == token) {
-                    chosen = confirmed
-                    refresh()
-                }
+            }
+            val newestPending = pending.entries.lastOrNull()?.takeIf { it.key > confirmedToken }?.value
+            val next = newestPending ?: confirmed
+            if (chosen != next) {
+                chosen = next
+                refresh()
             }
         }
     }
 
     internal fun onCurrentReply(currentId: WireValue?, setId: (WireValue) -> Unit) {
         val current = (currentId as? WireValue.Bytes)?.string() ?: return
+        pending.clear()
+        confirmedToken = latestRequest
         chosen = current
         confirmed = current
         setId(wire(DEFAULT_ICON))

@@ -122,6 +122,28 @@ class PremiumTest {
         finishC("missing C")
         assertEquals("IconB", AppIcons.chosen)
         assertEquals("IconB", AppIcons.confirmed)
+
+        // Out-of-order completion: starting at IconB, select C then D; D fails first, then C succeeds -> radio lands on C.
+        lateinit var finishD: (String?) -> Unit
+        val refreshesBefore = refreshes
+        AppIcons.select("IconC", refresh = { refreshes++ }) { finishC = it }
+        AppIcons.select("IconD", refresh = { refreshes++ }) { finishD = it }
+        finishD("missing D")
+        assertEquals("IconC", AppIcons.chosen)
+        assertEquals(refreshesBefore + 3, refreshes)
+        finishC(null)
+        assertEquals("IconC", AppIcons.chosen)
+        assertEquals("IconC", AppIcons.confirmed)
+
+        // Out-of-order completion where newer D succeeds before older C finishes -> stays on D.
+        AppIcons.select("IconE", refresh = { refreshes++ }) { finishC = it }
+        AppIcons.select("IconF", refresh = { refreshes++ }) { finishD = it }
+        finishD(null)
+        assertEquals("IconF", AppIcons.chosen)
+        assertEquals("IconF", AppIcons.confirmed)
+        finishC(null)
+        assertEquals("IconF", AppIcons.chosen)
+        assertEquals("IconF", AppIcons.confirmed)
     }
 
     @Test
