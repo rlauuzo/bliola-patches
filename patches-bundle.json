@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-15T15:03:19",
-  "description": "## [1.0.0-dev.6](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.5...v1.0.0-dev.6) (2026-12-15)\n\n### ✨ New Features\n\n* **Discord:** Add `Share media as file` patch ([4521eef](https://github.com/rlauuzo/bliola-patches/commit/4521eefc15b93282d7c6bd76970639eae9c9fe11))",
-  "download_url": "https://github.com/rlauuzo/bliola-patches/releases/download/v1.0.0-dev.6/patches-1.0.0-dev.6.mpp",
+  "created_at": "2026-12-15T15:41:03",
+  "description": "## [1.0.0-dev.7](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.6...v1.0.0-dev.7) (2026-12-15)\n\n### ✨ New Features\n\n* **Discord:** Group switchable layout patches ([0e38991](https://github.com/rlauuzo/bliola-patches/commit/0e3899146a1aa1d0a6d11b436c6bfddd899e1d00))",
+  "download_url": "https://github.com/rlauuzo/bliola-patches/releases/download/v1.0.0-dev.7/patches-1.0.0-dev.7.mpp",
   "signature_download_url": "",
-  "version": "1.0.0-dev.6"
+  "version": "1.0.0-dev.7"
 }
