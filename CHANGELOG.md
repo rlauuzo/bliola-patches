@@ -1,3 +1,15 @@
+## [1.0.0-dev.3](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.2...v1.0.0-dev.3) (2026-12-15)
+
+### ✨ New Features
+
+* **Discord - Fix sharing with Phoenix:** Open the channel shared to ([5ac7b69](https://github.com/rlauuzo/bliola-patches/commit/5ac7b6953681e9aff81e65b2779a96e4657c36c4))
+* **Discord:** Add `Fix sharing with Phoenix` patch ([22d409a](https://github.com/rlauuzo/bliola-patches/commit/22d409a5e914c72c0861f8495c7a3d31b5d38303))
+* **Discord:** Add `Hide Phoenix switches` patch ([5e23793](https://github.com/rlauuzo/bliola-patches/commit/5e23793370d7ce734246db9687c8f826b2b85b82))
+
+### 🐛 Bug Fixes
+
+* **Discord - Fix sharing with Phoenix:** Remove the login whatever the logout request's parameters ([27e1988](https://github.com/rlauuzo/bliola-patches/commit/27e1988032c974db1ea75e6f4df15184095d9778))
+
 ## [1.0.0-dev.2](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.1...v1.0.0-dev.2) (2026-12-14)
 
 ### ✨ New Features

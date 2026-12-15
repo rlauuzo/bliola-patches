@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v1.0.0-dev.2** (`dev`) · **10 patches** across **1 app** · back to [README](README.md)
+> Generated from `patches-list.json` — **v1.0.0-dev.3** (`dev`) · **12 patches** across **1 app** · back to [README](README.md)
 
 ---
 
@@ -11,7 +11,9 @@
 | Patch | Details |
 |---|---|
 | **Always use Phoenix** | Always starts Phoenix, Discord's new native client, including on accounts without access to it. This patch requires an arm64-v8a device. |
+| **Fix sharing with Phoenix** | Loads your channels when you share to Discord, and opens the one you shared to. Discord's share page does not use Phoenix, so this keeps a second copy of your login in the app's private storage until you log out. |
 | **Hide Nitro buttons** | Hides the Nitro buttons in settings and on your profile. |
+| **Hide Phoenix switches** | Hides the settings that switch back to the old app, as they do nothing with Always use Phoenix. |
 | **Hide Shop buttons** | Hides the Shop buttons in settings and on your profile. |
 | **Hide activity invites** | Hides invites to activities and games on messages. |
 | **Hide gift button** | Hides the gift button next to the message box. |
