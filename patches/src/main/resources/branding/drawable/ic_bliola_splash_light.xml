@@ -3,11 +3,11 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="120dp"
     android:height="120dp"
-    android:viewportWidth="400"
-    android:viewportHeight="400">
+    android:viewportWidth="340"
+    android:viewportHeight="340">
     <group
-        android:translateX="-56"
-        android:translateY="-56">
+        android:translateX="-86"
+        android:translateY="-82.5">
         <path
             android:fillColor="#FF000000"
             android:fillType="evenOdd"
