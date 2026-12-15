@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v1.0.0-dev.5** (`dev`) · **12 patches** across **1 app** · back to [README](README.md)
+> Generated from `patches-list.json` — **v1.0.0-dev.6** (`dev`) · **13 patches** across **1 app** · back to [README](README.md)
 
 ---
 
@@ -22,5 +22,6 @@
 | **Hide quests** | Hides quests and their buttons in settings and on your profile. |
 | **Hide reactions** | Hides the reactions on messages. |
 | **Hide reply previews** | Shows replies as plain messages, without the message they reply to. |
+| **Share media as file** | Sends the picture or video itself, not its link, when you share from the full-screen viewer. Discord is still testing this feature. |
 
 ---

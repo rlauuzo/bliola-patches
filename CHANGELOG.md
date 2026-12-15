@@ -1,3 +1,9 @@
+## [1.0.0-dev.6](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.5...v1.0.0-dev.6) (2026-12-15)
+
+### ✨ New Features
+
+* **Discord:** Add `Share media as file` patch ([4521eef](https://github.com/rlauuzo/bliola-patches/commit/4521eefc15b93282d7c6bd76970639eae9c9fe11))
+
 ## [1.0.0-dev.5](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.4...v1.0.0-dev.5) (2026-12-15)
 
 ### 🐛 Bug Fixes
