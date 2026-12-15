@@ -16,7 +16,7 @@ class GuestPostersTest {
 
         val poster = GuestPoster(
             post = { queue += it },
-            dispatch = { handle, frame -> dispatched += handle to frame },
+            nativeDispatch = { handle, frame -> dispatched += handle to frame },
             invoke = { invoked += it },
             applyOps = { rendered += it }
         )

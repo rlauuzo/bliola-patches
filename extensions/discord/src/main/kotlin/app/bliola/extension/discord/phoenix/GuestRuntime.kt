@@ -64,7 +64,7 @@ object GuestRuntime {
         val handler = Handler(Looper.myLooper()!!)
         val created = GuestPoster(
             post = { task -> handler.post(task) },
-            dispatch = { handle, frame -> WasmRuntime.nativeDispatch(handle, frame) },
+            nativeDispatch = { handle, frame -> WasmRuntime.nativeDispatch(handle, frame) },
             invoke = { frame -> bridge.invoke(frame) },
             applyOps = { ops ->
                 val edited = Views.render(ops, ops.size)
@@ -96,7 +96,7 @@ internal class GuestPosters {
 /** Posts our own frames on the guest's thread, as Phoenix must not be entered from inside its own calls. */
 internal class GuestPoster(
     private val post: (() -> Unit) -> Unit,
-    private val dispatch: (Long, ByteArray) -> Unit,
+    private val nativeDispatch: (Long, ByteArray) -> Unit,
     private val invoke: (ByteArray) -> Unit,
     private val applyOps: (ByteArray) -> Unit
 ) {
@@ -104,7 +104,7 @@ internal class GuestPoster(
     @Volatile
     var handle = 0L
 
-    fun dispatch(frame: ByteArray) = enqueue { active -> dispatch(active, frame) }
+    fun dispatch(frame: ByteArray) = enqueue { active -> nativeDispatch(active, frame) }
 
     fun call(frame: ByteArray) = enqueue { invoke(frame) }
 
