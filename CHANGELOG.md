@@ -1,3 +1,9 @@
+## [1.0.0-dev.7](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.6...v1.0.0-dev.7) (2026-12-15)
+
+### ✨ New Features
+
+* **Discord:** Group switchable layout patches ([0e38991](https://github.com/rlauuzo/bliola-patches/commit/0e3899146a1aa1d0a6d11b436c6bfddd899e1d00))
+
 ## [1.0.0-dev.6](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.5...v1.0.0-dev.6) (2026-12-15)
 
 ### ✨ New Features
