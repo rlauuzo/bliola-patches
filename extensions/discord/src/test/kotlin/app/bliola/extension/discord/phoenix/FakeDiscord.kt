@@ -11,7 +11,7 @@ import kotlin.test.assertNotNull
 import org.json.JSONObject
 
 /** Result of sending a Phoenix [Networking.Request] through the bridge. */
-internal data class RequestResult(val forwarded: Boolean, val reply: Http?)
+internal data class RequestResult(val forwarded: Boolean, val reply: Http?, val forwardedBody: JSONObject? = null)
 
 /** Discord's side of the bridge. A process has one Phoenix, so the test classes share it and its features. */
 internal object FakeDiscord {
@@ -49,21 +49,23 @@ internal object FakeDiscord {
         var replyFrame: ByteArray? = null
         Phoenix.connect(enqueue = { replyFrame = it }, call = { call = it })
         Host.call(Networking.Request, Networking.Request(7, method, url, emptyList(), payload = payload.toByteArray()))
-        val forwarded = Host.invoke(assertNotNull(call)) != null
+        val invoked = Host.invoke(assertNotNull(call))
+        val forwarded = invoked != null
+        val forwardedBody = invoked?.let(::jsonOrNull)
         val reply = replyFrame?.let { frame ->
             lastHttp = null
             deliver(frame)
             lastHttp
         }
-        return RequestResult(forwarded, reply)
+        return RequestResult(forwarded, reply, forwardedBody)
     }
 
     /** The body Phoenix gets when the server answers its request of [url] with [body]. */
-    fun response(url: String, body: String): JSONObject {
+    fun response(url: String, body: String, method: String = "GET", requestBody: String = ""): JSONObject {
         lateinit var request: ByteArray
         lateinit var response: ByteArray
         Phoenix.connect(enqueue = { response = it }, call = { request = it })
-        Host.call(Networking.Request, Networking.Request(7, "GET", url, emptyList(), payload = byteArrayOf()))
+        Host.call(Networking.Request, Networking.Request(7, method, url, emptyList(), payload = requestBody.toByteArray()))
         Host.invoke(request)
         Host.send(Http(id = 7, status = 200, payload = body.toByteArray()))
         return json(deliver(response))
@@ -72,5 +74,11 @@ internal object FakeDiscord {
     private fun json(delivered: ByteArray?): JSONObject {
         val text = assertNotNull(delivered).decodeToString()
         return JSONObject(text.substring(text.indexOf('{')))
+    }
+
+    private fun jsonOrNull(bytes: ByteArray): JSONObject? {
+        val text = bytes.decodeToString()
+        val start = text.indexOf('{')
+        return if (start >= 0) runCatching { JSONObject(text.substring(start)) }.getOrNull() else null
     }
 }

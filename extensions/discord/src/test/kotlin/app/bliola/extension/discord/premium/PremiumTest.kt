@@ -10,10 +10,13 @@ import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.string
 import app.reseam.discord.phoenix.wire
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.json.JSONObject
 import org.junit.BeforeClass
 
 class PremiumTest {
@@ -179,6 +182,275 @@ class PremiumTest {
         assertNull(formatStickerLink("lottie", "https://media.discordapp.net/stickers/789.json?size=160"))
         assertNull(formatStickerLink("missing", null))
     }
+
+    @Test
+    fun `keeps Nitro client themes locally when sync across clients is enabled`() {
+        val persisted = mutableMapOf<String, String>()
+        LocalThemes.resetForTest()
+        LocalThemes.readPersisted = persisted::get
+        LocalThemes.writePersisted = { key, value ->
+            if (value == null) persisted.remove(key) else persisted[key] = value
+        }
+
+        val versions = messageField(1, listOf(varintField(3, 42)))
+        val baseServerProto = encodeBase64(
+            protoMessage(listOf(versions, messageField(13, listOf(varintField(1, 1)))))
+        )
+        // Initial READY for a free user: no Nitro client theme yet.
+        val ready1 = FakeDiscord.received(
+            "READY",
+            """{"user":{"id":"u1","perks":{"active_perks_bitmask":[0]}},"user_settings_proto":"$baseServerProto"}"""
+        )
+        assertNull(clientThemeOf(ready1.getString("user_settings_proto")))
+
+        // Selecting a Light Nitro gradient sends theme=2 + client_theme_settings(preset=15).
+        val gradient15 = protoMessage(listOf(messageField(2, listOf(varintField(1, 15)))))
+        val patchPayload = encodeBase64(
+            protoMessage(
+                listOf(
+                    messageField(
+                        13,
+                        listOf(
+                            varintField(1, 2),
+                            ProtoField(3, WIRE_LENGTH_DELIMITED, gradient15)
+                        )
+                    )
+                )
+            )
+        )
+        val forwarded = FakeDiscord.request(
+            "PATCH",
+            "https://discord.com/api/v9/users/@me/settings-proto/1",
+            """{"settings":"$patchPayload"}"""
+        )
+        assertTrue(forwarded.forwarded)
+        val sentSettings = assertNotNull(forwarded.forwardedBody).getString("settings")
+        // Outgoing PATCH keeps theme=2 but strips client_theme_settings so Discord accepts it.
+        assertEquals(2L, themeOf(sentSettings))
+        assertNull(clientThemeOf(sentSettings))
+        assertEquals(encodeBase64(gradient15), persisted["local_theme_u1"])
+
+        // Server answers with the stripped proto; onResponse re-injects the local Nitro theme.
+        val serverLightProto = encodeBase64(
+            protoMessage(listOf(versions, messageField(13, listOf(varintField(1, 2)))))
+        )
+        val patchResponse = FakeDiscord.response(
+            "https://discord.com/api/v9/users/@me/settings-proto/1",
+            """{"settings":"$serverLightProto"}""",
+            method = "PATCH",
+            requestBody = """{"settings":"$patchPayload"}"""
+        )
+        assertContentEquals(gradient15, clientThemeOf(patchResponse.getString("settings")))
+        assertEquals(2L, themeOf(patchResponse.getString("settings")))
+
+        // Gateway USER_SETTINGS_PROTO_UPDATE (full and partial with appearance) also re-injects it.
+        val fullUpdate = FakeDiscord.received(
+            "USER_SETTINGS_PROTO_UPDATE",
+            """{"settings":{"type":1,"proto":"$serverLightProto"},"partial":false}"""
+        )
+        assertContentEquals(gradient15, clientThemeOf(fullUpdate.getJSONObject("settings").getString("proto")))
+
+        // GetUserSettingsProto also re-injects it.
+        val fetched = FakeDiscord.response(
+            "https://discord.com/api/v9/users/@me/settings-proto/1",
+            """{"settings":"$serverLightProto"}"""
+        )
+        assertContentEquals(gradient15, clientThemeOf(fetched.getString("settings")))
+
+        // Simulated restart: memory cleared, READY arrives from Discord without client_theme_settings.
+        LocalThemes.resetForTest()
+        val readyAfterRestart = FakeDiscord.received(
+            "READY",
+            """{"user":{"id":"u1","perks":{"active_perks_bitmask":[0]}},"user_settings_proto":"$serverLightProto"}"""
+        )
+        assertContentEquals(gradient15, clientThemeOf(readyAfterRestart.getString("user_settings_proto")))
+    }
+
+    @Test
+    fun `answers client-theme-only proto patches locally, keeps theme across unrelated edits, and clears on base theme`() {
+        val persisted = mutableMapOf<String, String>()
+        LocalThemes.resetForTest()
+        LocalThemes.readPersisted = persisted::get
+        LocalThemes.writePersisted = { key, value ->
+            if (value == null) persisted.remove(key) else persisted[key] = value
+        }
+
+        val versions = messageField(1, listOf(varintField(3, 9)))
+        val serverDarkProto = encodeBase64(
+            protoMessage(listOf(versions, messageField(13, listOf(varintField(1, 1)))))
+        )
+        FakeDiscord.received(
+            "READY",
+            """{"user":{"id":"u2","perks":{"active_perks_bitmask":[0]}},"user_settings_proto":"$serverDarkProto"}"""
+        )
+
+        // Changing only client_theme_settings leaves nothing for Discord; answered locally with 200 OK.
+        val gradient20 = protoMessage(listOf(messageField(2, listOf(varintField(1, 20)))))
+        val clientThemeOnly = encodeBase64(
+            protoMessage(listOf(messageField(13, listOf(ProtoField(3, WIRE_LENGTH_DELIMITED, gradient20)))))
+        )
+        val localResult = FakeDiscord.request(
+            "PATCH",
+            "https://discord.com/api/v9/users/@me/settings-proto/1",
+            """{"settings":"$clientThemeOnly"}"""
+        )
+        assertFalse(localResult.forwarded)
+        val reply = assertNotNull(localResult.reply)
+        assertEquals(200, reply.status)
+        val replyJson = JSONObject(reply.payload.decodeToString())
+        assertFalse(replyJson.getBoolean("out_of_date"))
+        assertContentEquals(gradient20, clientThemeOf(replyJson.getString("settings")))
+        assertEquals(1L, themeOf(replyJson.getString("settings")))
+
+        // Toggling an unrelated AppearanceSettings field (developer_mode = field 2) keeps the saved theme,
+        // and a partial USER_SETTINGS_PROTO_UPDATE carrying only developer_mode preserves appearance.theme.
+        val devModePatch = encodeBase64(protoMessage(listOf(messageField(13, listOf(varintField(2, 1))))))
+        val devModeResult = FakeDiscord.request(
+            "PATCH",
+            "https://discord.com/api/v9/users/@me/settings-proto/1",
+            """{"settings":"$devModePatch"}"""
+        )
+        assertTrue(devModeResult.forwarded)
+        assertEquals(encodeBase64(gradient20), persisted["local_theme_u2"])
+
+        val partialDevMode = FakeDiscord.received(
+            "USER_SETTINGS_PROTO_UPDATE",
+            """{"settings":{"type":1,"proto":"$devModePatch"},"partial":true}"""
+        )
+        assertContentEquals(gradient20, clientThemeOf(partialDevMode.getJSONObject("settings").getString("proto")))
+
+        // A subsequent gradient-only PATCH answered locally must still carry theme=1 from before the partial update.
+        val gradient21 = protoMessage(listOf(messageField(2, listOf(varintField(1, 21)))))
+        val clientTheme21 = encodeBase64(
+            protoMessage(listOf(messageField(13, listOf(ProtoField(3, WIRE_LENGTH_DELIMITED, gradient21)))))
+        )
+        var writes = 0
+        LocalThemes.writePersisted = { key, value ->
+            writes++
+            if (value == null) persisted.remove(key) else persisted[key] = value
+        }
+        val localResult21 = FakeDiscord.request(
+            "PATCH",
+            "https://discord.com/api/v9/users/@me/settings-proto/1",
+            """{"settings":"$clientTheme21"}"""
+        )
+        assertFalse(localResult21.forwarded)
+        val reply21 = JSONObject(assertNotNull(localResult21.reply).payload.decodeToString()).getString("settings")
+        assertContentEquals(gradient21, clientThemeOf(reply21))
+        assertEquals(1L, themeOf(reply21))
+        assertEquals(1, writes)
+
+        // Sending the exact same gradient again skips redundant synchronous preference commits.
+        FakeDiscord.request(
+            "PATCH",
+            "https://discord.com/api/v9/users/@me/settings-proto/1",
+            """{"settings":"$clientTheme21"}"""
+        )
+        assertEquals(1, writes)
+
+        // Switching back to a regular theme (empty client_theme_settings) clears the saved local theme.
+        val clearPatch = encodeBase64(
+            protoMessage(
+                listOf(
+                    messageField(
+                        13,
+                        listOf(
+                            varintField(1, 1),
+                            ProtoField(3, WIRE_LENGTH_DELIMITED, byteArrayOf())
+                        )
+                    )
+                )
+            )
+        )
+        val cleared = FakeDiscord.request(
+            "PATCH",
+            "https://discord.com/api/v9/users/@me/settings-proto/1",
+            """{"settings":"$clearPatch"}"""
+        )
+        assertTrue(cleared.forwarded)
+        assertNull(persisted["local_theme_u2"])
+        val afterClear = FakeDiscord.response(
+            "https://discord.com/api/v9/users/@me/settings-proto/1",
+            """{"settings":"$serverDarkProto"}"""
+        )
+        assertNull(clientThemeOf(afterClear.getString("settings")))
+
+        // Setting a theme again and clearing via base theme alone (without field 3) also clears it.
+        FakeDiscord.request(
+            "PATCH",
+            "https://discord.com/api/v9/users/@me/settings-proto/1",
+            """{"settings":"$clientThemeOnly"}"""
+        )
+        assertNotNull(persisted["local_theme_u2"])
+        val baseThemeOnly = encodeBase64(protoMessage(listOf(messageField(13, listOf(varintField(1, 4))))))
+        FakeDiscord.request(
+            "PATCH",
+            "https://discord.com/api/v9/users/@me/settings-proto/1",
+            """{"settings":"$baseThemeOnly"}"""
+        )
+        assertNull(persisted["local_theme_u2"])
+    }
+
+    @Test
+    fun `leaves native theme sync untouched for accounts that already have real Nitro`() {
+        val persisted = mutableMapOf<String, String>()
+        LocalThemes.resetForTest()
+        LocalThemes.readPersisted = persisted::get
+        LocalThemes.writePersisted = { key, value ->
+            if (value == null) persisted.remove(key) else persisted[key] = value
+        }
+
+        val realNitroMask = 1L shl LocalNitro.CLIENT_THEMES
+        val serverDarkProto = encodeBase64(protoMessage(listOf(messageField(13, listOf(varintField(1, 1))))))
+        FakeDiscord.received(
+            "READY",
+            """{"user":{"id":"nitro","perks":{"active_perks_bitmask":[$realNitroMask]}},"user_settings_proto":"$serverDarkProto"}"""
+        )
+
+        val gradient15 = protoMessage(listOf(messageField(2, listOf(varintField(1, 15)))))
+        val patchPayload = encodeBase64(
+            protoMessage(listOf(messageField(13, listOf(ProtoField(3, WIRE_LENGTH_DELIMITED, gradient15)))))
+        )
+        val forwarded = FakeDiscord.request(
+            "PATCH",
+            "https://discord.com/api/v9/users/@me/settings-proto/1",
+            """{"settings":"$patchPayload"}"""
+        )
+        assertTrue(forwarded.forwarded)
+        assertContentEquals(gradient15, clientThemeOf(assertNotNull(forwarded.forwardedBody).getString("settings")))
+        assertTrue(persisted.isEmpty())
+    }
+
+    @Test
+    fun `round-trips base64 and protobuf messages`() {
+        for (len in 0..16) {
+            val bytes = ByteArray(len) { (it * 37 + 13).toByte() }
+            assertContentEquals(bytes, decodeBase64(encodeBase64(bytes)))
+        }
+    }
+
+    private fun varintField(number: Int, value: Long): ProtoField {
+        val out = java.io.ByteArrayOutputStream()
+        var rest = value
+        while (rest and 0x7FL.inv() != 0L) {
+            out.write(((rest and 0x7F) or 0x80).toInt())
+            rest = rest ushr 7
+        }
+        out.write(rest.toInt())
+        return ProtoField(number, WIRE_VARINT, out.toByteArray())
+    }
+
+    private fun appearanceFields(encoded: String): List<ProtoField> =
+        protoFields(decodeBase64(encoded))
+            .filter { it.number == 13 && it.type == WIRE_LENGTH_DELIMITED }
+            .flatMap { protoFields(it.value) }
+
+    private fun clientThemeOf(encoded: String): ByteArray? =
+        appearanceFields(encoded).lastOrNull { it.number == 3 && it.type == WIRE_LENGTH_DELIMITED }?.value
+
+    private fun themeOf(encoded: String): Long? =
+        appearanceFields(encoded).lastOrNull { it.number == 1 && it.type == WIRE_VARINT }?.value
+            ?.foldIndexed(0L) { i, sum, b -> sum or ((b.toLong() and 0x7F) shl (7 * i)) }
 
     companion object {
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })

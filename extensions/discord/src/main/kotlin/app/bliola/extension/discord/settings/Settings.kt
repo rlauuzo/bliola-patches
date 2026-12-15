@@ -51,6 +51,16 @@ fun attach(app: Application) {
 /** Whether the switch for [key] was enabled at launch, safe to call before Phoenix starts. */
 fun enabledAtLaunch(key: String, default: Boolean): Boolean = board.launched(key, default)
 
+/** Reads a persisted feature value from Bliola's preferences, or null before [attach]. */
+internal fun readString(key: String): String? = preferences?.getString(key, null)
+
+/** Saves or removes a persisted feature value synchronously so a quick restart cannot drop it. */
+internal fun writeString(key: String, value: String?) {
+    val editor = preferences?.edit() ?: return
+    if (value == null) editor.remove(key) else editor.putString(key, value)
+    editor.commit()
+}
+
 /** A switch patch calls this in registerFeatures, then passes the switch to its feature. */
 fun addSwitch(key: String, group: String, label: String, description: String, default: Boolean, applies: Applies) =
     board.add(key, group, label, description, default, applies)

@@ -28,7 +28,11 @@ private val LockedSticker = Sticker.where(view { contains(LOCKED) })
 private val STICKER_IMAGE = Regex("^(https://media\\.discordapp\\.net/stickers/\\d+\\.(?:png|gif|webp))\\?")
 private val MARKDOWN_LABEL_SPECIAL = Regex("""([\\\[\]*_~])""")
 
-fun localThemes(switch: Switch) = LocalNitro.enableFor(switch, LocalNitro.CLIENT_THEMES)
+fun localThemes(switch: Switch) {
+    // LocalNitro's READY handler must run first so LocalThemes sees whether Discord already granted CLIENT_THEMES.
+    LocalNitro.enableFor(switch, LocalNitro.CLIENT_THEMES)
+    LocalThemes.install(switch)
+}
 
 fun premiumAppIcons(switch: Switch) = switch.gated { AppIcons.install() }
 
