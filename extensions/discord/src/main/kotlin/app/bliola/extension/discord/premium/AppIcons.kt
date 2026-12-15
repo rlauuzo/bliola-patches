@@ -31,6 +31,10 @@ internal object AppIcons {
     @Volatile
     internal var chosen: String? = null
 
+    @Volatile
+    internal var confirmed: String? = null
+
+    private var latestRequest = 0
     private val label = view { child(TEXT) }
     private val content = AppIconRow.part(view { child(label) })
     private val radio = AppIconRow.part(view { follows(label) })
@@ -38,16 +42,9 @@ internal object AppIcons {
     fun install() {
         Views.hide(view { kind("stack"); follows(view { contains(AppIconRow.match) }); contains(icon("ic_mana_nitro_wheel")) })
         Views.on(AppIconRow, "press") { _, id, _ ->
-            val previous = chosen
-            chosen = id
-            Views.refresh()
-            Host.request(AppIcon.Set, AppIconResult, AppIconResult::id, { request -> AppIcon.Set(id, request) }) { result ->
-                result.error?.let { error ->
-                    Log.w("Bliola", "app icon: $error")
-                    if (chosen == id) {
-                        chosen = previous
-                        Views.refresh()
-                    }
+            select(id, onError = { Log.w("Bliola", "app icon: $it") }) { onResult ->
+                Host.request(AppIcon.Set, AppIconResult, AppIconResult::id, { request -> AppIcon.Set(id, request) }) { result ->
+                    onResult(result.error)
                 }
             }
             false
@@ -62,9 +59,32 @@ internal object AppIcons {
         }
     }
 
+    internal fun select(
+        id: String,
+        onError: (String) -> Unit = {},
+        refresh: () -> Unit = Views::refresh,
+        apply: ((String?) -> Unit) -> Unit
+    ) {
+        val token = ++latestRequest
+        chosen = id
+        refresh()
+        apply { error ->
+            if (error == null) {
+                confirmed = id
+            } else {
+                onError(error)
+                if (latestRequest == token) {
+                    chosen = confirmed
+                    refresh()
+                }
+            }
+        }
+    }
+
     internal fun onCurrentReply(currentId: WireValue?, setId: (WireValue) -> Unit) {
         val current = (currentId as? WireValue.Bytes)?.string() ?: return
         chosen = current
+        confirmed = current
         setId(wire(DEFAULT_ICON))
     }
 }

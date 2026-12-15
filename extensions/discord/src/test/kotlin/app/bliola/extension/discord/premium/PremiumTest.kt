@@ -79,6 +79,7 @@ class PremiumTest {
     @Test
     fun `ignores missing or non-string id in AppIcon Current reply without crashing`() {
         AppIcons.chosen = null
+        AppIcons.confirmed = null
         var rewritten: WireValue? = null
 
         AppIcons.onCurrentReply(null) { rewritten = it }
@@ -88,6 +89,39 @@ class PremiumTest {
         AppIcons.onCurrentReply(WireValue.Null) { rewritten = it }
         assertNull(AppIcons.chosen)
         assertNull(rewritten)
+    }
+
+    @Test
+    fun `rolls back to the last confirmed app icon when overlapping icon requests fail`() {
+        AppIcons.chosen = null
+        AppIcons.confirmed = null
+        AppIcons.onCurrentReply(wire("AppIcon")) { }
+
+        lateinit var finishB: (String?) -> Unit
+        lateinit var finishC: (String?) -> Unit
+        var refreshes = 0
+
+        AppIcons.select("IconB", refresh = { refreshes++ }) { finishB = it }
+        AppIcons.select("IconC", refresh = { refreshes++ }) { finishC = it }
+        assertEquals("IconC", AppIcons.chosen)
+
+        // B fails first: C is still the latest selection, so no rollback yet.
+        finishB("missing B")
+        assertEquals("IconC", AppIcons.chosen)
+        assertEquals(2, refreshes)
+
+        // C then fails: rolls back to the last confirmed icon (AppIcon), not the unconfirmed IconB.
+        finishC("missing C")
+        assertEquals("AppIcon", AppIcons.chosen)
+        assertEquals(3, refreshes)
+
+        // If an earlier icon succeeded before a later one failed, rollback restores that confirmed icon.
+        AppIcons.select("IconB", refresh = { refreshes++ }) { finishB = it }
+        AppIcons.select("IconC", refresh = { refreshes++ }) { finishC = it }
+        finishB(null)
+        finishC("missing C")
+        assertEquals("IconB", AppIcons.chosen)
+        assertEquals("IconB", AppIcons.confirmed)
     }
 
     @Test

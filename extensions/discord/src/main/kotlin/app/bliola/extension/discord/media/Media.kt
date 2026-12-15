@@ -33,19 +33,7 @@ fun betterVideoQuality(switch: Switch) = switch.gated {
 // size, as for an avatar or emoji, keeps what Phoenix asked for.
 fun betterImageQuality(switch: Switch) {
     val decoded = ConcurrentHashMap<Int, Decoded>()
-    switch.gated {
-        Host.edit(MediaTranscoder.EncodeImage) { encode ->
-            val image = decoded[encode.id] ?: return@edit
-            val size = image.size ?: return@edit
-            if (encode.width < size.width || encode.height < size.height) {
-                decoded -= encode.id
-            } else if (image.original == null) {
-                decoded -= encode.id
-                encode.quality = HEIC_QUALITY
-            }
-        }
-    }
-    // Always track/clear decode ids even while the switch is off, so reused ids never inherit stale bytes.
+    // Every lifecycle hook runs ungated so disabled requests are always evicted and never leak or swap later.
     Phoenix.ungated {
         Host.edit(MediaTranscoder.DecodeImage) {
             if (!switch.enabled) {
@@ -54,6 +42,20 @@ fun betterImageQuality(switch: Switch) {
             }
             val type = it.contentType.substringBefore(';').trim().lowercase(Locale.ROOT)
             decoded[it.id] = Decoded(if (type in ORIGINAL_TYPES) it.payload else null)
+        }
+        Host.edit(MediaTranscoder.EncodeImage) { encode ->
+            if (!switch.enabled) {
+                decoded -= encode.id
+                return@edit
+            }
+            val image = decoded[encode.id] ?: return@edit
+            val size = image.size ?: return@edit
+            if (encode.width < size.width || encode.height < size.height) {
+                decoded -= encode.id
+            } else if (image.original == null) {
+                decoded -= encode.id
+                encode.quality = HEIC_QUALITY
+            }
         }
         Host.edit(MediaTranscoder.Cancel) { decoded -= it.id }
         // The decode answers with the image's size, the encode with only its bytes.

@@ -170,6 +170,14 @@ class MediaTest {
             board.set(imageQualitySwitch, true)
             encode(34, 500, 500, 0.8)
             assertContentEquals(resized, deliverTranscode(Transcode(id = 34, payload = resized)).payload)
+
+            // Encoding at a smaller size while disabled also evicts the tracked entry even if re-enabled before reply.
+            decode(35, "image/png", original)
+            deliverTranscode(Transcode(id = 35, width = 1000, height = 1000))
+            board.set(imageQualitySwitch, false)
+            assertEquals(0.8, encode(35, 256, 256, 0.8))
+            board.set(imageQualitySwitch, true)
+            assertContentEquals(resized, deliverTranscode(Transcode(id = 35, payload = resized)).payload)
         } finally {
             board.set(imageQualitySwitch, false)
         }
