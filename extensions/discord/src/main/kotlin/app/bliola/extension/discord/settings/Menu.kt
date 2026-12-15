@@ -59,7 +59,7 @@ internal class Menu(activity: Activity, private val board: SwitchBoard, private 
             fitsSystemWindows = true
             addView(appBar(), MATCH_PARENT, dp(56))
             addView(ScrollView(context).apply {
-                addView(list(), FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                addView(sections(), FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
                     setMargins(dp(14), dp(4), dp(14), dp(14))
                 })
             }, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
@@ -130,14 +130,36 @@ internal class Menu(activity: Activity, private val board: SwitchBoard, private 
         setOnClickListener { onClick(it) }
     }
 
-    private fun list() = LinearLayout(context).apply {
+    private fun sections() = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        board.groups.forEachIndexed { index, group ->
+            addView(sectionTitle(group.name), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                topMargin = dp(if (index == 0) 4 else 18)
+                bottomMargin = dp(8)
+                marginStart = dp(16)
+            })
+            addView(groupCard(group.switches), MATCH_PARENT, WRAP_CONTENT)
+        }
+    }
+
+    private fun sectionTitle(title: String) = TextView(context).apply {
+        text = title
+        textSize = 13f
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        setTextColor(theme.muted.toInt())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            isAccessibilityHeading = true
+        }
+    }
+
+    private fun groupCard(switches: List<Switch>) = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         background = GradientDrawable().apply {
             setColor(theme.group.toInt())
             cornerRadius = dp(14).toFloat()
         }
         clipToOutline = true
-        board.switches.forEachIndexed { index, switch ->
+        switches.forEachIndexed { index, switch ->
             if (index > 0) {
                 addView(View(context).apply { setBackgroundColor(theme.divider.toInt()) }, LinearLayout.LayoutParams(MATCH_PARENT, 1).apply {
                     marginStart = dp(16)

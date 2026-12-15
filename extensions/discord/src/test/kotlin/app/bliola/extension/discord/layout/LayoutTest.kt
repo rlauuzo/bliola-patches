@@ -108,7 +108,7 @@ class LayoutTest {
         private lateinit var reactionsSwitch: Switch
         private lateinit var questsSwitch: Switch
 
-        private fun switch(key: String, applies: Applies) = board.add(key, key, "", default = true, applies)
+        private fun switch(key: String, applies: Applies) = board.add(key, "Test", key, "", default = true, applies)
 
         @BeforeClass
         @JvmStatic

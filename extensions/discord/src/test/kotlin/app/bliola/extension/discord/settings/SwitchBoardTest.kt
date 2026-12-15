@@ -17,10 +17,10 @@ class SwitchBoardTest {
     private val board = launch()
 
     private fun SwitchBoard.reactions(default: Boolean = false) =
-        add("hideReactions", "Hide reactions", "Hides the reactions on messages.", default, Applies.AFTER_RESTART)
+        add("hideReactions", "Chat", "Hide reactions", "Hides the reactions on messages.", default, Applies.AFTER_RESTART)
 
     private fun SwitchBoard.giftButton(default: Boolean = true) =
-        add("hideGiftButton", "Hide gift button", "Hides the gift button.", default, Applies.AT_ONCE)
+        add("hideGiftButton", "Promotions", "Hide gift button", "Hides the gift button.", default, Applies.AT_ONCE)
 
     @Test
     fun `starts at the default until a value is stored, then at the stored one`() {
@@ -86,10 +86,17 @@ class SwitchBoardTest {
 
     // Each switch patch puts its call first, so switches are added in the reverse order of the patches.
     @Test
-    fun `lists switches by label whatever order they were added in`() {
-        board.reactions()
+    fun `groups switches by section name and sorts both groups and switches`() {
         board.giftButton()
+        board.reactions()
+        board.add("hideLinkCards", "Chat", "Hide link cards", "Hides link previews.", false, Applies.AFTER_RESTART)
 
-        assertEquals(listOf("Hide gift button", "Hide reactions"), board.switches.map { it.label })
+        assertEquals(
+            listOf(
+                "Chat" to listOf("Hide link cards", "Hide reactions"),
+                "Promotions" to listOf("Hide gift button")
+            ),
+            board.groups.map { it.name to it.switches.map(Switch::label) }
+        )
     }
 }
