@@ -5,7 +5,9 @@
 
 package app.bliola.extension.discord.layout
 
+import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.Messages
+import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.discord.MessageType
 import app.reseam.discord.phoenix.gateway.Gateway
 import app.reseam.discord.phoenix.gateway.MessageReactionAdd
@@ -26,50 +28,60 @@ private val QUESTS_ICON = icon("ic_mana_quests")
 private val GIFT_ART = listOf("rn_gift_embed_bg_light", "rn_gift_embed_bg_dark", "rn_media_poop_light", "rn_media_poop_dark").map(::icon)
 private val EMOJI_OR_STICKER = Regex("^https://(cdn|media)\\.discordapp\\.(com|net)/(emojis|stickers)/")
 
-fun hideReactions() {
+fun hideReactions(switch: Switch) = switch.gated {
     Messages.edit { it.reactions = null }
     Gateway.drop(MessageReactionAdd)
     Gateway.drop(MessageReactionAddMany)
 }
 
-fun hideLinkCards() = Messages.edit { message ->
-    message.embeds.removeAll { !EMOJI_OR_STICKER.containsMatchIn(it.url.orEmpty()) }
+fun hideLinkCards(switch: Switch) = switch.gated {
+    Messages.edit { message ->
+        message.embeds.removeAll { !EMOJI_OR_STICKER.containsMatchIn(it.url.orEmpty()) }
+    }
 }
 
 // Phoenix rebuilds a reply's preview from its reference, so replies become plain messages.
-fun hideReplyPreviews() = Messages.edit { message ->
-    if (message.type != MessageType.REPLY) return@edit
-    message.referencedMessage = null
-    message.messageReference = null
-    message.type = MessageType.DEFAULT
+fun hideReplyPreviews(switch: Switch) = switch.gated {
+    Messages.edit { message ->
+        if (message.type != MessageType.REPLY) return@edit
+        message.referencedMessage = null
+        message.messageReference = null
+        message.type = MessageType.DEFAULT
+    }
 }
 
-fun hideActivityInvites() = Messages.edit { message ->
-    message.activity = null
-    message.application = null
+fun hideActivityInvites(switch: Switch) = switch.gated {
+    Messages.edit { message ->
+        message.activity = null
+        message.application = null
+    }
 }
 
 // A gift card holds Discord's gift ids or gift art, whatever state its code is in.
-fun hideGiftCards() = (GIFT_ART + view { accessibilityIdStartingWith("gift-embed") }).forEach { part ->
-    Views.hide(view { kind("stack"); within(view { accessibilityId("message-row") }); contains(part) })
+fun hideGiftCards(switch: Switch) = switch.gated {
+    (GIFT_ART + view { accessibilityIdStartingWith("gift-embed") }).forEach { part ->
+        Views.hide(view { kind("stack"); within(view { accessibilityId("message-row") }); contains(part) })
+    }
 }
 
-fun hideGiftButton() = Views.hide(view { accessibilityId("composer.gift") })
+fun hideGiftButton(switch: Switch) = switch.gated {
+    Views.hide(view { accessibilityId("composer.gift") })
+}
 
-fun hideQuests() {
+fun hideQuests(switch: Switch) = switch.gated {
     Rest.onResponse(ListCurrentUserQuests) { it.body.quests.clear() }
     Rest.onResponse(GetQuestPlacement) { it.body.quest = null }
-    hideEntry(QUESTS_ICON)
+    hideEntry(QUESTS_ICON, switch)
 }
 
-fun hideNitroButtons() {
-    hideEntry(NITRO_ICON)
-    ProfileUpsell.hide("profile-upsell-premium")
+fun hideNitroButtons(switch: Switch) {
+    hideEntry(NITRO_ICON, switch)
+    ProfileUpsell.hide("profile-upsell-premium", switch)
 }
 
-fun hideShopButtons() {
-    hideEntry(SHOP_ICON)
-    ProfileUpsell.hide("profile-upsell-shop")
+fun hideShopButtons(switch: Switch) {
+    hideEntry(SHOP_ICON, switch)
+    ProfileUpsell.hide("profile-upsell-shop", switch)
 }
 
 /** Hides the settings that choose between Phoenix and React Native. */
@@ -78,22 +90,24 @@ fun hidePhoenixSwitches() {
     hideRow(view { accessibilityId("build-status-launch-client") })
 }
 
-/** Hides the row in settings and the tab on your profile that show [icon]. */
-private fun hideEntry(icon: ViewMatch) {
-    hideRow(view { matching(ROW); within(SETTINGS); contains(icon) })
+/** Hides the row in settings and the tab on your profile that show [icon] while [switch] is on. */
+private fun hideEntry(icon: ViewMatch, switch: Switch) = switch.gated {
+    hideRow(view { matching(ROW); within(SETTINGS); contains(icon) }, switch)
     Views.hide(view { on("press"); within(view { accessibilityId("you-nav") }); contains(icon) })
 }
 
-/** The card on your profile that offers Nitro and the Shop. It goes once neither button is left. */
+/** The card on your profile that offers Nitro and the Shop. It goes while neither button is shown. */
 private object ProfileUpsell {
-    private val hidden = mutableListOf<ViewMatch>()
+    private val hidden = mutableListOf<Pair<ViewMatch, Switch>>()
 
-    fun hide(id: String) {
+    fun hide(id: String, switch: Switch) {
         val button = view { accessibilityId(id) }
-        Views.hide(view { child(button) })
-        hidden += button
+        switch.gated { Views.hide(view { child(button) }) }
+        hidden += button to switch
         if (hidden.size == 2) {
-            Views.hide(view { has(View::backgroundGradientAxis, "vertical"); hidden.forEach { contains(it) } })
+            Phoenix.gated({ hidden.all { it.second.enabled } }) {
+                Views.hide(view { has(View::backgroundGradientAxis, "vertical"); hidden.forEach { contains(it.first) } })
+            }
         }
     }
 }

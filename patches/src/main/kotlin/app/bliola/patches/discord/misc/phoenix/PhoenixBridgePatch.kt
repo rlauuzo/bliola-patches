@@ -4,7 +4,6 @@ package app.bliola.patches.discord.misc.phoenix
 
 import app.bliola.patches.discord.shared.Constants.COMPATIBILITY_DISCORD
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
@@ -17,12 +16,12 @@ import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
-private const val EXTENSION_PACKAGE = "Lapp/bliola/extension/discord/"
+internal const val EXTENSION_PACKAGE = "Lapp/bliola/extension/discord/"
 private const val GUEST_RUNTIME = "${EXTENSION_PACKAGE}phoenix/GuestRuntime;"
 
-private fun guestRuntimeMethod(name: String) = Fingerprint(definingClass = GUEST_RUNTIME, name = name)
+internal fun guestRuntimeMethod(name: String) = Fingerprint(definingClass = GUEST_RUNTIME, name = name)
 
-private val phoenixBridgePatch = patch {
+internal val phoenixBridgePatch = patch {
     compatibleWith(COMPATIBILITY_DISCORD)
 
     dependsOn(alwaysUsePhoenixPatch)
@@ -77,24 +76,32 @@ private val phoenixBridgePatch = patch {
 }
 
 /**
- * A patch that runs [feature] before Phoenix starts. It names a static method of the extension that takes
- * nothing and returns nothing, as `layout/Layout;->hideQuests`. [changes] makes any other change it needs.
+ * A patch that runs [feature] before Phoenix starts. It names a static method of the extension that returns
+ * nothing, as `layout/Layout;->hideQuests`. With [applies], the feature has a switch that starts at [default],
+ * and the method takes that switch. Without, the method takes nothing and the feature is on while
+ * the patch is included. [changes] makes any other change it needs.
  */
 internal fun phoenixFeaturePatch(
     name: String,
     description: String,
     feature: String,
     default: Boolean = true,
+    applies: Applies? = null,
     changes: () -> Unit = {}
 ) = patch(name = name, description = description, default = default) {
     compatibleWith(COMPATIBILITY_DISCORD)
 
     dependsOn(phoenixBridgePatch)
+    if (applies != null) dependsOn(settingsPatch)
 
     execute {
-        guestRuntimeMethod("registerFeatures").method.addInstruction(
+        guestRuntimeMethod("registerFeatures").method.addInstructions(
             0,
-            "invoke-static { }, $EXTENSION_PACKAGE$feature()V"
+            if (applies == null) {
+                "invoke-static { }, $EXTENSION_PACKAGE$feature()V"
+            } else {
+                switchedFeatureCall(feature, name, description, default, applies)
+            }
         )
 
         changes()

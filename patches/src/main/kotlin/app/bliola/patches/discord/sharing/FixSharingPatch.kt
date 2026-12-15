@@ -2,20 +2,12 @@
 
 package app.bliola.patches.discord.sharing
 
+import app.bliola.patches.discord.misc.phoenix.StartPhoenixFingerprint
 import app.bliola.patches.discord.misc.phoenix.phoenixFeaturePatch
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 
 private const val SHARING = "Lapp/bliola/extension/discord/sharing/Sharing;"
-
-/**
- * Starts Phoenix in the app's process.
- */
-private object StartPhoenixFingerprint : Fingerprint(
-    definingClass = "Lcom/discord/nativeapp/FatClient;",
-    name = "start",
-    parameters = listOf("Landroid/app/Application;", "Z")
-)
 
 private object ReactNativeRequestFingerprint : Fingerprint(
     definingClass = "Lcom/facebook/react/modules/network/NetworkingModule;",
