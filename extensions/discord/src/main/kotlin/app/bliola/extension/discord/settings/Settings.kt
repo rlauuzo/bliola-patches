@@ -1,15 +1,35 @@
+// SPDX-FileCopyrightText: 2026 Reseam contributors <https://reseam.app>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 @file:JvmName("Settings")
 
 package app.bliola.extension.discord.settings
 
+import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.res.Configuration
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import app.bliola.extension.discord.layout.icon
+import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.ui.Views
+import app.reseam.discord.phoenix.ui.accessibilityId
+import app.reseam.discord.phoenix.ui.accessibilityLabel
+import app.reseam.discord.phoenix.ui.background
+import app.reseam.discord.phoenix.ui.text
+import app.reseam.discord.phoenix.ui.uri
+import app.reseam.discord.phoenix.ui.view
 
+private const val ENTRY = "bliola-menu"
+private val GEAR = icon("ic_mana_settings")
+
+private lateinit var application: Application
 private lateinit var preferences: SharedPreferences
+private val main = Handler(Looper.getMainLooper())
+private var menuOpen = false
 
 private val board = SwitchBoard(
     read = { key -> if (preferences.contains(key)) preferences.getBoolean(key, false) else null },
@@ -19,9 +39,74 @@ private val board = SwitchBoard(
 
 /** The settings patch calls this when Discord starts Phoenix, before any feature runs. */
 fun attach(app: Application) {
+    application = app
     preferences = app.getSharedPreferences("bliola", Context.MODE_PRIVATE)
+    app.registerActivityLifecycleCallbacks(Foreground)
 }
 
 /** A switch patch calls this in registerFeatures, then passes the switch to its feature. */
 fun addSwitch(key: String, label: String, description: String, default: Boolean, applies: Applies) =
     board.add(key, label, description, default, applies)
+
+/** The settings patch calls this in registerFeatures. A button beside the settings button on your profile opens the menu. */
+fun addEntry() {
+    val settingsButton = view { on("press"); within(view { accessibilityId("you-nav") }); contains(GEAR) }
+    var sourceId = 0
+    var sourceProps: List<Map<String, WireValue>>? = null
+    // phoenix-runtime remakes a copy only when its anchor changes, not when a theme updates its children.
+    Views.edit(settingsButton) {
+        val snapshot = (listOf(this) + findAll(view { })).map { it.props }
+        if (id == sourceId && sourceProps != null && sourceProps != snapshot) {
+            sourceProps = snapshot
+            Views.refresh()
+        } else {
+            sourceId = id
+            sourceProps = snapshot
+        }
+    }
+    Views.clone(settingsButton) { button ->
+        edit(button) {
+            accessibilityId = ENTRY
+            accessibilityLabel = "Bliola"
+        }
+        edit(view { kind("text") }) { text = "Bliola" }
+        edit(view { }) { if (accessibilityLabel != null) accessibilityLabel = "Bliola" }
+        edit(GEAR) { uri = "res://ic_bliola" }
+    }
+    Views.on(view { accessibilityId(ENTRY) }, "press") { button, _ ->
+        val night = (application.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val theme = Theme.of(button.ancestors.map { it.background }.toList(), night)
+        main.post {
+            val activity = Foreground.activity ?: return@post
+            if (menuOpen) return@post
+            Menu(activity, board, theme).show { menuOpen = false }
+            menuOpen = true
+        }
+        // The copy keeps the press of Discord's settings button, which would open them over the menu.
+        false
+    }
+}
+
+/** The activity in front, which the menu opens over. Only the main thread uses it. */
+private object Foreground : Application.ActivityLifecycleCallbacks {
+    var activity: Activity? = null
+        private set
+
+    override fun onActivityResumed(activity: Activity) {
+        this.activity = activity
+    }
+
+    override fun onActivityPaused(activity: Activity) {
+        if (this.activity === activity) this.activity = null
+    }
+
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+
+    override fun onActivityStarted(activity: Activity) {}
+
+    override fun onActivityStopped(activity: Activity) {}
+
+    override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+
+    override fun onActivityDestroyed(activity: Activity) {}
+}

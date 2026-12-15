@@ -5,6 +5,8 @@ package app.bliola.patches.discord.misc.phoenix
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.addFreeRegisters
+import app.morphe.util.ResourceGroup
+import app.morphe.util.copyResources
 
 private const val SETTINGS = "${EXTENSION_PACKAGE}settings/Settings;"
 private const val SWITCH = "${EXTENSION_PACKAGE}settings/Switch;"
@@ -13,14 +15,17 @@ private const val APPLIES = "${EXTENSION_PACKAGE}settings/Applies;"
 /** When a switch's change shows. The extension's `settings/Applies` has the same constants. */
 internal enum class Applies { AT_ONCE, AFTER_RESTART }
 
-/** Keeps the switches of the features that have one. Each switch patch depends on it. */
+/** Keeps the switches of the features that have one and adds the menu. Each switch patch depends on it. */
 internal val settingsPatch = patch {
     dependsOn(phoenixBridgePatch)
 
     execute {
+        copyResources("settings", ResourceGroup("drawable", "ic_bliola.xml"))
+
         // registerFeatures takes nothing, and each call added to it sets the registers it reads, so v0 to v4
         // are free at its start.
-        guestRuntimeMethod("registerFeatures").method.addFreeRegisters(5)
+        val (registerFeatures) = guestRuntimeMethod("registerFeatures").method.addFreeRegisters(5)
+        registerFeatures.addInstruction(0, "invoke-static { }, $SETTINGS->addEntry()V")
 
         StartPhoenixFingerprint.method.addInstruction(
             0,
