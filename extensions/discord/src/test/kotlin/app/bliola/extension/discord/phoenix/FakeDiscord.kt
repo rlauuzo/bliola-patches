@@ -37,7 +37,11 @@ internal object FakeDiscord {
     }
 
     /** What Phoenix gets of [frame], or null when a feature drops it. */
-    fun deliver(frame: ByteArray): ByteArray? = Host.deliver(frame).also { Host.delivered() }
+    fun deliver(frame: ByteArray): ByteArray? = try {
+        Host.deliver(frame)
+    } finally {
+        Host.delivered()
+    }
 
     /** The data of the gateway event Phoenix gets when the server sends [data] as event [type]. */
     fun received(type: String, data: String): JSONObject =

@@ -5,6 +5,7 @@ package app.bliola.extension.discord.premium
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.readString
 import app.bliola.extension.discord.settings.writeString
+import app.bliola.extension.discord.settings.writeStringAsync
 import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.gateway.Gateway
 import app.reseam.discord.phoenix.gateway.GatewayEvent
@@ -13,6 +14,17 @@ import app.reseam.discord.phoenix.json.DiscordObject
 import app.reseam.discord.phoenix.rest.GetUserSettingsProto
 import app.reseam.discord.phoenix.rest.ModifyUserSettingsProto
 import app.reseam.discord.phoenix.rest.Rest
+import app.reseam.discord.phoenix.ui.KeyedIds
+import app.reseam.discord.phoenix.ui.View
+import app.reseam.discord.phoenix.ui.Views
+import app.reseam.discord.phoenix.ui.accessibilityChecked
+import app.reseam.discord.phoenix.ui.accessibilityDisabled
+import app.reseam.discord.phoenix.ui.accessibilitySelected
+import app.reseam.discord.phoenix.ui.enabled
+import app.reseam.discord.phoenix.ui.opacity
+import app.reseam.discord.phoenix.ui.pointerEvents
+import app.reseam.discord.phoenix.ui.role
+import app.reseam.discord.phoenix.ui.view
 import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONObject
 
@@ -28,6 +40,26 @@ private const val CLIENT_THEME_SETTINGS = 3
 private const val BACKGROUND_GRADIENT_PRESET_ID = 2
 private const val CUSTOM_USER_THEME_SETTINGS = 4
 private const val STORAGE_KEY_PREFIX = "local_theme_"
+private const val NITRO_SELECTED_KEY_PREFIX = "local_theme_nitro_"
+private const val MAX_BASE_SWATCH_CODE = 4
+private const val FIRST_NITRO_SWATCH_CODE = 99
+
+private val TEXT = view { kind("text") }
+private val SWITCH_ROW = view { has(View::role, "switch") }
+private val ROW_SUBTITLE = view { matching(TEXT); follows(TEXT) }
+// The Appearance -> Theme card holds the theme picker row(s) and the "Sync across clients" switch row (with subtitle).
+private val THEME_SYNC_SWITCHES = listOf(
+    "settings.appearance.theme",
+    "settings.appearance.light_theme",
+    "settings.appearance.dark_theme",
+).map { themeRowId ->
+    view {
+        matching(SWITCH_ROW)
+        contains(ROW_SUBTITLE)
+        within(view { child(SWITCH_ROW); contains(view { accessibilityId(themeRowId); on("press") }) })
+    }
+}
+private val ThemeSwatch = KeyedIds("settings.appearance.theme:")
 
 private class UserSettingsProto(override val json: JSONObject) : DiscordObject {
     private val settings get() = json.optJSONObject("settings")
@@ -53,10 +85,13 @@ internal object LocalThemes {
     // Tests can swap persistence so unit tests do not depend on Android SharedPreferences.
     internal var readPersisted: (String) -> String? = ::readString
     internal var writePersisted: (String, String?) -> Unit = ::writeString
+    internal var writePersistedAsync: (String, String?) -> Unit = ::writeStringAsync
 
     private var currentUserId: String? = null
     private var savedClientTheme: ByteArray? = null
     private var lastServerProto: ByteArray? = null
+    private var nitroThemeSelected = false
+    private var nitroThemeKnown = false
 
     fun install(switch: Switch) {
         if (!installed.compareAndSet(false, true)) return
@@ -76,6 +111,24 @@ internal object LocalThemes {
                 if (raw.isEmpty()) return@onResponse
                 onFullServerProto(switch, raw)?.let { response.body.settings = it }
             }
+            Views.on(ThemeSwatch, "press") { _, id, _ ->
+                if (active(switch)) onThemeSwatchPressed(id)
+                true
+            }
+            Views.edit(ThemeSwatch) { id ->
+                if (active(switch) && accessibilitySelected == true) onSelectedThemeSwatch(id)
+            }
+            for (syncSwitch in THEME_SYNC_SWITCHES) {
+                Views.edit(syncSwitch) {
+                    if (shouldDisableThemeSync(switch, accessibilityChecked)) {
+                        opacity = 0.5f
+                        enabled = false
+                        accessibilityDisabled = true
+                        pointerEvents = "none"
+                    }
+                }
+                Views.on(syncSwitch, "press") { row, _ -> !shouldDisableThemeSync(switch, row.accessibilityChecked) }
+            }
         }
     }
 
@@ -84,6 +137,42 @@ internal object LocalThemes {
             currentUserId = null
             savedClientTheme = null
             lastServerProto = null
+            nitroThemeSelected = false
+            nitroThemeKnown = false
+        }
+    }
+
+    /**
+     * Classifies a `settings.appearance.theme:<id>` swatch: `false` for free base themes (0..4),
+     * `true` for Nitro custom (99) and gradient presets (100+), or `null` for unrecognized IDs.
+     */
+    internal fun classifyThemeSwatch(id: String): Boolean? {
+        val code = id.toIntOrNull() ?: return null
+        return when {
+            code in 0..MAX_BASE_SWATCH_CODE -> false
+            code >= FIRST_NITRO_SWATCH_CODE -> true
+            else -> null
+        }
+    }
+
+    internal fun shouldDisableThemeSync(switch: Switch, checked: Boolean?): Boolean =
+        active(switch) && checked != true && synchronized(lock) { nitroThemeSelected }
+
+    internal fun onThemeSwatchPressed(id: String) {
+        // Only clear saved local theme on an explicit free base theme tap; custom theme (99) opens
+        // an editor that the user may cancel, so Nitro selection is confirmed by accessibilitySelected.
+        if (classifyThemeSwatch(id) != false) return
+        synchronized(lock) {
+            saveLocked(null)
+            setNitroSelectedLocked(false)
+        }
+    }
+
+    internal fun onSelectedThemeSwatch(id: String) {
+        val nitro = classifyThemeSwatch(id) ?: return
+        synchronized(lock) {
+            if (!nitro) saveLocked(null)
+            setNitroSelectedLocked(nitro)
         }
     }
 
@@ -92,11 +181,15 @@ internal object LocalThemes {
         val isActive = active(switch)
         val raw = ready.json.optString("user_settings_proto")
         val decoded = if (isActive && raw.isNotEmpty()) decodeProto(raw) else null
+        var syncUiChanged = false
         val rewritten = synchronized(lock) {
             if (userId != currentUserId) {
                 currentUserId = userId
                 savedClientTheme = loadSavedLocked(userId)
                 lastServerProto = null
+                val previous = nitroThemeSelected
+                loadNitroSelectedLocked(userId)
+                syncUiChanged = nitroThemeSelected != previous
             }
             if (decoded != null) {
                 lastServerProto = stripClientTheme(decoded)
@@ -106,6 +199,7 @@ internal object LocalThemes {
             }
         }
         if (rewritten != null) ready.userSettingsProto = rewritten
+        if (syncUiChanged) Views.refresh()
     }
 
     private fun onProtoUpdate(switch: Switch, update: UserSettingsProto) {
@@ -157,7 +251,11 @@ internal object LocalThemes {
 
         if (clientThemeEntries.isEmpty()) {
             if (hasTheme) {
-                synchronized(lock) { saveLocked(null) }
+                val changed = synchronized(lock) {
+                    saveLocked(null)
+                    setNitroSelectedLocked(false)
+                }
+                if (changed) Views.refresh()
             }
             return true
         }
@@ -175,8 +273,10 @@ internal object LocalThemes {
             }
         }
 
+        var syncUiChanged = false
         val synthetic = synchronized(lock) {
             saveLocked(nextTheme)
+            syncUiChanged = setNitroSelectedLocked(nextTheme != null)
             if (remainingTop.none { it.number != VERSIONS }) {
                 lastServerProto?.let { base ->
                     val responseBytes = if (nextTheme != null) injectClientTheme(base, nextTheme) else stripClientTheme(base)
@@ -186,6 +286,7 @@ internal object LocalThemes {
                 null
             }
         }
+        if (syncUiChanged) Views.refresh()
 
         if (remainingTop.none { it.number != VERSIONS }) {
             if (synthetic != null) {
@@ -206,7 +307,7 @@ internal object LocalThemes {
     }
 
     private fun active(switch: Switch): Boolean =
-        switch.enabled && LocalNitro.isLocallyGranted(LocalNitro.CLIENT_THEMES)
+        switch.enabled && LocalNitro.hasKnownPerks() && !LocalNitro.hasRealClientThemes()
 
     private fun loadSavedLocked(userId: String?): ByteArray? {
         val key = storageKey(userId) ?: return null
@@ -221,7 +322,43 @@ internal object LocalThemes {
         writePersisted(key, clientTheme?.let(::encodeBase64))
     }
 
+    private fun loadNitroSelectedLocked(userId: String?) {
+        if (savedClientTheme != null) {
+            nitroThemeSelected = true
+            nitroThemeKnown = true
+            return
+        }
+        val persisted = nitroSelectedKey(userId)?.let(readPersisted)
+        when (persisted) {
+            "1" -> {
+                nitroThemeSelected = true
+                nitroThemeKnown = true
+            }
+            "0" -> {
+                nitroThemeSelected = false
+                nitroThemeKnown = true
+            }
+            else -> {
+                nitroThemeSelected = false
+                nitroThemeKnown = false
+            }
+        }
+    }
+
+    private fun setNitroSelectedLocked(selected: Boolean): Boolean {
+        val visualChanged = nitroThemeSelected != selected
+        val persistChanged = !nitroThemeKnown || visualChanged
+        nitroThemeKnown = true
+        nitroThemeSelected = selected
+        if (persistChanged) {
+            nitroSelectedKey(currentUserId)?.let { writePersistedAsync(it, if (selected) "1" else "0") }
+        }
+        return visualChanged
+    }
+
     private fun storageKey(userId: String?): String? = userId?.let { "$STORAGE_KEY_PREFIX$it" }
+
+    private fun nitroSelectedKey(userId: String?): String? = userId?.let { "$NITRO_SELECTED_KEY_PREFIX$it" }
 
     private fun decodeProto(encoded: String): ByteArray? =
         runCatching {

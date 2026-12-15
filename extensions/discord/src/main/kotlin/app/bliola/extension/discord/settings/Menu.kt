@@ -170,7 +170,12 @@ internal class Menu(activity: Activity, private val board: SwitchBoard, private 
     }
 
     private fun row(switch: Switch) = SwitchView(context).apply {
-        val description = if (switch.applies == Applies.AFTER_RESTART) "${switch.description} After restart." else switch.description
+        val reason = switch.unavailableReason()
+        val description = when {
+            reason != null -> reason
+            switch.applies == Applies.AFTER_RESTART -> "${switch.description} After restart."
+            else -> switch.description
+        }
         text = SpannableString("${switch.label}\n$description").apply {
             val start = switch.label.length + 1
             setSpan(TypefaceSpan("sans-serif-medium"), 0, switch.label.length, SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -194,10 +199,16 @@ internal class Menu(activity: Activity, private val board: SwitchBoard, private 
             addState(intArrayOf(), pill(theme.switchOff.toInt()))
         })).apply { setPadding(dp(2), 0, dp(2), 0) }
         background = RippleDrawable(ColorStateList.valueOf(theme.press.toInt()), null, ColorDrawable(Color.WHITE))
-        isChecked = switch.saved
-        setOnCheckedChangeListener { _, on ->
-            board.set(switch, on)
-            if (switch.applies == Applies.AFTER_RESTART) showRestart()
+        if (reason != null) {
+            isEnabled = false
+            isChecked = true
+            alpha = 0.45f
+        } else {
+            isChecked = switch.saved
+            setOnCheckedChangeListener { _, on ->
+                board.set(switch, on)
+                if (switch.applies == Applies.AFTER_RESTART) showRestart()
+            }
         }
     }
 

@@ -28,36 +28,58 @@ private val LockedSticker = Sticker.where(view { contains(LOCKED) })
 private val STICKER_IMAGE = Regex("^(https://media\\.discordapp\\.net/stickers/\\d+\\.(?:png|gif|webp))\\?")
 private val MARKDOWN_LABEL_SPECIAL = Regex("""([\\\[\]*_~])""")
 
+private const val INCLUDED_WITH_NITRO = "Included with your Nitro subscription."
+
 fun localThemes(switch: Switch) {
     // LocalNitro's READY handler must run first so LocalThemes sees whether Discord already granted CLIENT_THEMES.
     LocalNitro.enableFor(switch, LocalNitro.CLIENT_THEMES)
     LocalThemes.install(switch)
+    switch.unavailableReason = { if (LocalNitro.hasRealClientThemes()) INCLUDED_WITH_NITRO else null }
 }
 
-fun premiumAppIcons(switch: Switch) = switch.gated { AppIcons.install() }
+fun premiumAppIcons(switch: Switch) {
+    LocalNitro.ensureTracking()
+    // Keep AppIcons active via switch.gated even on Nitro accounts so AppIcon.Current before READY cannot desync.
+    switch.gated { AppIcons.install() }
+    switch.unavailableReason = { if (LocalNitro.hasFullNitro()) INCLUDED_WITH_NITRO else null }
+}
 
-fun betterStreamQuality(switch: Switch) =
+fun betterStreamQuality(switch: Switch) {
     LocalNitro.enableFor(switch, LocalNitro.STREAM_MID_QUALITY, LocalNitro.STREAM_HIGH_QUALITY)
+    switch.unavailableReason = {
+        val serverGranted = LocalNitro.hasServerPerk(LocalNitro.STREAM_MID_QUALITY) &&
+                LocalNitro.hasServerPerk(LocalNitro.STREAM_HIGH_QUALITY)
+        if (serverGranted || LocalNitro.hasFullNitro()) INCLUDED_WITH_NITRO else null
+    }
+}
 
 // A locked emoji goes into the message as a link to its image, pasted the way Discord takes pasted text.
-fun freemoji(switch: Switch) = switch.gated {
-    Views.on(LockedEmoji, "press") { cell, id, _ ->
-        val name = cell.accessibilityLabel ?: return@on true
-        val animated = cell.find(IMAGE)?.uri?.contains("animated=true") == true
-        paste(formatFreemoji(id, name, animated))
-        false
+fun freemoji(switch: Switch) {
+    LocalNitro.ensureTracking()
+    switch.gated {
+        Views.on(LockedEmoji, "press") { cell, id, _ ->
+            val name = cell.accessibilityLabel ?: return@on true
+            val animated = cell.find(IMAGE)?.uri?.contains("animated=true") == true
+            paste(formatFreemoji(id, name, animated))
+            false
+        }
     }
+    switch.unavailableReason = { if (LocalNitro.hasAnyNitro()) INCLUDED_WITH_NITRO else null }
 }
 
 // A locked sticker goes into the message as a link to its image; Lottie stickers have none and stay locked.
-fun stickerLinks(switch: Switch) = switch.gated {
-    Views.on(LockedSticker, "press") { cell, _, _ ->
-        val label = cell.accessibilityLabel ?: return@on true
-        val image = cell.find(view { matching(IMAGE); has(View::scale, "fit") })?.uri
-        val link = formatStickerLink(label, image) ?: return@on true
-        paste(link)
-        false
+fun stickerLinks(switch: Switch) {
+    LocalNitro.ensureTracking()
+    switch.gated {
+        Views.on(LockedSticker, "press") { cell, _, _ ->
+            val label = cell.accessibilityLabel ?: return@on true
+            val image = cell.find(view { matching(IMAGE); has(View::scale, "fit") })?.uri
+            val link = formatStickerLink(label, image) ?: return@on true
+            paste(link)
+            false
+        }
     }
+    switch.unavailableReason = { if (LocalNitro.hasStickersNitro()) INCLUDED_WITH_NITRO else null }
 }
 
 internal fun formatFreemoji(id: String, name: String, animated: Boolean): String {

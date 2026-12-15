@@ -6,9 +6,13 @@ import app.bliola.extension.discord.phoenix.FakeDiscord
 import app.bliola.extension.discord.settings.Applies
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
+import app.bliola.extension.discord.settings.readString
+import app.bliola.extension.discord.settings.writeString
+import app.bliola.extension.discord.settings.writeStringAsync
 import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.string
 import app.reseam.discord.phoenix.wire
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -24,6 +28,15 @@ class PremiumTest {
         (1L shl LocalNitro.CLIENT_THEMES) or
                 (1L shl LocalNitro.STREAM_MID_QUALITY) or
                 (1L shl LocalNitro.STREAM_HIGH_QUALITY)
+
+    @AfterTest
+    fun tearDown() {
+        LocalNitro.resetForTest()
+        LocalThemes.resetForTest()
+        LocalThemes.readPersisted = ::readString
+        LocalThemes.writePersisted = ::writeString
+        LocalThemes.writePersistedAsync = ::writeStringAsync
+    }
 
     @Test
     fun `grants theme and stream quality perks on Ready, UserUpdate, and GetCurrentUser without touching premium type`() {
@@ -422,6 +435,129 @@ class PremiumTest {
     }
 
     @Test
+    fun `grays out Nitro switches matching the account's real Nitro tier`() {
+        LocalNitro.resetForTest()
+
+        // Free account: all Nitro switches stay available.
+        FakeDiscord.received(
+            "READY",
+            """{"user":{"id":"free","premium_type":0,"perks":{"active_perks_bitmask":[0]}}}"""
+        )
+        assertTrue(themesSwitch.available)
+        assertTrue(iconsSwitch.available)
+        assertTrue(streamSwitch.available)
+        assertTrue(freemojiSwitch.available)
+        assertTrue(stickersSwitch.available)
+
+        // Nitro Basic (3): emoji and stickers are included, themes/icons/HD streaming remain available.
+        FakeDiscord.received(
+            "READY",
+            """{"user":{"id":"basic","premium_type":3,"perks":{"active_perks_bitmask":[0]}}}"""
+        )
+        assertTrue(themesSwitch.available)
+        assertTrue(iconsSwitch.available)
+        assertTrue(streamSwitch.available)
+        assertFalse(freemojiSwitch.available)
+        assertFalse(stickersSwitch.available)
+        assertNotNull(freemojiSwitch.unavailableReason())
+
+        // Nitro Classic (1): emoji is included, stickers/themes/icons remain available.
+        FakeDiscord.received(
+            "READY",
+            """{"user":{"id":"classic","premium_type":1,"perks":{"active_perks_bitmask":[0]}}}"""
+        )
+        assertTrue(themesSwitch.available)
+        assertTrue(iconsSwitch.available)
+        assertFalse(freemojiSwitch.available)
+        assertTrue(stickersSwitch.available)
+
+        // Full Nitro (2): every Nitro switch is grayed out and does not trigger pendingRestart.
+        FakeDiscord.received(
+            "READY",
+            """{"user":{"id":"full","premium_type":2,"perks":{"active_perks_bitmask":[${1L shl LocalNitro.CLIENT_THEMES}]}}}"""
+        )
+        assertFalse(themesSwitch.available)
+        assertFalse(iconsSwitch.available)
+        assertFalse(streamSwitch.available)
+        assertFalse(freemojiSwitch.available)
+        assertFalse(stickersSwitch.available)
+        board.set(themesSwitch, false)
+        try {
+            assertFalse(themesSwitch.pendingRestart)
+        } finally {
+            board.set(themesSwitch, true)
+        }
+    }
+
+    @Test
+    fun `disables theme sync only when no real Nitro is active, sync is off, and a Nitro theme is selected`() {
+        val persisted = mutableMapOf<String, String>()
+        LocalThemes.resetForTest()
+        LocalThemes.readPersisted = persisted::get
+        val store: (String, String?) -> Unit = { key, value ->
+            if (value == null) persisted.remove(key) else persisted[key] = value
+        }
+        LocalThemes.writePersisted = store
+        LocalThemes.writePersistedAsync = store
+
+        assertEquals(false, LocalThemes.classifyThemeSwatch("0"))
+        assertEquals(false, LocalThemes.classifyThemeSwatch("1"))
+        assertEquals(false, LocalThemes.classifyThemeSwatch("4"))
+        assertNull(LocalThemes.classifyThemeSwatch("50"))
+        assertEquals(true, LocalThemes.classifyThemeSwatch("99"))
+        assertEquals(true, LocalThemes.classifyThemeSwatch("115"))
+        assertNull(LocalThemes.classifyThemeSwatch("invalid"))
+
+        val serverDarkProto = encodeBase64(protoMessage(listOf(messageField(13, listOf(varintField(1, 1))))))
+        FakeDiscord.received(
+            "READY",
+            """{"user":{"id":"u3","premium_type":0,"perks":{"active_perks_bitmask":[0]}},"user_settings_proto":"$serverDarkProto"}"""
+        )
+        assertFalse(LocalThemes.shouldDisableThemeSync(themesSwitch, checked = false))
+
+        // Tapping custom theme (99) before it is applied does not prematurely lock sync.
+        LocalThemes.onThemeSwatchPressed("99")
+        assertFalse(LocalThemes.shouldDisableThemeSync(themesSwitch, checked = false))
+
+        // Confirming a Nitro gradient swatch is selected disables sync while unchecked, but keeps it enabled
+        // while checked so the user can still turn sync off.
+        LocalThemes.onSelectedThemeSwatch("115")
+        assertTrue(LocalThemes.shouldDisableThemeSync(themesSwitch, checked = false))
+        assertFalse(LocalThemes.shouldDisableThemeSync(themesSwitch, checked = true))
+        assertEquals("1", persisted["local_theme_nitro_u3"])
+
+        // Unrecognized swatch IDs do not wipe the saved Nitro theme.
+        val gradient15 = protoMessage(listOf(messageField(2, listOf(varintField(1, 15)))))
+        val clientThemeOnly = encodeBase64(
+            protoMessage(listOf(messageField(13, listOf(ProtoField(3, WIRE_LENGTH_DELIMITED, gradient15)))))
+        )
+        FakeDiscord.request(
+            "PATCH",
+            "https://discord.com/api/v9/users/@me/settings-proto/1",
+            """{"settings":"$clientThemeOnly"}"""
+        )
+        assertNotNull(persisted["local_theme_u3"])
+        LocalThemes.onThemeSwatchPressed("invalid")
+        assertNotNull(persisted["local_theme_u3"])
+        assertTrue(LocalThemes.shouldDisableThemeSync(themesSwitch, checked = false))
+
+        // Tapping a free base theme swatch clears both savedClientTheme and the Nitro theme flag.
+        LocalThemes.onThemeSwatchPressed("3")
+        assertFalse(LocalThemes.shouldDisableThemeSync(themesSwitch, checked = false))
+        assertNull(persisted["local_theme_u3"])
+        assertEquals("0", persisted["local_theme_nitro_u3"])
+
+        // Switching to a real Nitro account re-enables theme sync even if a Nitro theme was selected.
+        LocalThemes.onSelectedThemeSwatch("99")
+        assertTrue(LocalThemes.shouldDisableThemeSync(themesSwitch, checked = false))
+        FakeDiscord.received(
+            "READY",
+            """{"user":{"id":"u3","premium_type":2,"perks":{"active_perks_bitmask":[${1L shl LocalNitro.CLIENT_THEMES}]}},"user_settings_proto":"$serverDarkProto"}"""
+        )
+        assertFalse(LocalThemes.shouldDisableThemeSync(themesSwitch, checked = false))
+    }
+
+    @Test
     fun `round-trips base64 and protobuf messages`() {
         for (len in 0..16) {
             val bytes = ByteArray(len) { (it * 37 + 13).toByte() }
@@ -455,6 +591,10 @@ class PremiumTest {
     companion object {
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private lateinit var themesSwitch: Switch
+        private lateinit var iconsSwitch: Switch
+        private lateinit var streamSwitch: Switch
+        private lateinit var freemojiSwitch: Switch
+        private lateinit var stickersSwitch: Switch
 
         @BeforeClass
         @JvmStatic
@@ -462,13 +602,13 @@ class PremiumTest {
             FakeDiscord.install()
             themesSwitch = board.add("localThemes", "Nitro", "Local themes", "", default = true, Applies.AFTER_RESTART)
                 .also(::localThemes)
-            board.add("premiumAppIcons", "Nitro", "Premium app icons", "", default = true, Applies.AFTER_RESTART)
+            iconsSwitch = board.add("premiumAppIcons", "Nitro", "Premium app icons", "", default = true, Applies.AFTER_RESTART)
                 .also(::premiumAppIcons)
-            board.add("betterStreamQuality", "Nitro", "Better stream quality", "", default = true, Applies.AFTER_RESTART)
+            streamSwitch = board.add("betterStreamQuality", "Nitro", "Better stream quality", "", default = true, Applies.AFTER_RESTART)
                 .also(::betterStreamQuality)
-            board.add("freemoji", "Nitro", "Freemoji", "", default = true, Applies.AT_ONCE)
+            freemojiSwitch = board.add("freemoji", "Nitro", "Freemoji", "", default = true, Applies.AT_ONCE)
                 .also(::freemoji)
-            board.add("stickerLinks", "Nitro", "Sticker links", "", default = true, Applies.AT_ONCE)
+            stickersSwitch = board.add("stickerLinks", "Nitro", "Sticker links", "", default = true, Applies.AT_ONCE)
                 .also(::stickerLinks)
         }
     }

@@ -22,6 +22,13 @@ class Switch internal constructor(
     var saved = launched
         internal set
 
+    /** Optional reason the switch is currently unavailable (e.g., already included with Nitro). */
+    @Volatile
+    var unavailableReason: () -> String? = { null }
+
+    /** Whether this switch can currently be toggled in the menu. */
+    val available get() = unavailableReason() == null
+
     /**
      * Whether the feature acts now. A feature that applies after a restart keeps its value at launch, as Phoenix
      * keeps what it already loaded and would otherwise show a mix of changed and unchanged content.
@@ -29,7 +36,7 @@ class Switch internal constructor(
     val enabled get() = if (applies == Applies.AT_ONCE) saved else launched
 
     /** Whether the feature acts otherwise than the menu shows until Discord restarts. */
-    val pendingRestart get() = enabled != saved
+    val pendingRestart get() = available && enabled != saved
 
     fun gated(register: () -> Unit) = Phoenix.gated({ enabled }, register)
 }

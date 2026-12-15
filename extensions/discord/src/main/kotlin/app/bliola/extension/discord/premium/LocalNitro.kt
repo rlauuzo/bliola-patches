@@ -10,6 +10,7 @@ import app.reseam.discord.phoenix.gateway.Ready
 import app.reseam.discord.phoenix.gateway.UserUpdate
 import app.reseam.discord.phoenix.rest.GetCurrentUser
 import app.reseam.discord.phoenix.rest.Rest
+import app.reseam.discord.phoenix.ui.Views
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
@@ -22,6 +23,10 @@ internal object LocalNitro {
     const val STREAM_HIGH_QUALITY = 10
     const val CLIENT_THEMES = 17
 
+    private const val NITRO_CLASSIC = 1
+    private const val NITRO = 2
+    private const val NITRO_BASIC = 3
+
     private class Grant(val switch: Switch, val perks: IntArray)
 
     private val grants = CopyOnWriteArrayList<Grant>()
@@ -29,34 +34,82 @@ internal object LocalNitro {
     private val perksKnown = AtomicBoolean()
     private val installed = AtomicBoolean()
 
-    /** Whether Discord's server perks have been observed and [perk] is NOT natively granted by Discord. */
-    fun isLocallyGranted(perk: Int): Boolean = perksKnown.get() && perk !in serverGranted
+    @Volatile
+    private var premiumType = 0
 
-    fun enableFor(switch: Switch, vararg perks: Int) {
-        grants += Grant(switch, perks)
+    /** Whether Discord's server perks have been observed in this session. */
+    fun hasKnownPerks(): Boolean = perksKnown.get()
+
+    /** Whether Discord's server natively granted [perk] without a promotional restriction. */
+    fun hasServerPerk(perk: Int): Boolean = perksKnown.get() && perk in serverGranted
+
+    /** Whether the account natively has Nitro client themes (either via perk bit or full Nitro). */
+    fun hasRealClientThemes(): Boolean = hasServerPerk(CLIENT_THEMES) || hasFullNitro()
+
+    /** Whether the account has a real full Nitro subscription. */
+    fun hasFullNitro(): Boolean = premiumType == NITRO
+
+    /** Whether the account has any real Nitro subscription (Classic, Nitro, or Nitro Basic). */
+    fun hasAnyNitro(): Boolean =
+        premiumType == NITRO_CLASSIC || premiumType == NITRO || premiumType == NITRO_BASIC
+
+    /** Whether the account has a real Nitro tier that includes custom stickers (Nitro or Nitro Basic). */
+    fun hasStickersNitro(): Boolean = premiumType == NITRO || premiumType == NITRO_BASIC
+
+    fun ensureTracking() {
         if (!installed.compareAndSet(false, true)) return
         Phoenix.ungated {
             Gateway.edit(Ready) { ready ->
-                perksKnown.set(false)
+                val hadPerks = perksKnown.getAndSet(false)
+                val previousPerks = HashSet(serverGranted)
                 serverGranted.clear()
-                ready.json.optJSONObject("user")?.let(::grant)
+                val user = ready.json.optJSONObject("user")
+                val previousType = premiumType
+                premiumType = user?.optInt("premium_type", 0) ?: 0
+                user?.let { grant(it, refresh = false) }
+                if (premiumType != previousType || perksKnown.get() != hadPerks || serverGranted != previousPerks) {
+                    Views.refresh()
+                }
             }
-            Gateway.edit(UserUpdate) { grant(it.json) }
-            Rest.onResponse(GetCurrentUser) { grant(it.body.json) }
+            Gateway.edit(UserUpdate) { observeAndGrant(it.json) }
+            Rest.onResponse(GetCurrentUser) { observeAndGrant(it.body.json) }
         }
     }
 
-    private fun grant(user: JSONObject) {
-        val store = user.optJSONObject("perks") ?: return
-        val words = store.optJSONArray("active_perks_bitmask") ?: return
+    fun enableFor(switch: Switch, vararg perks: Int) {
+        grants += Grant(switch, perks)
+        ensureTracking()
+    }
+
+    internal fun resetForTest() {
+        perksKnown.set(false)
+        serverGranted.clear()
+        premiumType = 0
+    }
+
+    private fun observeAndGrant(user: JSONObject) {
+        var changed = false
+        if (user.has("premium_type")) {
+            val previous = premiumType
+            premiumType = user.optInt("premium_type", 0)
+            changed = premiumType != previous
+        }
+        if (grant(user, refresh = false) || changed) Views.refresh()
+    }
+
+    private fun grant(user: JSONObject, refresh: Boolean = true): Boolean {
+        val store = user.optJSONObject("perks") ?: return false
+        val words = store.optJSONArray("active_perks_bitmask") ?: return false
         val config = store.optJSONObject("config_by_perk")
+        var perksChanged = false
         for (grant in grants) {
             for (perk in grant.perks) {
                 val index = perk / 64
                 val mask = 1L shl (perk % 64)
                 val serverHas = index < words.length() && (words.getLong(index) and mask) != 0L &&
                         config?.has(perk.toString()) != true
-                if (serverHas) serverGranted += perk else serverGranted -= perk
+                val updated = if (serverHas) serverGranted.add(perk) else serverGranted.remove(perk)
+                if (updated) perksChanged = true
                 if (!grant.switch.enabled) continue
                 while (words.length() <= index) words.put(0L)
                 words.put(index, words.getLong(index) or mask)
@@ -64,6 +117,9 @@ internal object LocalNitro {
                 config?.remove(perk.toString())
             }
         }
-        perksKnown.set(true)
+        val becameKnown = !perksKnown.getAndSet(true)
+        val changed = perksChanged || becameKnown
+        if (changed && refresh) Views.refresh()
+        return changed
     }
 }
