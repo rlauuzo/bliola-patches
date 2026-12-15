@@ -78,18 +78,25 @@ private val phoenixBridgePatch = patch {
 
 /**
  * A patch that runs [feature] before Phoenix starts. It names a static method of the extension that takes
- * nothing and returns nothing, as `layout/Layout;->hideQuests`.
+ * nothing and returns nothing, as `layout/Layout;->hideQuests`. [changes] makes any other change it needs.
  */
-internal fun phoenixFeaturePatch(name: String, description: String, feature: String, default: Boolean = true) =
-    patch(name = name, description = description, default = default) {
-        compatibleWith(COMPATIBILITY_DISCORD)
+internal fun phoenixFeaturePatch(
+    name: String,
+    description: String,
+    feature: String,
+    default: Boolean = true,
+    changes: () -> Unit = {}
+) = patch(name = name, description = description, default = default) {
+    compatibleWith(COMPATIBILITY_DISCORD)
 
-        dependsOn(phoenixBridgePatch)
+    dependsOn(phoenixBridgePatch)
 
-        execute {
-            guestRuntimeMethod("registerFeatures").method.addInstruction(
-                0,
-                "invoke-static { }, $EXTENSION_PACKAGE$feature()V"
-            )
-        }
+    execute {
+        guestRuntimeMethod("registerFeatures").method.addInstruction(
+            0,
+            "invoke-static { }, $EXTENSION_PACKAGE$feature()V"
+        )
+
+        changes()
     }
+}
