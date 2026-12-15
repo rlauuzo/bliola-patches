@@ -19,16 +19,16 @@ class SwitchBoardTest {
     private fun SwitchBoard.reactions(default: Boolean = false) =
         add("hideReactions", "Hide reactions", "Hides the reactions on messages.", default, Applies.AFTER_RESTART)
 
-    private fun SwitchBoard.quests(default: Boolean = true) =
-        add("hideQuests", "Hide quests", "Hides quests.", default, Applies.AT_ONCE)
+    private fun SwitchBoard.giftButton(default: Boolean = true) =
+        add("hideGiftButton", "Hide gift button", "Hides the gift button.", default, Applies.AT_ONCE)
 
     @Test
     fun `starts at the default until a value is stored, then at the stored one`() {
-        assertTrue(board.quests(default = true).saved)
+        assertTrue(board.giftButton(default = true).saved)
 
-        stored["hideQuests"] = false
+        stored["hideGiftButton"] = false
 
-        assertFalse(launch().quests(default = true).saved)
+        assertFalse(launch().giftButton(default = true).saved)
     }
 
     @Test
@@ -43,11 +43,11 @@ class SwitchBoardTest {
 
     @Test
     fun `turns a feature that applies at once off at once`() {
-        val quests = board.quests(default = true)
+        val giftButton = board.giftButton(default = true)
 
-        board.set(quests, false)
+        board.set(giftButton, false)
 
-        assertFalse(quests.enabled)
+        assertFalse(giftButton.enabled)
     }
 
     @Test
@@ -63,10 +63,10 @@ class SwitchBoardTest {
     @Test
     fun `waits for a restart only while a feature that needs one acts otherwise than its switch`() {
         val reactions = board.reactions(default = false)
-        val quests = board.quests(default = true)
+        val giftButton = board.giftButton(default = true)
         assertFalse(board.pendingRestart)
 
-        board.set(quests, false)
+        board.set(giftButton, false)
         assertFalse(board.pendingRestart)
 
         board.set(reactions, true)
@@ -78,7 +78,7 @@ class SwitchBoardTest {
 
     @Test
     fun `refreshes Phoenix only for a feature that applies at once`() {
-        board.set(board.quests(), false)
+        board.set(board.giftButton(), false)
         board.set(board.reactions(), true)
 
         assertEquals(1, refreshes)
@@ -88,8 +88,8 @@ class SwitchBoardTest {
     @Test
     fun `lists switches by label whatever order they were added in`() {
         board.reactions()
-        board.quests()
+        board.giftButton()
 
-        assertEquals(listOf("Hide quests", "Hide reactions"), board.switches.map { it.label })
+        assertEquals(listOf("Hide gift button", "Hide reactions"), board.switches.map { it.label })
     }
 }

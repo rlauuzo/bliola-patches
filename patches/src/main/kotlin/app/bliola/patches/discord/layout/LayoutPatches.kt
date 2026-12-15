@@ -55,7 +55,7 @@ val hideQuestsPatch = phoenixFeaturePatch(
     name = "Hide quests",
     description = "Hides quests and their buttons in settings and on your profile.",
     feature = "layout/Layout;->hideQuests",
-    applies = Applies.AT_ONCE
+    applies = Applies.AFTER_RESTART
 )
 
 val hideReactionsPatch = phoenixFeaturePatch(

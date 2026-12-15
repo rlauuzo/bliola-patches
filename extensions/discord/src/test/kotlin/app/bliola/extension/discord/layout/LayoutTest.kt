@@ -112,11 +112,12 @@ class LayoutTest {
         assertEquals(0, quests().length())
     }
 
+    // Quests Phoenix loaded stay as they were until Discord restarts.
     @Test
-    fun `keeps the list of quests while their switch is off`() {
+    fun `keeps emptying quests after their switch turns off`() {
         board.set(questsSwitch, false)
         try {
-            assertEquals(1, quests().length())
+            assertEquals(0, quests().length())
         } finally {
             board.set(questsSwitch, true)
         }
@@ -149,7 +150,7 @@ class LayoutTest {
             hideLinkCards(switch("hideLinkCards", Applies.AFTER_RESTART))
             hideReplyPreviews(switch("hideReplyPreviews", Applies.AFTER_RESTART))
             hideActivityInvites(switch("hideActivityInvites", Applies.AFTER_RESTART))
-            questsSwitch = switch("hideQuests", Applies.AT_ONCE).also(::hideQuests)
+            questsSwitch = switch("hideQuests", Applies.AFTER_RESTART).also(::hideQuests)
         }
     }
 }

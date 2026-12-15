@@ -22,7 +22,7 @@ class Switch internal constructor(
 
     /**
      * Whether the feature acts now. A feature that applies after a restart keeps its value at launch, as Phoenix
-     * keeps what it already loaded and would otherwise show a mix of changed and unchanged messages.
+     * keeps what it already loaded and would otherwise show a mix of changed and unchanged content.
      */
     val enabled get() = if (applies == Applies.AT_ONCE) saved else launched
 
