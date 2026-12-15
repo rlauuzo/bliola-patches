@@ -33,7 +33,8 @@ private var menuOpen = false
 
 private val board = SwitchBoard(
     read = { key -> if (preferences.contains(key)) preferences.getBoolean(key, false) else null },
-    write = { key, on -> preferences.edit().putBoolean(key, on).apply() },
+    // The menu's restart kills the process, which can drop a write that apply() has queued.
+    write = { key, on -> preferences.edit().putBoolean(key, on).commit() },
     refresh = Views::refresh
 )
 

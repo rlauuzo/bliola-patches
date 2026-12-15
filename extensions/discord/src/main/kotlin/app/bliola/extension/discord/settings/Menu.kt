@@ -4,6 +4,7 @@ package app.bliola.extension.discord.settings
 
 import android.app.Activity
 import android.app.Dialog
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
@@ -15,6 +16,7 @@ import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
 import android.os.Build
+import android.os.Process
 import android.text.SpannableString
 import android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
 import android.text.style.ForegroundColorSpan
@@ -24,6 +26,8 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
@@ -41,6 +45,10 @@ internal class Menu(activity: Activity, private val board: SwitchBoard, private 
         if (theme.lightBars) android.R.style.Theme_Material_Light_NoActionBar else android.R.style.Theme_Material_NoActionBar
     )
     private val context = dialog.context
+    private val restart = iconButton(drawable("ic_bliola_restart"), "Restart Discord") { button ->
+        button.isEnabled = false
+        button.animate().rotation(120f).setDuration(220).setInterpolator(DecelerateInterpolator()).withEndAction { relaunch() }
+    }.apply { visibility = if (board.pendingRestart) View.VISIBLE else View.INVISIBLE }
 
     // Android 7 to 10 have only the deprecated calls for the system bars.
     @Suppress("DEPRECATION")
@@ -83,6 +91,29 @@ internal class Menu(activity: Activity, private val board: SwitchBoard, private 
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(theme.text.toInt())
         }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = dp(4) })
+        addView(restart, dp(48), dp(48))
+    }
+
+    /** Call it when a restart switch changes. The restart button shows while a feature waits, and turns once each time. */
+    private fun showRestart() {
+        restart.visibility = if (board.pendingRestart) View.VISIBLE else View.INVISIBLE
+        if (board.pendingRestart) {
+            restart.rotation = -180f
+            restart.animate().rotation(0f).setDuration(260).setInterpolator(PathInterpolator(0.2f, 0.8f, 0.2f, 1f))
+        }
+    }
+
+    private fun relaunch() {
+        val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)!!
+        context.startActivity(Intent.makeRestartActivityTask(launch.component))
+        Process.killProcess(Process.myPid())
+    }
+
+    private fun drawable(name: String): Drawable {
+        // Clone app renames only the manifest's package, so the resources can keep Discord's.
+        val resources = context.resources
+        val id = resources.getIdentifier(name, "drawable", resources.getResourcePackageName(context.applicationInfo.icon))
+        return context.getDrawable(id)!!
     }
 
     private fun upArrow(): Drawable {
@@ -90,12 +121,12 @@ internal class Menu(activity: Activity, private val board: SwitchBoard, private 
         return attributes.getDrawable(0)!!.also { attributes.recycle() }
     }
 
-    private fun iconButton(icon: Drawable, label: String, onClick: () -> Unit) = ImageButton(context).apply {
+    private fun iconButton(icon: Drawable, label: String, onClick: (View) -> Unit) = ImageButton(context).apply {
         setImageDrawable(icon)
         imageTintList = ColorStateList.valueOf(theme.text.toInt())
         background = RippleDrawable(ColorStateList.valueOf(theme.press.toInt()), null, null)
         contentDescription = label
-        setOnClickListener { onClick() }
+        setOnClickListener { onClick(it) }
     }
 
     private fun list() = LinearLayout(context).apply {
@@ -141,7 +172,10 @@ internal class Menu(activity: Activity, private val board: SwitchBoard, private 
         })).apply { setPadding(dp(2), 0, dp(2), 0) }
         background = RippleDrawable(ColorStateList.valueOf(theme.press.toInt()), null, ColorDrawable(Color.WHITE))
         isChecked = switch.saved
-        setOnCheckedChangeListener { _, on -> board.set(switch, on) }
+        setOnCheckedChangeListener { _, on ->
+            board.set(switch, on)
+            if (switch.applies == Applies.AFTER_RESTART) showRestart()
+        }
     }
 
     private fun pill(color: Int) = GradientDrawable().apply {

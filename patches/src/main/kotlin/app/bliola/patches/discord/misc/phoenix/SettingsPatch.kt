@@ -20,7 +20,7 @@ internal val settingsPatch = patch {
     dependsOn(phoenixBridgePatch)
 
     execute {
-        copyResources("settings", ResourceGroup("drawable", "ic_bliola.xml"))
+        copyResources("settings", ResourceGroup("drawable", "ic_bliola.xml", "ic_bliola_restart.xml"))
 
         // registerFeatures takes nothing, and each call added to it sets the registers it reads, so v0 to v4
         // are free at its start.
