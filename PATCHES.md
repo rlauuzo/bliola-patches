@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v1.0.0-dev.8** (`dev`) · **8 patches** across **1 app** · back to [README](README.md)
+> Generated from `patches-list.json` — **v1.0.0-dev.9** (`dev`) · **10 patches** across **1 app** · back to [README](README.md)
 
 ---
 
@@ -11,12 +11,14 @@
 | Patch | Details |
 |---|---|
 | **Always use Phoenix** | Always starts Phoenix, Discord's new native client, including on accounts without access to it. This patch requires an arm64-v8a device. |
+| **Better media quality** | Adds switches in the Bliola menu to upload images and videos in higher quality. Upload limits stay the same. |
 | **Fix sharing with Phoenix** | Loads your channels when you share to Discord, and opens the one you shared to. Discord's share page does not use Phoenix, so this keeps a second copy of your login in the app's private storage until you log out. |
 | **Hide Phoenix switches** | Hides the settings that switch back to the old app, as they do nothing with Always use Phoenix. |
 | **Hide chat components** | Adds switches in the Bliola menu to hide activity invites, gift cards, link cards, reactions, and reply previews in chat. |
 | **Hide promotions** | Hides Nitro, Shop and gift buttons, and quests. Each has a switch in the Bliola menu. |
 | **Privacy** | Blocks analytics and crash reports, and adds switches in the Bliola menu to hide your typing indicator and keep read state local. |
 | **Share media as file** | Sends the picture or video itself, not its link, when you share from the full-screen viewer. Discord is still testing this feature. |
+| **Unlock Nitro perks** | Unlocks Nitro themes, app icons, stream quality, Freemoji, and sticker links locally, with switches in the Bliola menu. |
 | **Use Bliola icons** | Replaces Discord's app icon, splash screen, and notification icons with the Bliola dog. |
 
 ---

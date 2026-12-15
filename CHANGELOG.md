@@ -1,3 +1,14 @@
+## [1.0.0-dev.9](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.8...v1.0.0-dev.9) (2026-12-15)
+
+### ✨ New Features
+
+* **Discord:** Add `Unlock Nitro perks` and `Better media quality` patches ([61e2f3e](https://github.com/rlauuzo/bliola-patches/commit/61e2f3e72d4706ef3d71116ac97cdfe9a2ce855b))
+
+### 🐛 Bug Fixes
+
+* **Discord:** Evict disabled image encodes and roll back failed overlapping icon selections ([c077c96](https://github.com/rlauuzo/bliola-patches/commit/c077c96dd1258ab2d371b66a97a951ae124854ec))
+* **Discord:** Reconcile app icon selection across out-of-order completions ([71c0cb1](https://github.com/rlauuzo/bliola-patches/commit/71c0cb1a2b760bc6d50d2278e58c6f61d0b4ca78))
+
 ## [1.0.0-dev.8](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.7...v1.0.0-dev.8) (2026-12-15)
 
 ### ✨ New Features
