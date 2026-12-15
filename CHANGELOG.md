@@ -1,3 +1,9 @@
+## [1.0.0-dev.5](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.4...v1.0.0-dev.5) (2026-12-15)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Track guest posters by handle across overlapping hosts ([51974e5](https://github.com/rlauuzo/bliola-patches/commit/51974e5b7b959ab319b4a6ddf04dce34acf3f9af))
+
 ## [1.0.0-dev.4](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.3...v1.0.0-dev.4) (2026-12-15)
 
 ### ✨ New Features
