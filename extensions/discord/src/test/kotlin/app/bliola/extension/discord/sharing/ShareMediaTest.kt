@@ -37,7 +37,7 @@ class ShareMediaTest {
         fun install() {
             FakeDiscord.install()
             val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
-            shareMediaAsFile(board.add("shareMediaAsFile", "Share media as file", "", default = true, Applies.AFTER_RESTART))
+            shareMediaAsFile(board.add("shareMediaAsFile", "Sharing", "Share media as file", "", default = true, Applies.AFTER_RESTART))
         }
     }
 }

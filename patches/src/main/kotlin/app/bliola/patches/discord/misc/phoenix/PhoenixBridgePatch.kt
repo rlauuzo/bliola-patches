@@ -76,32 +76,51 @@ internal val phoenixBridgePatch = patch {
 }
 
 /**
- * A patch that runs [feature] before Phoenix starts. It names a static method of the extension that returns
- * nothing, as `layout/Layout;->hideQuests`. With [applies], the feature has a switch that starts at [default],
- * and the method takes that switch. Without, the method takes nothing and the feature is on while
- * the patch is included. [changes] makes any other change it needs.
+ * A patch that runs [feature] before Phoenix starts. It names a static method of the extension that takes
+ * nothing and returns nothing, as `sharing/Sharing;->fixSharing`. The feature is on while the patch is
+ * included. [changes] makes any other change it needs.
  */
 internal fun phoenixFeaturePatch(
     name: String,
     description: String,
     feature: String,
     default: Boolean = true,
-    applies: Applies? = null,
     changes: () -> Unit = {}
 ) = patch(name = name, description = description, default = default) {
     compatibleWith(COMPATIBILITY_DISCORD)
 
     dependsOn(phoenixBridgePatch)
-    if (applies != null) dependsOn(settingsPatch)
 
     execute {
         guestRuntimeMethod("registerFeatures").method.addInstructions(
             0,
-            if (applies == null) {
-                "invoke-static { }, $EXTENSION_PACKAGE$feature()V"
-            } else {
-                switchedFeatureCall(feature, name, description, default, applies)
-            }
+            "invoke-static { }, $EXTENSION_PACKAGE$feature()V"
+        )
+
+        changes()
+    }
+}
+
+/**
+ * A patch that registers [features] under [group] in the Bliola menu before Phoenix starts. Each feature
+ * names a static method of the extension that takes its switch and returns nothing, as `layout/Layout;->hideQuests`.
+ */
+internal fun phoenixFeaturePatch(
+    name: String,
+    description: String,
+    group: String,
+    features: List<SwitchedFeature>,
+    default: Boolean = true,
+    changes: () -> Unit = {}
+) = patch(name = name, description = description, default = default) {
+    compatibleWith(COMPATIBILITY_DISCORD)
+
+    dependsOn(phoenixBridgePatch, settingsPatch)
+
+    execute {
+        guestRuntimeMethod("registerFeatures").method.addInstructions(
+            0,
+            features.joinToString("\n") { switchedFeatureCall(group, it) }
         )
 
         changes()

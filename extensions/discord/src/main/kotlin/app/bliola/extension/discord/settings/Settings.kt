@@ -46,8 +46,8 @@ fun attach(app: Application) {
 }
 
 /** A switch patch calls this in registerFeatures, then passes the switch to its feature. */
-fun addSwitch(key: String, label: String, description: String, default: Boolean, applies: Applies) =
-    board.add(key, label, description, default, applies)
+fun addSwitch(key: String, group: String, label: String, description: String, default: Boolean, applies: Applies) =
+    board.add(key, group, label, description, default, applies)
 
 /** The settings patch calls this in registerFeatures. A button beside the settings button on your profile opens the menu. */
 fun addEntry() {

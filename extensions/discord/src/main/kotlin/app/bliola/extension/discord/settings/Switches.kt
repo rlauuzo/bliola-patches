@@ -10,6 +10,7 @@ enum class Applies { AT_ONCE, AFTER_RESTART }
 /** One feature the menu turns on and off. The feature registers everything it changes inside [gated]. */
 class Switch internal constructor(
     val key: String,
+    val group: String,
     val label: String,
     val description: String,
     val applies: Applies,
@@ -32,6 +33,9 @@ class Switch internal constructor(
     fun gated(register: () -> Unit) = Phoenix.gated({ enabled }, register)
 }
 
+/** A section of switches in the menu. */
+data class SwitchGroup(val name: String, val switches: List<Switch>)
+
 /**
  * The switches of this patched app. [read] and [write] keep each one's value by its key, and [refresh] makes
  * Phoenix show the change of a switch that applies at once.
@@ -43,14 +47,19 @@ class SwitchBoard(
 ) {
     private val added = mutableListOf<Switch>()
 
-    /** In the order the menu lists them. */
-    val switches get() = added.sortedBy { it.label }
+    /** Grouped by section name, in the order the menu lists them. */
+    val groups
+        get() = added
+            .groupBy { it.group }
+            .entries
+            .sortedBy { it.key }
+            .map { (name, items) -> SwitchGroup(name, items.sortedBy { it.label }) }
 
     val pendingRestart get() = added.any { it.pendingRestart }
 
     /** Starts at the value [read] keeps for [key], or at [default] when there is none. */
-    fun add(key: String, label: String, description: String, default: Boolean, applies: Applies) =
-        Switch(key, label, description, applies, read(key) ?: default).also { added += it }
+    fun add(key: String, group: String, label: String, description: String, default: Boolean, applies: Applies) =
+        Switch(key, group, label, description, applies, read(key) ?: default).also { added += it }
 
     fun set(switch: Switch, on: Boolean) {
         switch.saved = on

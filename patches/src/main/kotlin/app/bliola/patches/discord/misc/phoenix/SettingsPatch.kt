@@ -15,6 +15,15 @@ private const val APPLIES = "${EXTENSION_PACKAGE}settings/Applies;"
 /** When a switch's change shows. The extension's `settings/Applies` has the same constants. */
 internal enum class Applies { AT_ONCE, AFTER_RESTART }
 
+/** One feature controlled by a switch in the Bliola menu. */
+internal data class SwitchedFeature(
+    val label: String,
+    val description: String,
+    val feature: String,
+    val applies: Applies,
+    val default: Boolean = true
+)
+
 /** Keeps the switches of the features that have one and adds the menu. Each switch patch depends on it. */
 internal val settingsPatch = patch {
     dependsOn(phoenixBridgePatch)
@@ -22,9 +31,9 @@ internal val settingsPatch = patch {
     execute {
         copyResources("settings", ResourceGroup("drawable", "ic_bliola.xml", "ic_bliola_restart.xml"))
 
-        // registerFeatures takes nothing, and each call added to it sets the registers it reads, so v0 to v4
+        // registerFeatures takes nothing, and each call added to it sets the registers it reads, so v0 to v5
         // are free at its start.
-        val (registerFeatures) = guestRuntimeMethod("registerFeatures").method.addFreeRegisters(5)
+        val (registerFeatures) = guestRuntimeMethod("registerFeatures").method.addFreeRegisters(6)
         registerFeatures.addInstruction(0, "invoke-static { }, $SETTINGS->addEntry()V")
 
         StartPhoenixFingerprint.method.addInstruction(
@@ -34,17 +43,18 @@ internal val settingsPatch = patch {
     }
 }
 
-/** The instructions for registerFeatures that add the switch of [feature] and pass it to [feature]. */
-internal fun switchedFeatureCall(feature: String, label: String, description: String, default: Boolean, applies: Applies) =
+/** The instructions for registerFeatures that add the switch of [feature] under [group] and pass it to [feature]. */
+internal fun switchedFeatureCall(group: String, feature: SwitchedFeature) =
     """
-        const-string v0, "${feature.substringAfter("->").smaliEscaped()}"
-        const-string v1, "${label.smaliEscaped()}"
-        const-string v2, "${description.smaliEscaped()}"
-        const/4 v3, ${if (default) "0x1" else "0x0"}
-        sget-object v4, $APPLIES->${applies.name}:$APPLIES
-        invoke-static/range { v0 .. v4 }, $SETTINGS->addSwitch(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z$APPLIES)$SWITCH
+        const-string v0, "${feature.feature.substringAfter("->").smaliEscaped()}"
+        const-string v1, "${group.smaliEscaped()}"
+        const-string v2, "${feature.label.smaliEscaped()}"
+        const-string v3, "${feature.description.smaliEscaped()}"
+        const/4 v4, ${if (feature.default) "0x1" else "0x0"}
+        sget-object v5, $APPLIES->${feature.applies.name}:$APPLIES
+        invoke-static/range { v0 .. v5 }, $SETTINGS->addSwitch(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z$APPLIES)$SWITCH
         move-result-object v0
-        invoke-static { v0 }, $EXTENSION_PACKAGE$feature($SWITCH)V
-    """
+        invoke-static { v0 }, $EXTENSION_PACKAGE${feature.feature}($SWITCH)V
+    """.trimIndent()
 
 private fun String.smaliEscaped() = replace("\\", "\\\\").replace("\"", "\\\"")
