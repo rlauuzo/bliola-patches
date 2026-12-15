@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package app.bliola.extension.discord.settings
+
+import app.reseam.discord.phoenix.Phoenix
+
+/** When turning a switch changes what Discord shows. */
+enum class Applies { AT_ONCE, AFTER_RESTART }
+
+/** One feature the menu turns on and off. The feature registers everything it changes inside [gated]. */
+class Switch internal constructor(
+    val key: String,
+    val label: String,
+    val description: String,
+    val applies: Applies,
+    private val launched: Boolean
+) {
+    /** What the menu shows, and what the feature does from the next launch on. */
+    @Volatile
+    var saved = launched
+        internal set
+
+    /**
+     * Whether the feature acts now. A feature that applies after a restart keeps its value at launch, as Phoenix
+     * keeps what it already loaded and would otherwise show a mix of changed and unchanged messages.
+     */
+    val enabled get() = if (applies == Applies.AT_ONCE) saved else launched
+
+    /** Whether the feature acts otherwise than the menu shows until Discord restarts. */
+    val pendingRestart get() = enabled != saved
+
+    fun gated(register: () -> Unit) = Phoenix.gated({ enabled }, register)
+}
+
+/**
+ * The switches of this patched app. [read] and [write] keep each one's value by its key, and [refresh] makes
+ * Phoenix show the change of a switch that applies at once.
+ */
+class SwitchBoard(
+    private val read: (String) -> Boolean?,
+    private val write: (String, Boolean) -> Unit,
+    private val refresh: () -> Unit
+) {
+    private val added = mutableListOf<Switch>()
+
+    /** In the order the menu lists them. */
+    val switches get() = added.sortedBy { it.label }
+
+    val pendingRestart get() = added.any { it.pendingRestart }
+
+    /** Starts at the value [read] keeps for [key], or at [default] when there is none. */
+    fun add(key: String, label: String, description: String, default: Boolean, applies: Applies) =
+        Switch(key, label, description, applies, read(key) ?: default).also { added += it }
+
+    fun set(switch: Switch, on: Boolean) {
+        switch.saved = on
+        write(switch.key, on)
+        if (switch.applies == Applies.AT_ONCE) refresh()
+    }
+}
