@@ -39,6 +39,12 @@ val hideNitroButtonsPatch = phoenixFeaturePatch(
     feature = "layout/Layout;->hideNitroButtons"
 )
 
+val hidePhoenixSwitchesPatch = phoenixFeaturePatch(
+    name = "Hide Phoenix switches",
+    description = "Hides the settings that switch back to the old app, as they do nothing with Always use Phoenix.",
+    feature = "layout/Layout;->hidePhoenixSwitches"
+)
+
 val hideQuestsPatch = phoenixFeaturePatch(
     name = "Hide quests",
     description = "Hides quests and their buttons in settings and on your profile.",

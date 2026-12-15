@@ -19,6 +19,7 @@ import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.backgroundGradientAxis
 import app.reseam.discord.phoenix.ui.view
 
+private val SETTINGS = view { accessibilityId("settings-phone") }
 private val NITRO_ICON = icon("ic_mana_nitro_wheel")
 private val SHOP_ICON = icon("ic_mana_shop")
 private val QUESTS_ICON = icon("ic_mana_quests")
@@ -71,9 +72,15 @@ fun hideShopButtons() {
     ProfileUpsell.hide("profile-upsell-shop")
 }
 
+/** Hides the settings that choose between Phoenix and React Native. */
+fun hidePhoenixSwitches() {
+    hideRow(view { matching(ROW); accessibilityId("Phoenix"); within(SETTINGS) })
+    hideRow(view { accessibilityId("build-status-launch-client") })
+}
+
 /** Hides the row in settings and the tab on your profile that show [icon]. */
 private fun hideEntry(icon: ViewMatch) {
-    hideRow(view { matching(ROW); within(view { accessibilityId("settings-phone") }); contains(icon) })
+    hideRow(view { matching(ROW); within(SETTINGS); contains(icon) })
     Views.hide(view { on("press"); within(view { accessibilityId("you-nav") }); contains(icon) })
 }
 
