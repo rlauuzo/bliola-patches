@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-14T19:26:50",
-  "description": "## [1.0.0-dev.2](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.1...v1.0.0-dev.2) (2026-12-14)\n\n### ✨ New Features\n\n* **Discord:** Add patches to hide quests, Nitro, the Shop and message extras ([1bfcf79](https://github.com/rlauuzo/bliola-patches/commit/1bfcf79c2af7544ea962f531a14e4aca8daff096))\n\n### 🐛 Bug Fixes\n\n* **Discord - Always use Phoenix:** Skip invalid border widths ([e37471c](https://github.com/rlauuzo/bliola-patches/commit/e37471cc0df83f4cb2b05562cebe554f52a4b47c))",
-  "download_url": "https://github.com/rlauuzo/bliola-patches/releases/download/v1.0.0-dev.2/patches-1.0.0-dev.2.mpp",
+  "created_at": "2026-12-15T09:04:52",
+  "description": "## [1.0.0-dev.3](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.2...v1.0.0-dev.3) (2026-12-15)\n\n### ✨ New Features\n\n* **Discord - Fix sharing with Phoenix:** Open the channel shared to ([5ac7b69](https://github.com/rlauuzo/bliola-patches/commit/5ac7b6953681e9aff81e65b2779a96e4657c36c4))\n* **Discord:** Add `Fix sharing with Phoenix` patch ([22d409a](https://github.com/rlauuzo/bliola-patches/commit/22d409a5e914c72c0861f8495c7a3d31b5d38303))\n* **Discord:** Add `Hide Phoenix switches` patch ([5e23793](https://github.com/rlauuzo/bliola-patches/commit/5e23793370d7ce734246db9687c8f826b2b85b82))\n\n### 🐛 Bug Fixes\n\n* **Discord - Fix sharing with Phoenix:** Remove the login whatever the logout request's parameters ([27e1988](https://github.com/rlauuzo/bliola-patches/commit/27e1988032c974db1ea75e6f4df15184095d9778))",
+  "download_url": "https://github.com/rlauuzo/bliola-patches/releases/download/v1.0.0-dev.3/patches-1.0.0-dev.3.mpp",
   "signature_download_url": "",
-  "version": "1.0.0-dev.2"
+  "version": "1.0.0-dev.3"
 }
