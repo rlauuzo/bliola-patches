@@ -8,13 +8,14 @@ import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.ui.Views
 import com.discord.nativeapp.leyline.bridge.WasmRuntime
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Stands between Discord's Java code and Phoenix, its native guest. The bridge patch redirects Discord's
  * calls of [WasmRuntime] to the methods of the same name here, all of which run on the guest's thread.
  */
 object GuestRuntime {
-    private var poster: GuestPoster? = null
+    private val posters = GuestPosters()
 
     /** Feature patches add a call to their feature here. */
     @JvmStatic
@@ -42,7 +43,7 @@ object GuestRuntime {
 
     @JvmStatic
     fun nativeDestroy(handle: Long) {
-        poster?.takeIf { it.handle == handle }?.handle = 0
+        posters.destroy(handle)
         WasmRuntime.nativeDestroy(handle)
     }
 
@@ -60,33 +61,60 @@ object GuestRuntime {
             registerFeatures()
         }
         Views.reset()
-        val created = GuestPoster(bridge)
-        poster = created
+        val handler = Handler(Looper.myLooper()!!)
+        val created = GuestPoster(
+            post = { task -> handler.post(task) },
+            dispatch = { handle, frame -> WasmRuntime.nativeDispatch(handle, frame) },
+            invoke = { frame -> bridge.invoke(frame) },
+            applyOps = { ops ->
+                val edited = Views.render(ops, ops.size)
+                bridge.applyOps(edited, edited.size)
+            }
+        )
         Phoenix.connect(enqueue = created::dispatch, call = created::call)
         Views.connect(created::dispatch)
         Views.connectRenderer(created::render)
-        return create(EditedBridge(bridge)).also { created.handle = it }
+        return create(EditedBridge(bridge)).also { handle -> posters.register(handle, created) }
+    }
+}
+
+/** Tracks live guests by handle so tearing down an old host still zeroes its poster after a newer one starts. */
+internal class GuestPosters {
+    private val live = ConcurrentHashMap<Long, GuestPoster>()
+
+    fun register(handle: Long, poster: GuestPoster) {
+        if (handle == 0L) return
+        poster.handle = handle
+        live[handle] = poster
+    }
+
+    fun destroy(handle: Long) {
+        live.remove(handle)?.handle = 0
     }
 }
 
 /** Posts our own frames on the guest's thread, as Phoenix must not be entered from inside its own calls. */
-private class GuestPoster(private val bridge: WasmRuntime.Bridge) {
-    private val thread = Handler(Looper.myLooper()!!)
-
+internal class GuestPoster(
+    private val post: (() -> Unit) -> Unit,
+    private val dispatch: (Long, ByteArray) -> Unit,
+    private val invoke: (ByteArray) -> Unit,
+    private val applyOps: (ByteArray) -> Unit
+) {
     /** Zero before the guest exists and once it is destroyed, when tasks posted earlier can still run. */
+    @Volatile
     var handle = 0L
 
-    fun dispatch(frame: ByteArray) = post { WasmRuntime.nativeDispatch(handle, frame) }
+    fun dispatch(frame: ByteArray) = enqueue { active -> dispatch(active, frame) }
 
-    fun call(frame: ByteArray) = post { bridge.invoke(frame) }
+    fun call(frame: ByteArray) = enqueue { invoke(frame) }
 
-    fun render(ops: ByteArray) = post {
-        val edited = Views.render(ops, ops.size)
-        bridge.applyOps(edited, edited.size)
-    }
+    fun render(ops: ByteArray) = enqueue { applyOps(ops) }
 
-    private fun post(task: () -> Unit) {
-        thread.post { if (handle != 0L) task() }
+    private fun enqueue(task: (Long) -> Unit) {
+        post {
+            val active = handle
+            if (active != 0L) task(active)
+        }
     }
 }
 
