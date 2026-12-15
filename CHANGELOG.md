@@ -1,3 +1,14 @@
+## [1.0.0-dev.8](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.7...v1.0.0-dev.8) (2026-12-15)
+
+### ✨ New Features
+
+* **Discord:** Add `Privacy` patch ([8b4541d](https://github.com/rlauuzo/bliola-patches/commit/8b4541d460ce41ae895ff675bb6d3710eea43d33))
+* **Discord:** Add `Use Bliola icons` patch ([714d8d7](https://github.com/rlauuzo/bliola-patches/commit/714d8d700e265ff2aa86ce3c8e6d4cce03ddb907))
+
+### 🐛 Bug Fixes
+
+* **Discord:** Match original glyph sizing for splash and legacy Bliola icons ([25ee6b0](https://github.com/rlauuzo/bliola-patches/commit/25ee6b0307122e39aafea2bb99771fab7ad64844))
+
 ## [1.0.0-dev.7](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.6...v1.0.0-dev.7) (2026-12-15)
 
 ### ✨ New Features

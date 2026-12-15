@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v1.0.0-dev.7** (`dev`) · **6 patches** across **1 app** · back to [README](README.md)
+> Generated from `patches-list.json` — **v1.0.0-dev.8** (`dev`) · **8 patches** across **1 app** · back to [README](README.md)
 
 ---
 
@@ -15,6 +15,8 @@
 | **Hide Phoenix switches** | Hides the settings that switch back to the old app, as they do nothing with Always use Phoenix. |
 | **Hide chat components** | Adds switches in the Bliola menu to hide activity invites, gift cards, link cards, reactions, and reply previews in chat. |
 | **Hide promotions** | Hides Nitro, Shop and gift buttons, and quests. Each has a switch in the Bliola menu. |
+| **Privacy** | Blocks analytics and crash reports, and adds switches in the Bliola menu to hide your typing indicator and keep read state local. |
 | **Share media as file** | Sends the picture or video itself, not its link, when you share from the full-screen viewer. Discord is still testing this feature. |
+| **Use Bliola icons** | Replaces Discord's app icon, splash screen, and notification icons with the Bliola dog. |
 
 ---
