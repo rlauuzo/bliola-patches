@@ -22,6 +22,22 @@ internal object RunsPhoenixFingerprint : Fingerprint(
 )
 
 /**
+ * Attaches the app's base context before ContentProviders, Application.onCreate, or Phoenix start.
+ */
+internal object AttachApplicationFingerprint : Fingerprint(
+    definingClass = "Lcom/discord/MainApplication;",
+    name = "attachBaseContext",
+    parameters = listOf("Landroid/content/Context;"),
+    filters = listOf(
+        methodCall(
+            opcode = Opcode.INVOKE_SUPER,
+            name = "attachBaseContext",
+            parameters = listOf("Landroid/content/Context;")
+        )
+    )
+)
+
+/**
  * Starts Phoenix in the app's process.
  */
 internal object StartPhoenixFingerprint : Fingerprint(

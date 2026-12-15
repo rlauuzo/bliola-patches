@@ -36,8 +36,8 @@ internal val settingsPatch = patch {
         val (registerFeatures) = guestRuntimeMethod("registerFeatures").method.addFreeRegisters(6)
         registerFeatures.addInstruction(0, "invoke-static { }, $SETTINGS->addEntry()V")
 
-        StartPhoenixFingerprint.method.addInstruction(
-            0,
+        AttachApplicationFingerprint.method.addInstruction(
+            AttachApplicationFingerprint.instructionMatches.first().index + 1,
             "invoke-static { p0 }, $SETTINGS->attach(Landroid/app/Application;)V"
         )
     }

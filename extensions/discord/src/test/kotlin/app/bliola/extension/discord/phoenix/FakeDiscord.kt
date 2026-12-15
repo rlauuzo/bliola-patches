@@ -10,8 +10,13 @@ import app.reseam.discord.phoenix.host.event.Ws
 import kotlin.test.assertNotNull
 import org.json.JSONObject
 
+/** Result of sending a Phoenix [Networking.Request] through the bridge. */
+internal data class RequestResult(val forwarded: Boolean, val reply: Http?)
+
 /** Discord's side of the bridge. A process has one Phoenix, so the test classes share it and its features. */
 internal object FakeDiscord {
+    private var lastHttp: Http? = null
+
     /** Call this before a test class adds its features. */
     fun install() {
         if (Phoenix.installed) return
@@ -19,6 +24,7 @@ internal object FakeDiscord {
         val names = Phoenix::class.java.getResource("/META-INF/phoenix/host-names.txt")!!.readText().lines() + "Networking"
         Phoenix.install(names.toTypedArray(), emptyArray())
         handleGatewayFrames()
+        Host.onEvent(Http) { lastHttp = it }
     }
 
     /** The gateway event as Discord queues it for Phoenix. */
@@ -35,6 +41,21 @@ internal object FakeDiscord {
     /** The data of the gateway event Phoenix gets when the server sends [data] as event [type]. */
     fun received(type: String, data: String): JSONObject =
         json(deliver(gatewayFrame("""{"t":"$type","s":1,"op":0,"d":$data}"""))).getJSONObject("d")
+
+    /** Sends a Phoenix HTTP request through the bridge and returns whether it reached Discord plus any synthetic reply. */
+    fun request(method: String, url: String, payload: String = ""): RequestResult {
+        var call: ByteArray? = null
+        var replyFrame: ByteArray? = null
+        Phoenix.connect(enqueue = { replyFrame = it }, call = { call = it })
+        Host.call(Networking.Request, Networking.Request(7, method, url, emptyList(), payload = payload.toByteArray()))
+        val forwarded = Host.invoke(assertNotNull(call)) != null
+        val reply = replyFrame?.let { frame ->
+            lastHttp = null
+            deliver(frame)
+            lastHttp
+        }
+        return RequestResult(forwarded, reply)
+    }
 
     /** The body Phoenix gets when the server answers its request of [url] with [body]. */
     fun response(url: String, body: String): JSONObject {
