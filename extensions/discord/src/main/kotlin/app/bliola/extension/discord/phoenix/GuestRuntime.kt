@@ -80,7 +80,10 @@ private class GuestPoster(private val bridge: WasmRuntime.Bridge) {
 
     fun call(frame: ByteArray) = post { bridge.invoke(frame) }
 
-    fun render(ops: ByteArray) = post { bridge.applyOps(ops, ops.size) }
+    fun render(ops: ByteArray) = post {
+        val edited = Views.render(ops, ops.size)
+        bridge.applyOps(edited, edited.size)
+    }
 
     private fun post(task: () -> Unit) {
         thread.post { if (handle != 0L) task() }

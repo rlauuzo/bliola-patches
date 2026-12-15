@@ -3,6 +3,7 @@
 
 package app.bliola.extension.discord.layout
 
+import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.ViewMatch
 import app.reseam.discord.phoenix.ui.Views
@@ -17,26 +18,29 @@ internal val ROW = view { has(View::role, "button") }
 
 internal fun icon(name: String) = view { has(View::uri, "res://$name") }
 
-private val hiddenRows = mutableListOf<ViewMatch>()
+private val hiddenRows = mutableListOf<Pair<ViewMatch, Switch?>>()
 
 /** Whether this list hides every row from [first] on. */
 private fun View.hidesRowsFrom(first: View?): Boolean {
-    val hidden = hiddenRows.flatMap(::findAll).mapTo(HashSet()) { it.id }
+    val hidden = hiddenRows.filter { (_, switch) -> switch == null || switch.enabled }.flatMap { findAll(it.first) }.mapTo(HashSet()) { it.id }
     return generateSequence(first) { it.next }.filter { it.role == "button" || it.role == "switch" }.all { it.id in hidden }
 }
 
 /**
- * Hides a [row] with the separator after it. The separator before it goes once every row after it is hidden,
- * and a list left without rows goes with its header.
+ * Hides a [row] with the separator after it, gated by [switch] when given. The separator before it goes once
+ * every row after it is hidden, and a list left without rows goes with its header.
  */
-internal fun hideRow(row: ViewMatch) {
-    hiddenRows += row
-    val list = view { child(row) }
-    Views.hide(row)
-    Views.hide(view { follows(row) })
-    Views.edit(view { precedes(row) }) { if (parent?.hidesRowsFrom(next) == true) hidden = true }
-    Views.edit(list) { if (hidesRowsFrom(children.firstOrNull())) hidden = true }
-    Views.edit(view { child(view { kind("text"); precedes(list) }) }) {
-        if (find(list)?.run { hidesRowsFrom(children.firstOrNull()) } == true) hidden = true
+internal fun hideRow(row: ViewMatch, switch: Switch? = null) {
+    hiddenRows += row to switch
+    val register = {
+        val list = view { child(row) }
+        Views.hide(row)
+        Views.hide(view { follows(row) })
+        Views.edit(view { precedes(row) }) { if (parent?.hidesRowsFrom(next) == true) hidden = true }
+        Views.edit(list) { if (hidesRowsFrom(children.firstOrNull())) hidden = true }
+        Views.edit(view { child(view { kind("text"); precedes(list) }) }) {
+            if (find(list)?.run { hidesRowsFrom(children.firstOrNull()) } == true) hidden = true
+        }
     }
+    if (switch != null) switch.gated(register) else register()
 }

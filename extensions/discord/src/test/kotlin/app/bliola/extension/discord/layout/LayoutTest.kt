@@ -3,6 +3,9 @@
 package app.bliola.extension.discord.layout
 
 import app.bliola.extension.discord.phoenix.handleGatewayFrames
+import app.bliola.extension.discord.settings.Applies
+import app.bliola.extension.discord.settings.Switch
+import app.bliola.extension.discord.settings.SwitchBoard
 import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.Networking
@@ -13,6 +16,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.BeforeClass
 
@@ -39,6 +43,17 @@ class LayoutTest {
 
         assertNull(message.optJSONArray("reactions"))
         assertEquals("hello", message.getString("content"))
+    }
+
+    // Messages Phoenix loaded before the switch turned off keep theirs removed until Discord restarts.
+    @Test
+    fun `keeps removing reactions after their switch turns off`() {
+        board.set(reactionsSwitch, false)
+        try {
+            assertNull(received(""""reactions":[{"count":1}]""").optJSONArray("reactions"))
+        } finally {
+            board.set(reactionsSwitch, true)
+        }
     }
 
     @Test
@@ -79,8 +94,8 @@ class LayoutTest {
         assertNull(message.optJSONObject("application"))
     }
 
-    @Test
-    fun `empties the list of quests`() {
+    /** The quests Phoenix gets when the server lists one. */
+    private fun quests(): JSONArray {
         lateinit var request: ByteArray
         lateinit var response: ByteArray
         Phoenix.connect(enqueue = { response = it }, call = { request = it })
@@ -89,8 +104,23 @@ class LayoutTest {
         Host.send(Http(id = 7, status = 200, payload = """{"quests":[{"id":"1"}]}""".toByteArray()))
 
         val delivered = assertNotNull(deliver(response)).decodeToString()
+        return JSONObject(delivered.substring(delivered.indexOf('{'))).getJSONArray("quests")
+    }
 
-        assertEquals(0, JSONObject(delivered.substring(delivered.indexOf('{'))).getJSONArray("quests").length())
+    @Test
+    fun `empties the list of quests`() {
+        assertEquals(0, quests().length())
+    }
+
+    // Quests Phoenix loaded stay as they were until Discord restarts.
+    @Test
+    fun `keeps emptying quests after their switch turns off`() {
+        board.set(questsSwitch, false)
+        try {
+            assertEquals(0, quests().length())
+        } finally {
+            board.set(questsSwitch, true)
+        }
     }
 
     @Test
@@ -103,6 +133,12 @@ class LayoutTest {
     }
 
     companion object {
+        private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
+        private lateinit var reactionsSwitch: Switch
+        private lateinit var questsSwitch: Switch
+
+        private fun switch(key: String, applies: Applies) = board.add(key, key, "", default = true, applies)
+
         @BeforeClass
         @JvmStatic
         fun install() {
@@ -110,11 +146,11 @@ class LayoutTest {
             val names = Phoenix::class.java.getResource("/META-INF/phoenix/host-names.txt")!!.readText().lines() + "Networking"
             Phoenix.install(names.toTypedArray(), emptyArray())
             handleGatewayFrames()
-            hideReactions()
-            hideLinkCards()
-            hideReplyPreviews()
-            hideActivityInvites()
-            hideQuests()
+            reactionsSwitch = switch("hideReactions", Applies.AFTER_RESTART).also(::hideReactions)
+            hideLinkCards(switch("hideLinkCards", Applies.AFTER_RESTART))
+            hideReplyPreviews(switch("hideReplyPreviews", Applies.AFTER_RESTART))
+            hideActivityInvites(switch("hideActivityInvites", Applies.AFTER_RESTART))
+            questsSwitch = switch("hideQuests", Applies.AFTER_RESTART).also(::hideQuests)
         }
     }
 }
