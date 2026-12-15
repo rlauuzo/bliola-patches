@@ -1,3 +1,17 @@
+## [1.0.0-dev.4](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.3...v1.0.0-dev.4) (2026-12-15)
+
+### ✨ New Features
+
+* **Discord:** Add switches for Phoenix features ([e152fa5](https://github.com/rlauuzo/bliola-patches/commit/e152fa5f9ac3f7498dc05c281c3b322ad873b54b))
+* **Discord:** Add the Bliola menu ([51a523c](https://github.com/rlauuzo/bliola-patches/commit/51a523c87316a81c8ec831cc36c6a76d2bd4ffd4))
+* **Discord:** Gate switchable features ([fe794c1](https://github.com/rlauuzo/bliola-patches/commit/fe794c185ac2810792152cffa3a9bb83519ae132))
+* **Discord:** Restart Discord from the menu ([8087136](https://github.com/rlauuzo/bliola-patches/commit/808713633eaea3911aa34e3e7522bf1cab783b78))
+
+### 🐛 Bug Fixes
+
+* **Discord:** Apply Hide quests after restart ([859950a](https://github.com/rlauuzo/bliola-patches/commit/859950acf61f20feaba7172b14033d5140a9c80a))
+* **Discord:** Guard menu host lifecycle and restart animation ([5d0e7b6](https://github.com/rlauuzo/bliola-patches/commit/5d0e7b6b090c58e32d77f318a40679aed1e959b1))
+
 ## [1.0.0-dev.3](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.2...v1.0.0-dev.3) (2026-12-15)
 
 ### ✨ New Features
