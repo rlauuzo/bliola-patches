@@ -27,23 +27,29 @@ private const val ENTRY = "bliola-menu"
 private val GEAR = icon("ic_mana_settings")
 
 private lateinit var application: Application
-private lateinit var preferences: SharedPreferences
+
+@Volatile
+private var preferences: SharedPreferences? = null
 private val main = Handler(Looper.getMainLooper())
 private var menuHost: Activity? = null
 
 private val board = SwitchBoard(
-    read = { key -> if (preferences.contains(key)) preferences.getBoolean(key, false) else null },
+    read = { key -> preferences?.takeIf { it.contains(key) }?.getBoolean(key, false) },
     // The menu's restart kills the process, which can drop a write that apply() has queued.
-    write = { key, on -> preferences.edit().putBoolean(key, on).commit() },
+    write = { key, on -> preferences?.edit()?.putBoolean(key, on)?.commit() },
     refresh = Views::refresh
 )
 
-/** The settings patch calls this when Discord starts Phoenix, before any feature runs. */
+/** The settings patch calls this when Discord attaches its application, before crash reporting or Phoenix start. */
 fun attach(app: Application) {
+    if (preferences != null) return
     application = app
     preferences = app.getSharedPreferences("bliola", Context.MODE_PRIVATE)
     app.registerActivityLifecycleCallbacks(Foreground)
 }
+
+/** Whether the switch for [key] was enabled at launch, safe to call before Phoenix starts. */
+fun enabledAtLaunch(key: String, default: Boolean): Boolean = board.launched(key, default)
 
 /** A switch patch calls this in registerFeatures, then passes the switch to its feature. */
 fun addSwitch(key: String, group: String, label: String, description: String, default: Boolean, applies: Applies) =
