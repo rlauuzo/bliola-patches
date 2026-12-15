@@ -21,7 +21,8 @@ internal object FakeDiscord {
     fun install() {
         if (Phoenix.installed) return
         // The runtime lists the calls and events it uses, but not their modules.
-        val names = Phoenix::class.java.getResource("/META-INF/phoenix/host-names.txt")!!.readText().lines() + "Networking"
+        val names = Phoenix::class.java.getResource("/META-INF/phoenix/host-names.txt")!!.readText().lines() +
+                listOf("Networking", "AppIcon", "MediaTranscoder")
         Phoenix.install(names.toTypedArray(), emptyArray())
         handleGatewayFrames()
         Host.onEvent(Http) { lastHttp = it }

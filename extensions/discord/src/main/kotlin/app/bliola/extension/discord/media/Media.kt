@@ -1,0 +1,76 @@
+// SPDX-FileCopyrightText: 2026 Reseam contributors <https://reseam.app>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+@file:JvmName("Media")
+
+package app.bliola.extension.discord.media
+
+import app.bliola.extension.discord.settings.Switch
+import app.reseam.discord.phoenix.Phoenix
+import app.reseam.discord.phoenix.host.Host
+import app.reseam.discord.phoenix.host.MediaTranscoder
+import app.reseam.discord.phoenix.host.event.Transcode
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+
+private const val HIGH_QUALITY = "high"
+private const val HEIC_QUALITY = 0.95
+private val ORIGINAL_TYPES = setOf("image/jpeg", "image/png", "image/gif", "image/webp")
+
+private data class Dimensions(val width: Int, val height: Int)
+
+private class Decoded(val original: ByteArray?, val size: Dimensions? = null)
+
+// Phoenix asks Java to transcode an upload at a quality preset; this asks for Nitro's.
+fun betterVideoQuality(switch: Switch) = switch.gated {
+    Host.edit(MediaTranscoder.TranscodeVideo) { it.config.quality = HIGH_QUALITY }
+    Host.edit(MediaTranscoder.VideoEncodingSupport) { it.config.quality = HIGH_QUALITY }
+}
+
+// Phoenix converts an image by decoding it, then asking Java to encode it as a JPEG at a size and
+// quality Phoenix picks. At full size, an image of a type Discord shows, such as JPEG or PNG, gets its
+// own bytes back in place of that JPEG. Any other image, such as HEIC, gets quality 0.95. A smaller
+// size, as for an avatar or emoji, keeps what Phoenix asked for.
+fun betterImageQuality(switch: Switch) {
+    val decoded = ConcurrentHashMap<Int, Decoded>()
+    // Every lifecycle hook runs ungated so disabled requests are always evicted and never leak or swap later.
+    Phoenix.ungated {
+        Host.edit(MediaTranscoder.DecodeImage) {
+            if (!switch.enabled) {
+                decoded -= it.id
+                return@edit
+            }
+            val type = it.contentType.substringBefore(';').trim().lowercase(Locale.ROOT)
+            decoded[it.id] = Decoded(if (type in ORIGINAL_TYPES) it.payload else null)
+        }
+        Host.edit(MediaTranscoder.EncodeImage) { encode ->
+            if (!switch.enabled) {
+                decoded -= encode.id
+                return@edit
+            }
+            val image = decoded[encode.id] ?: return@edit
+            val size = image.size ?: return@edit
+            if (encode.width < size.width || encode.height < size.height) {
+                decoded -= encode.id
+            } else if (image.original == null) {
+                decoded -= encode.id
+                encode.quality = HEIC_QUALITY
+            }
+        }
+        Host.edit(MediaTranscoder.Cancel) { decoded -= it.id }
+        // The decode answers with the image's size, the encode with only its bytes.
+        Host.onEvent(Transcode) { reply ->
+            if (!switch.enabled) {
+                decoded -= reply.id
+                return@onEvent
+            }
+            val width = reply.width
+            val height = reply.height
+            if (width != null && height != null) {
+                decoded.computeIfPresent(reply.id) { _, image -> Decoded(image.original, Dimensions(width, height)) }
+            } else {
+                decoded.remove(reply.id)?.original?.let { if (reply.error == null) reply.payload = it }
+            }
+        }
+    }
+}
