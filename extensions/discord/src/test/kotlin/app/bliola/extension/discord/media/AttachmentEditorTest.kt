@@ -114,6 +114,23 @@ class AttachmentEditorTest {
     }
 
     @Test
+    fun `keeps the spoiler when replacing a spoilered attachment`() {
+        backend.messages["m6"] = TrackedMessage(
+            id = "m6",
+            channelId = "c1",
+            authorId = "user-1",
+            type = 0,
+            content = "",
+            attachments = listOf(TrackedAttachment("601", "SPOILER_secret.png"))
+        )
+        backend.pickedQueue += listOf(PickedFile("picked://p6", "IMG_0042.png", "image/png", 700))
+
+        editor.replaceAttachment("c1", "m6", replacedAttachmentId = "601").get(5, TimeUnit.SECONDS)
+
+        assertEquals("SPOILER_IMG_0042.png", backend.patchedPayloads.single().getJSONObject(0).getString("filename"))
+    }
+
+    @Test
     fun `refuses replacement when the attachment is no longer on the message`() {
         backend.messages["m3"] = TrackedMessage(
             id = "m3",

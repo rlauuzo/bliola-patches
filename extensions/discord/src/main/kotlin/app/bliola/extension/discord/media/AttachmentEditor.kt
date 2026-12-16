@@ -338,10 +338,12 @@ internal fun buildReplacedPayload(
 ): JSONArray = JSONArray().apply {
     existing.forEach { att ->
         if (att.id == replacedAttachmentId) {
+            // Discord marks a spoiler by the `SPOILER_` filename prefix.
+            val spoiler = att.filename.startsWith("SPOILER_") && !file.name.startsWith("SPOILER_")
             put(
                 JSONObject()
                     .put("id", "0")
-                    .put("filename", file.name)
+                    .put("filename", if (spoiler) "SPOILER_${file.name}" else file.name)
                     .put("uploaded_filename", slot.uploadFilename)
             )
         } else {
