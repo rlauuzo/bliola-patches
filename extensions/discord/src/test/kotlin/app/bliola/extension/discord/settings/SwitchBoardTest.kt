@@ -77,6 +77,17 @@ class SwitchBoardTest {
     }
 
     @Test
+    fun `registers a feature only when it can act before the next launch`() {
+        val registered = mutableListOf<String>()
+
+        board.reactions(default = false).gated { registered += "hideReactions" }
+        board.add("hideLinkCards", "Chat", "Hide link cards", "", default = true, Applies.AFTER_RESTART).gated { registered += "hideLinkCards" }
+        board.giftButton(default = false).gated { registered += "hideGiftButton" }
+
+        assertEquals(listOf("hideLinkCards", "hideGiftButton"), registered)
+    }
+
+    @Test
     fun `refreshes Phoenix only for a feature that applies at once`() {
         board.set(board.giftButton(), false)
         board.set(board.reactions(), true)
