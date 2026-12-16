@@ -3,11 +3,16 @@
 package app.bliola.extension.discord.media
 
 import app.bliola.extension.discord.phoenix.FakeDiscord
+import app.bliola.extension.discord.phoenix.GuestRuntime
 import app.reseam.discord.phoenix.Phoenix
+import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.host.Host
+import app.reseam.discord.phoenix.host.MediaPicker
 import app.reseam.discord.phoenix.host.Networking
 import app.reseam.discord.phoenix.host.event.Http
+import app.reseam.discord.phoenix.host.event.Picked
 import app.reseam.discord.phoenix.host.event.Upload
+import app.reseam.discord.phoenix.wire
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ExecutionException
@@ -29,6 +34,8 @@ class PhoenixAttachmentBackendTest {
     private val outgoingRequests = CopyOnWriteArrayList<Networking.Request>()
     private val outgoingUploads = CopyOnWriteArrayList<Networking.Upload>()
     private val outgoingCancels = CopyOnWriteArrayList<Networking.Cancel>()
+    private val outgoingPicks = CopyOnWriteArrayList<MediaPicker.Pick>()
+    private val outgoingReleases = CopyOnWriteArrayList<MediaPicker.Release>()
     private val callOrder = CopyOnWriteArrayList<String>()
 
     @BeforeTest
@@ -39,6 +46,8 @@ class PhoenixAttachmentBackendTest {
         outgoingRequests.clear()
         outgoingUploads.clear()
         outgoingCancels.clear()
+        outgoingPicks.clear()
+        outgoingReleases.clear()
         callOrder.clear()
         Phoenix.connect(enqueue = { }, call = { frame ->
             outgoingCalls += frame
@@ -211,6 +220,27 @@ class PhoenixAttachmentBackendTest {
         assertEquals("500", result.channelId)
     }
 
+    @Test
+    fun `releases files picked after the picker timed out`() {
+        PhoenixAttachmentBackend.pickerTimeoutMs = 60L
+        val future = PhoenixAttachmentBackend.pickFiles(PickerKind.MEDIA, 1)
+        val pick = assertNotNull(outgoingPicks.lastOrNull())
+        assertFailsWith<ExecutionException> { future.get(2, TimeUnit.SECONDS) }
+
+        fun bridgeRecord(vararg entries: Pair<String, WireValue>) = WireValue.Record(
+            entries.associateTo(LinkedHashMap()) { (name, value) -> GuestRuntime.bridgeId(name)!! to value }
+        )
+        val file = bridgeRecord(
+            "handle" to wire("picked://late"),
+            "name" to wire("late.jpg"),
+            "mime" to wire("image/jpeg"),
+            "size" to wire(10L)
+        )
+        deliverEvent(Picked(bridgeRecord("id" to wire(pick.id), "files" to WireValue.Array(listOf(file)))))
+
+        assertEquals(listOf(listOf("picked://late")), outgoingReleases.map { it.handles })
+    }
+
     private fun deliverEvent(event: Any): ByteArray? {
         lateinit var frame: ByteArray
         val currentCall = { f: ByteArray ->
@@ -222,6 +252,7 @@ class PhoenixAttachmentBackendTest {
         when (event) {
             is Http -> Host.send(event)
             is Upload -> Host.send(event)
+            is Picked -> Host.send(event)
             else -> error("Unsupported event $event")
         }
         return FakeDiscord.deliver(frame)
@@ -244,6 +275,14 @@ class PhoenixAttachmentBackendTest {
                 Host.on(Networking.Upload) { up ->
                     currentTest?.outgoingUploads?.add(up)
                     currentTest?.callOrder?.add("upload:${up.id}")
+                    true
+                }
+                Host.on(MediaPicker.Pick) { pick ->
+                    currentTest?.outgoingPicks?.add(pick)
+                    true
+                }
+                Host.on(MediaPicker.Release) { release ->
+                    currentTest?.outgoingReleases?.add(release)
                     true
                 }
                 Host.on(Networking.Cancel) { cancel ->

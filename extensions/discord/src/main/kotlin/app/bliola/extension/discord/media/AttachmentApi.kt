@@ -148,7 +148,10 @@ internal object PhoenixAttachmentBackend : AttachmentBackend {
             id = Picked::id,
             build = { id -> MediaPicker.Pick(id = id, kind = kind.wire, max = max) }
         ) { picked ->
-            if (future.isDone) return@request
+            if (future.isDone) {
+                releaseHandles(parsePickedFiles(picked).map { it.handle })
+                return@request
+            }
             try {
                 when {
                     picked.denied == true -> future.completeExceptionally(
