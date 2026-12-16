@@ -349,6 +349,40 @@ class EditAttachmentsUiTest {
         assertFalse(wire(REPLACE_ATTACHMENT_ID) in forwardIds)
     }
 
+    @Test
+    fun `offers Replace only when the long-pressed attachment can be identified`() {
+        AttachmentTracker.setCurrentUserForTest("u1")
+        AttachmentTracker.recordMessageJson(
+            JSONObject("""{"id":"6001","channel_id":"800","author":{"id":"u1"},"type":0,"content":"","attachments":[
+                {"id":"9101","filename":"a.pdf"},{"id":"9102","filename":"b.png"}]}""")
+        )
+        val sheet = buildActionSheet(includeNativeRemove = true)
+        fun replaceShown(): Boolean {
+            Views.reset()
+            val rendered = ViewBatch.props(Views.render(sheet, sheet.size))
+            return wire(REPLACE_ATTACHMENT_ID) in rendered.values.mapNotNull { it[prop("accessibilityId")] }
+        }
+
+        AttachmentTracker.setTargetForTest(LongPressTarget("800", "6001", null))
+        assertFalse(replaceShown(), "Replace must not be offered when no tile id names one of two attachments")
+
+        AttachmentTracker.setTargetForTest(LongPressTarget("800", "6001", "9102"))
+        assertTrue(replaceShown())
+    }
+
+    @Test
+    fun `targets the only visible attachment of a post that also has a thumbnail`() {
+        AttachmentTracker.setCurrentUserForTest("u1")
+        AttachmentTracker.recordMessageJson(
+            JSONObject("""{"id":"6002","channel_id":"800","author":{"id":"u1"},"type":0,"content":"","attachments":[
+                {"id":"9201","filename":"clip.mp4","content_type":"video/mp4"},
+                {"id":"9202","filename":"thumb.jpg","content_type":"image/jpeg","flags":2}]}""")
+        )
+        AttachmentTracker.setTargetForTest(LongPressTarget("800", "6002", null))
+
+        assertEquals("9201", resolveAttachmentId(AttachmentTracker.resolve()))
+    }
+
     private enum class Position { FIRST, MIDDLE, LAST }
 
     private fun buildActionSheet(

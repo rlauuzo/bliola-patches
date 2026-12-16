@@ -106,7 +106,7 @@ fun addAttachments(switch: Switch) {
 /** Adds a "Replace Attachment" row alongside "Modify Attachment" when long-pressing your own attachments. */
 fun replaceAttachment(switch: Switch) {
     ensureTracking()
-    Phoenix.gated({ switch.enabled && canEditCurrentTarget() }) {
+    Phoenix.gated({ switch.enabled && canReplaceCurrentTarget() }) {
         appendSeparatorIfPresent(MODIFY_ATTACHMENT_GROUP, "bliola.attachment.replace.sep")
         Views.append(MODIFY_ATTACHMENT_GROUP) { group ->
             val row = group.find(MODIFY_ATTACHMENT_ROW)!!
@@ -154,8 +154,9 @@ private fun ensureTracking() {
     PhoenixAttachmentBackend.ensureInstalled()
 }
 
-private fun canEditCurrentTarget(): Boolean {
+private fun canReplaceCurrentTarget(): Boolean {
     val target = AttachmentTracker.resolve() ?: return false
+    if (resolveAttachmentId(target) == null) return false
     val message = target.message ?: return true
     return message.canEditAttachments(AttachmentTracker.currentUserId)
 }
@@ -169,9 +170,9 @@ private fun canAddAttachmentsToTarget(): Boolean {
 internal fun resolveAttachmentId(target: ResolvedTarget?): String? {
     if (target == null) return null
     if (target.attachmentId != null) return target.attachmentId
-    // If the message has only one attachment, the target is unambiguous even if longPress didn't expose its URL.
+    // If the message shows only one attachment, the target is unambiguous even if longPress didn't expose its URL.
     val attachments = target.message?.attachments.orEmpty()
-    return attachments.singleOrNull()?.id
+    return attachments.singleOrNull { !it.isThumbnail }?.id
 }
 
 private fun appendSeparatorIfPresent(groupMatch: ViewMatch, id: String) {
