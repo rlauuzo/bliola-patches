@@ -1,3 +1,28 @@
+## [1.0.0-dev.13](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.12...v1.0.0-dev.13) (2026-12-16)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Keep the text of messages with gift cards ([702d5e8](https://github.com/rlauuzo/bliola-patches/commit/702d5e8b9431f3a21c15dbfc8b6588661f48d46a))
+
+## [1.0.0-dev.12](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.11...v1.0.0-dev.12) (2026-12-16)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Hide only link previews with Hide link cards ([c877753](https://github.com/rlauuzo/bliola-patches/commit/c87775389967eb194a68ec6d96dc36a5a2355e2c))
+
+## [1.0.0-dev.11](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.10...v1.0.0-dev.11) (2026-12-16)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Keep the rows next to a hidden row in lists with borders ([2a1e9f3](https://github.com/rlauuzo/bliola-patches/commit/2a1e9f3fe35ecd41519f58ead86840c01bd23589))
+* **Discord:** Sort the switches of the menu regardless of case ([64bc066](https://github.com/rlauuzo/bliola-patches/commit/64bc0668a4c00883f2601bd787db26cc9cdb1436))
+
+## [1.0.0-dev.10](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.9...v1.0.0-dev.10) (2026-12-16)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Skip hooks of restart-only switches that are off at launch ([8b9cb5b](https://github.com/rlauuzo/bliola-patches/commit/8b9cb5b2381cee3fd44e7a75f0f3130ece245d0f))
+
 ## [1.0.0-dev.9](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.8...v1.0.0-dev.9) (2026-12-15)
 
 ### ✨ New Features

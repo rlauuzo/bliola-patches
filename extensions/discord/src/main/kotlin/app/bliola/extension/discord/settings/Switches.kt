@@ -38,7 +38,14 @@ class Switch internal constructor(
     /** Whether the feature acts otherwise than the menu shows until Discord restarts. */
     val pendingRestart get() = available && enabled != saved
 
-    fun gated(register: () -> Unit) = Phoenix.gated({ enabled }, register)
+    /**
+     * Runs [register] so the hooks it adds act only while [enabled]. A feature that applies after a restart and was
+     * off at launch cannot act before the next launch, so it adds no hooks.
+     */
+    fun gated(register: () -> Unit) {
+        if (applies == Applies.AFTER_RESTART && !launched) return
+        Phoenix.gated({ enabled }, register)
+    }
 }
 
 /** A section of switches in the menu. */
@@ -62,7 +69,7 @@ class SwitchBoard(
             .groupBy { it.group }
             .entries
             .sortedBy { it.key }
-            .map { (name, items) -> SwitchGroup(name, items.sortedBy { it.label }) }
+            .map { (name, items) -> SwitchGroup(name, items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })) }
 
     val pendingRestart get() = added.any { it.pendingRestart }
 
