@@ -80,7 +80,6 @@ internal interface AttachmentBackend {
     ): CompletableFuture<Unit>
 
     fun patchMessageAttachments(channelId: String, messageId: String, attachments: JSONArray): CompletableFuture<TrackedMessage>
-    fun deleteMessage(channelId: String, messageId: String): CompletableFuture<Unit>
 }
 
 /**
@@ -308,9 +307,6 @@ internal object PhoenixAttachmentBackend : AttachmentBackend {
             }.getOrNull() ?: TrackedMessage(id = messageId, channelId = channelId)
         }
     }
-
-    override fun deleteMessage(channelId: String, messageId: String): CompletableFuture<Unit> =
-        apiRequest("DELETE", "/channels/$channelId/messages/$messageId").thenApply { }
 
     private fun apiRequest(
         method: String,

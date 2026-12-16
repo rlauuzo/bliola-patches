@@ -34,8 +34,8 @@ val betterMediaQualityPatch = phoenixFeaturePatch(
 
 val editAttachmentsPatch = phoenixFeaturePatch(
     name = "Edit message attachments",
-    description = "Adds switches in the Bliola menu to add attachments to sent messages, replace " +
-            "attachments, and remove the last attachment on a message.",
+    description = "Adds switches in the Bliola menu to add attachments to sent messages and replace " +
+            "attachments.",
     group = "Media",
     features = listOf(
         SwitchedFeature(
@@ -49,14 +49,6 @@ val editAttachmentsPatch = phoenixFeaturePatch(
             label = "Replace an attachment",
             description = "Adds a Replace Attachment option to the long-press menu on attachments you sent.",
             feature = "media/EditAttachments;->replaceAttachment",
-            default = true,
-            applies = Applies.AT_ONCE
-        ),
-        SwitchedFeature(
-            label = "Remove a single attachment",
-            description = "Adds a Remove Attachment option when Discord hides it because the message has no text. " +
-                    "Asks before deleting the message.",
-            feature = "media/EditAttachments;->removeLastAttachment",
             default = true,
             applies = Applies.AT_ONCE
         )

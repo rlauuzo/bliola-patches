@@ -43,7 +43,6 @@ class EditAttachmentsUiTest {
         Views.reset()
         board.set(addSwitch, true)
         board.set(replaceSwitch, true)
-        board.set(removeSwitch, true)
     }
 
     @AfterTest
@@ -133,7 +132,6 @@ class EditAttachmentsUiTest {
         val ids = rendered.values.mapNotNull { it[prop("accessibilityId")] }
         assertFalse(wire(ADD_ATTACHMENTS_ID) in ids)
         assertFalse(wire(REPLACE_ATTACHMENT_ID) in ids)
-        assertFalse(wire(REMOVE_ATTACHMENT_ID) in ids)
     }
 
     @Test
@@ -266,7 +264,7 @@ class EditAttachmentsUiTest {
     }
 
     @Test
-    fun `adds Replace, Remove, and Add Attachments in exact order with one separator each across anchor positions`() {
+    fun `adds Replace and Add Attachments in exact order with one separator each across anchor positions`() {
         AttachmentTracker.setCurrentUserForTest("u1")
         AttachmentTracker.recordMessageJson(
             JSONObject("""{"id":"4001","channel_id":"800","author":{"id":"u1"},"type":0,"content":"","attachments":[{"id":"9901","filename":"only.jpg"}]}""")
@@ -293,7 +291,7 @@ class EditAttachmentsUiTest {
         val firstBatch = buildActionSheet(includeNativeRemove = false, modifyPosition = Position.FIRST, editPosition = Position.MIDDLE)
         val rendered1 = Views.render(firstBatch, firstBatch.size)
         assertEquals(
-            listOf("ROW:11", "SEP", "ROW:15", "SEP", REPLACE_ATTACHMENT_ID, "SEP", REMOVE_ATTACHMENT_ID),
+            listOf("ROW:11", "SEP", "ROW:15", "SEP", REPLACE_ATTACHMENT_ID),
             labelsFor(10, rendered1)
         )
         assertEquals(
@@ -306,11 +304,11 @@ class EditAttachmentsUiTest {
         val middleBatch = buildActionSheet(includeNativeRemove = false, modifyPosition = Position.MIDDLE, editPosition = Position.FIRST)
         val rendered2 = Views.render(middleBatch, middleBatch.size)
         assertEquals(
-            listOf("ROW:15", "SEP", "ROW:11", "SEP", "ROW:40", "SEP", REPLACE_ATTACHMENT_ID, "SEP", REMOVE_ATTACHMENT_ID),
+            listOf("ROW:15", "SEP", "ROW:11", "SEP", "ROW:40", "SEP", REPLACE_ATTACHMENT_ID),
             labelsFor(10, rendered2)
         )
 
-        // Case 3: Modify Attachment LAST, WITH native Remove Attachment -> must NOT duplicate Remove!
+        // Case 3: Modify Attachment LAST, WITH native Remove Attachment.
         Views.reset()
         val lastWithNative = buildActionSheet(includeNativeRemove = true, modifyPosition = Position.LAST, editPosition = Position.LAST)
         val rendered3 = Views.render(lastWithNative, lastWithNative.size)
@@ -339,7 +337,7 @@ class EditAttachmentsUiTest {
         assertFalse(wire(ADD_ATTACHMENTS_ID) in ids, "Add Attachments should be hidden when message already has 10 files")
         assertTrue(wire(REPLACE_ATTACHMENT_ID) in ids, "Replace Attachment should still be available at 10 files")
 
-        // Forwarded message: hide all three.
+        // Forwarded message: hide both.
         Views.reset()
         AttachmentTracker.recordMessageJson(
             JSONObject("""{"id":"5002","channel_id":"800","author":{"id":"u1"},"type":0,"content":"","attachments":[],"message_snapshots":[{"message":{}}]}""")
@@ -349,7 +347,6 @@ class EditAttachmentsUiTest {
         val forwardIds = renderedForward.values.mapNotNull { it[prop("accessibilityId")] }
         assertFalse(wire(ADD_ATTACHMENTS_ID) in forwardIds)
         assertFalse(wire(REPLACE_ATTACHMENT_ID) in forwardIds)
-        assertFalse(wire(REMOVE_ATTACHMENT_ID) in forwardIds)
     }
 
     private enum class Position { FIRST, MIDDLE, LAST }
@@ -427,7 +424,6 @@ class EditAttachmentsUiTest {
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private lateinit var addSwitch: Switch
         private lateinit var replaceSwitch: Switch
-        private lateinit var removeSwitch: Switch
 
         @BeforeClass
         @JvmStatic
@@ -437,8 +433,6 @@ class EditAttachmentsUiTest {
                 .also(::addAttachments)
             replaceSwitch = board.add("replaceAttachment", "Media", "Replace attachment", "", default = true, Applies.AT_ONCE)
                 .also(::replaceAttachment)
-            removeSwitch = board.add("removeLastAttachment", "Media", "Remove single attachment", "", default = true, Applies.AT_ONCE)
-                .also(::removeLastAttachment)
         }
     }
 }

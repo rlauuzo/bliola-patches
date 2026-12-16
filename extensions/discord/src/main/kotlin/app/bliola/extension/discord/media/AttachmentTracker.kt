@@ -82,13 +82,6 @@ internal data class TrackedMessage(
         if (currentUserId != null && authorId != null && authorId != currentUserId) return false
         return true
     }
-
-    /** Whether removing [attachmentId] would leave the message completely empty. */
-    fun wouldBeEmptyWithout(attachmentId: String): Boolean {
-        val current = attachments ?: return false
-        val remainingVisible = current.count { !it.isThumbnail && it.id != attachmentId }
-        return remainingVisible == 0 && content.isNullOrEmpty()
-    }
 }
 
 /** Raw target captured at the moment a user long-presses a message row or an attachment view. */

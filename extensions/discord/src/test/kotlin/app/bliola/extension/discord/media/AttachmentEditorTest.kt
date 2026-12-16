@@ -165,42 +165,6 @@ class AttachmentEditorTest {
     }
 
     @Test
-    fun `deletes the message when removing its sole attachment and text is empty`() {
-        backend.messages["m4"] = TrackedMessage(
-            id = "m4",
-            channelId = "c1",
-            authorId = "user-1",
-            type = 0,
-            content = "",
-            attachments = listOf(TrackedAttachment("401", "only.jpg"))
-        )
-
-        editor.removeAttachment("c1", "m4", removedAttachmentId = "401").get(5, TimeUnit.SECONDS)
-
-        assertEquals(listOf("c1" to "m4"), backend.deletedMessages)
-        assertTrue(backend.patchedPayloads.isEmpty())
-        assertEquals(listOf("Message deleted"), feedback.successes)
-    }
-
-    @Test
-    fun `patches instead of deleting if text was added before confirming removal`() {
-        backend.messages["m5"] = TrackedMessage(
-            id = "m5",
-            channelId = "c1",
-            authorId = "user-1",
-            type = 0,
-            content = "now has text",
-            attachments = listOf(TrackedAttachment("501", "only.jpg"))
-        )
-
-        editor.removeAttachment("c1", "m5", removedAttachmentId = "501").get(5, TimeUnit.SECONDS)
-
-        assertTrue(backend.deletedMessages.isEmpty())
-        assertEquals(0, backend.patchedPayloads.single().length())
-        assertEquals(listOf("Attachment removed"), feedback.successes)
-    }
-
-    @Test
     fun `rejects adding attachments when message already has 10 attachments or is a forward`() {
         editor.addAttachments("c1", "m6", knownAttachmentCount = 10).get(5, TimeUnit.SECONDS)
         assertTrue(backend.pickCalls.isEmpty())
@@ -435,7 +399,6 @@ class AttachmentEditorTest {
         val pickCalls = mutableListOf<Pair<PickerKind, Int>>()
         val releasedHandles = CopyOnWriteArrayList<String>()
         val patchedPayloads = CopyOnWriteArrayList<JSONArray>()
-        val deletedMessages = CopyOnWriteArrayList<Pair<String, String>>()
         var onSecondGetMessage: (() -> TrackedMessage)? = null
         var getHandler: ((String, String) -> CompletableFuture<TrackedMessage>)? = null
         var uploadHandler: ((UploadSlot, PickedFile, (Int) -> Unit, (() -> Unit) -> Unit) -> CompletableFuture<Unit>)? = null
@@ -492,11 +455,6 @@ class AttachmentEditorTest {
             return CompletableFuture.completedFuture(updated)
         }
 
-        override fun deleteMessage(channelId: String, messageId: String): CompletableFuture<Unit> {
-            deletedMessages += channelId to messageId
-            messages.remove(messageId)
-            return CompletableFuture.completedFuture(Unit)
-        }
     }
 
     private class RecordingFeedback : AttachmentFeedback {

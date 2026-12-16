@@ -16,27 +16,20 @@ import app.reseam.discord.phoenix.ui.ViewMatch
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.accessibilityId
 import app.reseam.discord.phoenix.ui.accessibilityLabel
-import app.reseam.discord.phoenix.ui.color
 import app.reseam.discord.phoenix.ui.copy
 import app.reseam.discord.phoenix.ui.on
 import app.reseam.discord.phoenix.ui.role
 import app.reseam.discord.phoenix.ui.text
-import app.reseam.discord.phoenix.ui.tint
 import app.reseam.discord.phoenix.ui.uri
 import app.reseam.discord.phoenix.ui.view
 
 internal const val ADD_ATTACHMENTS_ID = "bliola.message.add_attachments"
 internal const val REPLACE_ATTACHMENT_ID = "bliola.attachment.replace"
-internal const val REMOVE_ATTACHMENT_ID = "bliola.attachment.remove"
-
-private const val DANGER_COLOR = 0xFFFA777CL
 
 private val MESSAGE_ACTIONS = view { accessibilityId("message.actions.root") }
 private val EDIT_MESSAGE_ROW = view { accessibilityId("message.actions.edit"); within(MESSAGE_ACTIONS) }
-private val DELETE_MESSAGE_ROW = view { accessibilityId("message.actions.delete"); within(MESSAGE_ACTIONS) }
 private val SEPARATOR = view { has(View::role, null) }
 private val PENCIL_ICON = icon("ic_mana_pencil")
-private val TRASH_ICON = icon("ic_mana_trash")
 
 // In `message.actions.root`, only Edit Message (`message.actions.edit`) and Modify Attachment (no accessibilityId)
 // use `ic_mana_pencil`. Matching by icon + null accessibilityId stays independent of Discord's locale.
@@ -47,25 +40,12 @@ private val MODIFY_ATTACHMENT_ROW = view {
     contains(PENCIL_ICON)
 }
 
-// Discord's native Remove Attachment row shares the attachment group with Modify Attachment and uses `ic_mana_trash`
-// with no accessibilityId (unlike Delete Message, which has `message.actions.delete`).
-private val NATIVE_REMOVE_ATTACHMENT_ROW = view {
-    matching(ROW)
-    has(View::accessibilityId, null)
-    contains(TRASH_ICON)
-}
-
 private val EDIT_MESSAGE_GROUP = view {
     child(EDIT_MESSAGE_ROW)
 }
 
 private val MODIFY_ATTACHMENT_GROUP = view {
     child(MODIFY_ATTACHMENT_ROW)
-}
-
-private val ATTACHMENT_GROUP_WITHOUT_REMOVE = view {
-    child(MODIFY_ATTACHMENT_ROW)
-    lacks(NATIVE_REMOVE_ATTACHMENT_ROW)
 }
 
 private val editor = AttachmentEditor(
@@ -169,58 +149,6 @@ fun replaceAttachment(switch: Switch) {
     }
 }
 
-/**
- * Adds a "Remove Attachment" row when Discord hides it (single-attachment message with no text).
- * Asks before deleting the message because Discord forbids leaving a message empty.
- */
-fun removeLastAttachment(switch: Switch) {
-    ensureTracking()
-    Phoenix.gated({ switch.enabled && canEditCurrentTarget() }) {
-        appendSeparatorIfPresent(ATTACHMENT_GROUP_WITHOUT_REMOVE, "bliola.attachment.remove.sep")
-        Views.append(ATTACHMENT_GROUP_WITHOUT_REMOVE) { group ->
-            val row = group.find(MODIFY_ATTACHMENT_ROW)!!
-            val dangerColor = destructiveColor(row)
-            copy(row) {
-                edit(row) {
-                    accessibilityId = REMOVE_ATTACHMENT_ID
-                    accessibilityLabel = "Remove Attachment"
-                }
-                edit(view { kind("text") }) {
-                    text = "Remove Attachment"
-                    color = dangerColor
-                }
-                edit(view { }) { if (accessibilityLabel != null) accessibilityLabel = "Remove Attachment" }
-                edit(PENCIL_ICON) {
-                    uri = "res://ic_mana_trash"
-                    tint = dangerColor
-                }
-            }
-        }
-        Views.on(view { accessibilityId(REMOVE_ATTACHMENT_ID) }, "press") { button, _ ->
-            val target = AttachmentTracker.resolve()
-            val theme = themeOf(button)
-            dismissSheet(button)
-            val attachmentId = resolveAttachmentId(target)
-            if (target == null || attachmentId == null) {
-                UploadNotifier.onError("Couldn't identify this attachment, try again.")
-                return@on false
-            }
-            val filename = target.message?.attachments?.firstOrNull { it.id == attachmentId }?.filename
-            postMain {
-                val activity = foregroundActivity()
-                if (activity != null) {
-                    showDeleteMessageConfirmation(activity, theme, filename = filename) {
-                        editor.removeAttachment(target.channelId, target.messageId, attachmentId)
-                    }
-                } else {
-                    UploadNotifier.onError("Couldn't open confirmation dialog, try again.")
-                }
-            }
-            false
-        }
-    }
-}
-
 private fun ensureTracking() {
     AttachmentTracker.ensureInstalled()
     PhoenixAttachmentBackend.ensureInstalled()
@@ -257,12 +185,6 @@ private fun appendSeparatorIfPresent(groupMatch: ViewMatch, id: String) {
             edit(sep) { accessibilityId = id }
         }
     }
-}
-
-private fun destructiveColor(row: View): Long {
-    val sheet = row.ancestors.firstOrNull { it.accessibilityId == "message.actions.root" }
-    val deleteRow = sheet?.find(DELETE_MESSAGE_ROW)
-    return deleteRow?.find(view { kind("text") })?.color ?: DANGER_COLOR
 }
 
 internal fun dismissSheet(view: View) {

@@ -86,18 +86,6 @@ internal class AttachmentEditor(
         }.thenCompose { it }
     }
 
-    /**
-     * Removes [removedAttachmentId]. If removing it leaves a message with no text and no visible
-     * attachments, deletes the whole message instead (Discord rejects an empty PATCH with 50006).
-     */
-    fun removeAttachment(
-        channelId: String,
-        messageId: String,
-        removedAttachmentId: String
-    ): CompletableFuture<Unit> = enqueue(channelId, messageId) {
-        runRemove(channelId, messageId, removedAttachmentId)
-    }
-
     private fun runAdd(
         channelId: String,
         messageId: String,
@@ -204,38 +192,6 @@ internal class AttachmentEditor(
             }
 
         return finishUpload(raceWithAbort(pipeline, abortFuture), handles, progress)
-    }
-
-    private fun runRemove(
-        channelId: String,
-        messageId: String,
-        removedAttachmentId: String
-    ): CompletableFuture<Unit> {
-        return backend.getMessage(channelId, messageId)
-            .thenCompose { fresh ->
-                requireEditable(fresh)
-                val existing = fresh.attachments.orEmpty()
-                if (existing.none { it.id == removedAttachmentId }) {
-                    throw AttachmentException("The attachment is no longer on the message")
-                }
-                if (fresh.wouldBeEmptyWithout(removedAttachmentId)) {
-                    backend.deleteMessage(channelId, messageId).thenApply {
-                        feedback.onSuccess("Message deleted")
-                    }
-                } else {
-                    val remaining = JSONArray()
-                    existing.filter { it.id != removedAttachmentId }.forEach { att ->
-                        remaining.put(JSONObject().put("id", att.id))
-                    }
-                    backend.patchMessageAttachments(channelId, messageId, remaining)
-                        .thenApply {
-                            feedback.onSuccess("Attachment removed")
-                        }
-                }
-            }
-            .handle { _, error ->
-                if (error != null) reportError(error, changed = true)
-            }
     }
 
     private fun uploadSequentially(

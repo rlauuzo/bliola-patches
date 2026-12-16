@@ -10,7 +10,6 @@ import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -19,8 +18,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import app.bliola.extension.discord.settings.Theme
 import kotlin.math.roundToInt
-
-private const val DANGER_RED = 0xFFDA373C.toInt()
 
 /** Lets the user choose between Android's Photo Picker ([PickerKind.MEDIA]) and system file picker ([PickerKind.FILES]). */
 internal fun showPickerKindChooser(
@@ -58,55 +55,6 @@ internal fun showPickerKindChooser(
             MATCH_PARENT,
             WRAP_CONTENT
         )
-    }
-
-    dialog.setContentView(root)
-    dialog.show()
-}
-
-/** Confirms deleting a message when removing its only attachment would leave it empty. */
-internal fun showDeleteMessageConfirmation(
-    activity: Activity,
-    theme: Theme,
-    filename: String? = null,
-    onConfirm: () -> Unit
-) {
-    if (activity.isFinishing || activity.isDestroyed) return
-    val dialog = themedCardDialog(activity, theme)
-    val context = dialog.context
-    fun dp(value: Int) = (value * context.resources.displayMetrics.density).roundToInt()
-
-    val bodyText = if (!filename.isNullOrBlank()) {
-        "Removing \"$filename\" will delete this message because it has no text or other attachments."
-    } else {
-        "This is the only attachment on this message and it has no text. Removing it will delete the message."
-    }
-
-    val root = cardContainer(context, theme, ::dp).apply {
-        addView(titleText(context, "Remove attachment?", theme), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
-            setMargins(dp(20), dp(20), dp(20), dp(8))
-        })
-        addView(TextView(context).apply {
-            text = bodyText
-            textSize = 14f
-            setTextColor(theme.muted.toInt())
-        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
-            setMargins(dp(20), 0, dp(20), dp(20))
-        })
-        addView(LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.END
-            setPaddingRelative(dp(12), 0, dp(12), dp(12))
-            addView(dialogButton(context, "Cancel", theme.text.toInt(), Color.TRANSPARENT, theme.press.toInt(), ::dp) {
-                dialog.dismiss()
-            })
-            addView(dialogButton(context, "Delete Message", Color.WHITE, DANGER_RED, 0x33FFFFFF, ::dp) {
-                dialog.dismiss()
-                onConfirm()
-            }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
-                marginStart = dp(8)
-            })
-        }, MATCH_PARENT, WRAP_CONTENT)
     }
 
     dialog.setContentView(root)
@@ -172,28 +120,5 @@ private fun chooserRow(
     }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
         topMargin = dp(2)
     })
-    setOnClickListener { onClick() }
-}
-
-private fun dialogButton(
-    context: android.content.Context,
-    label: String,
-    textColor: Int,
-    fillColor: Int,
-    rippleColor: Int,
-    dp: (Int) -> Int,
-    onClick: () -> Unit
-) = TextView(context).apply {
-    text = label
-    textSize = 14f
-    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    setTextColor(textColor)
-    gravity = Gravity.CENTER
-    setPaddingRelative(dp(16), dp(10), dp(16), dp(10))
-    val shape = GradientDrawable().apply {
-        setColor(fillColor)
-        cornerRadius = dp(10).toFloat()
-    }
-    background = RippleDrawable(ColorStateList.valueOf(rippleColor), shape, shape)
     setOnClickListener { onClick() }
 }
