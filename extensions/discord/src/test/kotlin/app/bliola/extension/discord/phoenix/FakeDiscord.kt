@@ -80,10 +80,10 @@ internal object FakeDiscord {
         return RequestResult(forwarded, reply)
     }
 
-    /** The body Phoenix gets when the server answers its request of [url] with [body]. */
-    fun response(url: String, body: String): JSONObject {
+    /** The body Phoenix gets when the server answers its [method] request of [url], carrying [payload], with [body]. */
+    fun response(url: String, body: String, method: String = "GET", payload: String = ""): JSONObject {
         lateinit var response: ByteArray
-        val request = Networking.Request(7, "GET", url, emptyList(), payload = byteArrayOf())
+        val request = Networking.Request(7, method, url, emptyList(), payload = payload.toByteArray())
         Host.invoke(phoenixCall(Networking.Request, request) { response = it })
         Host.send(Http(id = 7, status = 200, payload = body.toByteArray()))
         return json(deliver(response))

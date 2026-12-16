@@ -22,11 +22,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 private val EDIT_MESSAGE_ROW = view { accessibilityId("message.actions.edit") }
-private val MESSAGE_BOX = view { accessibilityId("chat-input-container") }
+internal val MESSAGE_BOX = view { accessibilityId("chat-input-container") }
 
 // The message box's banner shows this cancel button both while editing and while replying.
 private val BANNER_CANCEL = view { accessibilityId("composer.context.cancel") }
-private val SEND = view { accessibilityId("send") }
+internal val SEND = view { accessibilityId("send") }
 private val WAITING_FILE = view {
     within(MESSAGE_BOX)
     offers("remove")
@@ -147,6 +147,8 @@ internal object EditedMessage {
                     // The send's nonce lets Discord swap its pending bubble for the edited message.
                     val message = edited.body.json
                     body.opt("nonce")?.let { message.put("nonce", it) }
+                    // Discord never sees a response to this send, so its picked files are recorded here.
+                    LongPressedMessage.recordSent(message)
                     send.respond(200, message.toString().toByteArray())
                 }
             }

@@ -92,6 +92,67 @@ class LongPressedMessageTest {
         assertEquals("2003", LongPressedMessage.id())
     }
 
+    @Test
+    fun `names a message sent in this session through its picked file`() {
+        send(pick = "picked://p7", nonce = "n1", messageId = "3001")
+
+        rowLongPress(freshRow("picked://p7"), index = 0)
+
+        assertEquals("3001", LongPressedMessage.id())
+    }
+
+    @Test
+    fun `names a message sent while the photo grid is open through its picked file`() {
+        send(pick = "picked://p8", nonce = "n1", messageId = "3003", button = "mk-send-fab")
+
+        rowLongPress(freshRow("picked://p8"), index = 0)
+
+        assertEquals("3003", LongPressedMessage.id())
+    }
+
+    @Test
+    fun `names nothing for a picked file that went out in two messages`() {
+        send(pick = "picked://p7", nonce = "n1", messageId = "3001")
+        send(pick = "picked://p7", nonce = "n2", messageId = "3002")
+
+        rowLongPress(freshRow("picked://p7"), index = 0)
+
+        assertNull(LongPressedMessage.id())
+    }
+
+    /** The user taps [button] with [pick] staged, and Discord's server answers that send with message [messageId]. */
+    private fun send(pick: String, nonce: String, messageId: String, button: String = "send") {
+        Views.reset()
+        val box = ViewBatch()
+            .create(1, "view", props("accessibilityId" to wire("chat-input-container")))
+            .create(2, "image", props("uri" to wire(pick)))
+            .create(3, "view", props("accessibilityId" to wire(button), "on" to WireValue.Array(listOf(wire("press")))))
+            .children(1, listOf(2, 3))
+            .bytes()
+        Views.render(box, box.size)
+        fire(Views.all(view { accessibilityId(button) }).single(), "press")
+        FakeDiscord.response(
+            "https://discord.com/api/v9/channels/500/messages",
+            """{"id":"$messageId","nonce":"$nonce","attachments":[{"id":"9$messageId"}]}""",
+            method = "POST",
+            payload = """{"content":"","nonce":"$nonce","attachments":[{"id":"0","filename":"a.jpg","uploaded_filename":"up/a.jpg"}]}"""
+        )
+    }
+
+    /** A follow-on row of a message sent in this session, which shows its file from the picked copy. */
+    private fun freshRow(pick: String): View {
+        Views.reset()
+        val bytes = ViewBatch()
+            .create(1, "list", props("on" to WireValue.Array(listOf(wire("rowLongPress"))), "first" to wire(0)))
+            .create(2, "view", props("accessibilityId" to wire("message-row")))
+            .create(3, "image", props("uri" to wire(pick)))
+            .children(1, listOf(2))
+            .children(2, listOf(3))
+            .bytes()
+        Views.render(bytes, bytes.size)
+        return Views.all(view { kind("list") }).single()
+    }
+
     private fun record(id: String, attachmentId: String) =
         LongPressedMessage.record(JSONObject("""{"id":"$id","attachments":[{"id":"$attachmentId"}]}"""))
 

@@ -84,6 +84,16 @@ class EditAttachmentsTest {
         val answered = JSONObject(reply.payload.decodeToString())
         assertEquals("2001", answered.getString("id"))
         assertEquals("nonce-1", answered.getString("nonce"))
+
+        // The added file shows from its picked copy until Discord reloads the message, and still names it.
+        Views.reset()
+        val row = ViewBatch()
+            .create(1, "view", props("accessibilityId" to wire("message-row")))
+            .create(2, "image", props("uri" to wire("picked://p100")))
+            .children(1, listOf(2))
+            .bytes()
+        Views.render(row, row.size)
+        assertEquals("2001", LongPressedMessage.ofRow(Views.all(view { accessibilityId("message-row") }).single()))
     }
 
     @Test
