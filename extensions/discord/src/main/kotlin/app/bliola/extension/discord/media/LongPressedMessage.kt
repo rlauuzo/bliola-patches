@@ -92,9 +92,15 @@ internal object LongPressedMessage {
                 }
             }
             Rest.on(CreateMessage) { request ->
-                val nonce = request.body.nonce?.toString()
-                if (nonce != null && picksAtSend.isNotEmpty()) picksByNonce[nonce] = picksAtSend
-                picksAtSend = emptyList()
+                val picks = picksAtSend
+                // Reading `request.body` would make Discord re-serialize every send, so the payload is read here.
+                val body = if (picks.isEmpty()) null else runCatching { JSONObject(request.request.payload.decodeToString()) }.getOrNull()
+                val nonce = body?.opt("nonce")?.toString()
+                // A sticker or GIF carries no attachments, so the staged files wait for their own send.
+                if (nonce != null && (body.optJSONArray("attachments")?.length() ?: 0) > 0) {
+                    picksByNonce[nonce] = picks
+                    picksAtSend = emptyList()
+                }
                 true
             }
             Views.on(view { on("rowLongPress") }, "rowLongPress") { list, value ->
@@ -170,14 +176,15 @@ internal object LongPressedMessage {
         return chosen?.groupValues?.get(2)
     }
 
+    // Any one file that names the message is enough, so every image in the row is tried.
     private fun pickedMessage(root: View): String? {
-        val pick = (root.takeIf(::isPicked) ?: root.find(PICKED_IMAGE))?.uri ?: return null
-        return synchronized(messageByPick) { messageByPick[pick] }?.takeIf { it != AMBIGUOUS }
+        val picks = (listOf(root).filter(::isPicked) + root.findAll(PICKED_IMAGE)).mapNotNull { it.uri }
+        return synchronized(messageByPick) { picks.firstNotNullOfOrNull { pick -> messageByPick[pick]?.takeIf { it != AMBIGUOUS } } }
     }
 
     private fun linkedMessage(root: View): String? {
-        val image = root.takeIf(::isAttachmentImage) ?: root.find(ATTACHMENT_IMAGE) ?: return null
-        val attachmentId = ATTACHMENT_LINK.find(image.uri.orEmpty())?.groupValues?.get(1) ?: return null
-        return synchronized(messageByAttachment) { messageByAttachment[attachmentId] }
+        val images = listOf(root).filter(::isAttachmentImage) + root.findAll(ATTACHMENT_IMAGE)
+        val attachmentIds = images.mapNotNull { ATTACHMENT_LINK.find(it.uri.orEmpty())?.groupValues?.get(1) }
+        return synchronized(messageByAttachment) { attachmentIds.firstNotNullOfOrNull { messageByAttachment[it] } }
     }
 }

@@ -14,7 +14,6 @@ import app.reseam.discord.phoenix.rest.Rest
 import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.accessibilityId
-import app.reseam.discord.phoenix.ui.uri
 import app.reseam.discord.phoenix.ui.view
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit

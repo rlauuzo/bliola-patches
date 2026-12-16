@@ -14,6 +14,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import org.json.JSONObject
 import org.junit.BeforeClass
 
@@ -94,7 +95,7 @@ class LongPressedMessageTest {
 
     @Test
     fun `names a message sent in this session through its picked file`() {
-        send(pick = "picked://p7", nonce = "n1", messageId = "3001")
+        send("picked://p7", nonce = "n1", messageId = "3001")
 
         rowLongPress(freshRow("picked://p7"), index = 0)
 
@@ -103,7 +104,7 @@ class LongPressedMessageTest {
 
     @Test
     fun `names a message sent while the photo grid is open through its picked file`() {
-        send(pick = "picked://p8", nonce = "n1", messageId = "3003", button = "mk-send-fab")
+        send("picked://p8", nonce = "n1", messageId = "3003", button = "mk-send-fab")
 
         rowLongPress(freshRow("picked://p8"), index = 0)
 
@@ -112,42 +113,84 @@ class LongPressedMessageTest {
 
     @Test
     fun `names nothing for a picked file that went out in two messages`() {
-        send(pick = "picked://p7", nonce = "n1", messageId = "3001")
-        send(pick = "picked://p7", nonce = "n2", messageId = "3002")
+        send("picked://p7", nonce = "n1", messageId = "3001")
+        send("picked://p7", nonce = "n2", messageId = "3002")
 
         rowLongPress(freshRow("picked://p7"), index = 0)
 
         assertNull(LongPressedMessage.id())
     }
 
-    /** The user taps [button] with [pick] staged, and Discord's server answers that send with message [messageId]. */
-    private fun send(pick: String, nonce: String, messageId: String, button: String = "send") {
+    @Test
+    fun `leaves the staged files to their own send when a sticker goes out first`() {
+        pressSend("picked://p9")
+        sendAnswered(nonce = "s1", messageId = "3009", withFiles = false)
+        sendAnswered(nonce = "n9", messageId = "3010", withFiles = true)
+
+        rowLongPress(freshRow("picked://p9"), index = 0)
+
+        assertEquals("3010", LongPressedMessage.id())
+    }
+
+    @Test
+    fun `names a fresh message by a picked file only it was sent with`() {
+        send("picked://p7", nonce = "n1", messageId = "3001")
+        send("picked://p7", nonce = "n2", messageId = "3002")
+        send("picked://p7", "picked://p8", nonce = "n3", messageId = "3003")
+
+        rowLongPress(freshRow("picked://p7", "picked://p8"), index = 0)
+
+        assertEquals("3003", LongPressedMessage.id())
+    }
+
+    @Test
+    fun `passes a send through when its body is not JSON`() {
+        val sent = FakeDiscord.request("POST", "https://discord.com/api/v9/channels/500/messages", "--boundary\r\ncontent")
+
+        assertTrue(sent.forwarded)
+    }
+
+    /** The user taps [button] with [picks] staged, and Discord's server answers that send with message [messageId]. */
+    private fun send(vararg picks: String, nonce: String, messageId: String, button: String = "send") {
+        pressSend(*picks, button = button)
+        sendAnswered(nonce, messageId, withFiles = true)
+    }
+
+    private fun pressSend(vararg picks: String, button: String = "send") {
         Views.reset()
-        val box = ViewBatch()
-            .create(1, "view", props("accessibilityId" to wire("chat-input-container")))
-            .create(2, "image", props("uri" to wire(pick)))
+        val files = picks.indices.map { 10 + it }
+        val box = ViewBatch().create(1, "view", props("accessibilityId" to wire("chat-input-container")))
+        picks.forEachIndexed { i, pick -> box.create(files[i], "image", props("uri" to wire(pick))) }
+        val bytes = box
             .create(3, "view", props("accessibilityId" to wire(button), "on" to WireValue.Array(listOf(wire("press")))))
-            .children(1, listOf(2, 3))
+            .children(1, files + 3)
             .bytes()
-        Views.render(box, box.size)
+        Views.render(bytes, bytes.size)
         fire(Views.all(view { accessibilityId(button) }).single(), "press")
+    }
+
+    /** Discord sends a message, with uploaded files or none (a sticker), and its server answers with [messageId]. */
+    private fun sendAnswered(nonce: String, messageId: String, withFiles: Boolean) {
+        val files = if (withFiles) ""","attachments":[{"id":"0","filename":"a.jpg","uploaded_filename":"up/a.jpg"}]""" else ""
         FakeDiscord.response(
             "https://discord.com/api/v9/channels/500/messages",
-            """{"id":"$messageId","nonce":"$nonce","attachments":[{"id":"9$messageId"}]}""",
+            """{"id":"$messageId","nonce":"$nonce","attachments":[${if (withFiles) """{"id":"9$messageId"}""" else ""}]}""",
             method = "POST",
-            payload = """{"content":"","nonce":"$nonce","attachments":[{"id":"0","filename":"a.jpg","uploaded_filename":"up/a.jpg"}]}"""
+            payload = """{"content":"","nonce":"$nonce"$files}"""
         )
     }
 
-    /** A follow-on row of a message sent in this session, which shows its file from the picked copy. */
-    private fun freshRow(pick: String): View {
+    /** A follow-on row of a message sent in this session, which shows its files from their picked copies. */
+    private fun freshRow(vararg picks: String): View {
         Views.reset()
-        val bytes = ViewBatch()
+        val images = picks.indices.map { 3 + it }
+        val batch = ViewBatch()
             .create(1, "list", props("on" to WireValue.Array(listOf(wire("rowLongPress"))), "first" to wire(0)))
             .create(2, "view", props("accessibilityId" to wire("message-row")))
-            .create(3, "image", props("uri" to wire(pick)))
+        picks.forEachIndexed { i, pick -> batch.create(images[i], "image", props("uri" to wire(pick))) }
+        val bytes = batch
             .children(1, listOf(2))
-            .children(2, listOf(3))
+            .children(2, images)
             .bytes()
         Views.render(bytes, bytes.size)
         return Views.all(view { kind("list") }).single()
