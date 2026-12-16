@@ -4,193 +4,148 @@
 
 package app.bliola.extension.discord.media
 
-import app.bliola.extension.discord.layout.ROW
-import app.bliola.extension.discord.layout.icon
 import app.bliola.extension.discord.settings.Switch
-import app.bliola.extension.discord.settings.foregroundActivity
-import app.bliola.extension.discord.settings.postMain
-import app.bliola.extension.discord.settings.themeOf
-import app.reseam.discord.phoenix.Phoenix
+import app.reseam.discord.phoenix.WireValue
+import app.reseam.discord.phoenix.host.respond
+import app.reseam.discord.phoenix.rest.CreateMessage
+import app.reseam.discord.phoenix.rest.EditMessage
+import app.reseam.discord.phoenix.rest.ListMessages
+import app.reseam.discord.phoenix.rest.Rest
 import app.reseam.discord.phoenix.ui.View
-import app.reseam.discord.phoenix.ui.ViewMatch
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.accessibilityId
-import app.reseam.discord.phoenix.ui.accessibilityLabel
-import app.reseam.discord.phoenix.ui.copy
-import app.reseam.discord.phoenix.ui.on
-import app.reseam.discord.phoenix.ui.role
-import app.reseam.discord.phoenix.ui.text
 import app.reseam.discord.phoenix.ui.uri
 import app.reseam.discord.phoenix.ui.view
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import org.json.JSONArray
+import org.json.JSONObject
 
-internal const val ADD_ATTACHMENTS_ID = "bliola.message.add_attachments"
-internal const val REPLACE_ATTACHMENT_ID = "bliola.attachment.replace"
-
-private val MESSAGE_ACTIONS = view { accessibilityId("message.actions.root") }
-private val EDIT_MESSAGE_ROW = view { accessibilityId("message.actions.edit"); within(MESSAGE_ACTIONS) }
-private val SEPARATOR = view { has(View::role, null) }
-private val PENCIL_ICON = icon("ic_mana_pencil")
-
-// In `message.actions.root`, only Edit Message (`message.actions.edit`) and Modify Attachment (no accessibilityId)
-// use `ic_mana_pencil`. Matching by icon + null accessibilityId stays independent of Discord's locale.
-private val MODIFY_ATTACHMENT_ROW = view {
-    matching(ROW)
-    has(View::accessibilityId, null)
-    within(MESSAGE_ACTIONS)
-    contains(PENCIL_ICON)
+private val EDIT_MESSAGE_ROW = view { accessibilityId("message.actions.edit") }
+private val MESSAGE_BOX = view { accessibilityId("chat-input-container") }
+private val CANCEL_EDITING = view { accessibilityId("composer.context.cancel") }
+private val COMPOSER = view { accessibilityId("composer") }
+private val SEND = view { accessibilityId("send") }
+private val FAILED = """{"message":"Could not add the files to the edited message","code":0}""".toByteArray()
+private val WAITING_FILE = view {
+    within(MESSAGE_BOX)
+    has({ node: View -> node.uri?.startsWith("picked://") == true }, true)
 }
 
-private val EDIT_MESSAGE_GROUP = view {
-    child(EDIT_MESSAGE_ROW)
-}
-
-private val MODIFY_ATTACHMENT_GROUP = view {
-    child(MODIFY_ATTACHMENT_ROW)
-}
-
-private val editor = AttachmentEditor(
-    backend = PhoenixAttachmentBackend,
-    currentUserId = { AttachmentTracker.currentUserId },
-    feedback = UploadNotifier
-)
-
-/** Adds an "Add Attachments" row to the long-press menu on your own editable messages. */
-fun addAttachments(switch: Switch) {
-    ensureTracking()
-    Phoenix.gated({ switch.enabled && canAddAttachmentsToTarget() }) {
-        appendSeparatorIfPresent(EDIT_MESSAGE_GROUP, "bliola.message.add_attachments.sep")
-        Views.append(EDIT_MESSAGE_GROUP) { group ->
-            val row = group.find(EDIT_MESSAGE_ROW)!!
-            copy(row) {
-                edit(row) {
-                    accessibilityId = ADD_ATTACHMENTS_ID
-                    accessibilityLabel = "Add Attachments"
-                }
-                edit(view { kind("text") }) { text = "Add Attachments" }
-                edit(view { }) { if (accessibilityLabel != null) accessibilityLabel = "Add Attachments" }
-                edit(PENCIL_ICON) { uri = "res://ic_mana_image_plus" }
-            }
+/**
+ * Adds the files attached while editing a message to that message when the edit is saved.
+ *
+ * Discord keeps such files for the next message. Once the edit is saved, this presses Send for them and turns that
+ * send into a PATCH of the edited message, so the upload keeps Discord's own progress and cancel.
+ */
+fun addAttachmentsWhenEditing(switch: Switch) {
+    LongPressedMessage.ensureInstalled()
+    switch.gated {
+        Views.on(EDIT_MESSAGE_ROW, "press") { _, _ ->
+            EditedMessage.editing = LongPressedMessage.id()
+            true
         }
-        Views.on(view { accessibilityId(ADD_ATTACHMENTS_ID) }, "press") { button, _ ->
-            val target = AttachmentTracker.resolve()
-            val theme = themeOf(button)
-            dismissSheet(button)
-            if (target == null) {
-                UploadNotifier.onError("Couldn't identify this message, try again.")
-                return@on false
+        Views.on(SEND, "press") { _, _ ->
+            EditedMessage.onSend()
+            true
+        }
+        Rest.on(CreateMessage) { request -> EditedMessage.passOn(request) }
+    }
+}
+
+/** Follows one edit from Save to the PATCH that adds its files. */
+internal object EditedMessage {
+    private const val ARMED_FOR_MS = 120_000L
+    private const val EDIT_END_POLL_MS = 100L
+    private const val EDIT_END_POLLS = 30
+
+    private class Armed(val messageId: String, val at: Long)
+
+    private val timer = Executors.newSingleThreadScheduledExecutor { runnable ->
+        Thread(runnable, "bliola-edit-attachments").apply { isDaemon = true }
+    }
+
+    /** The message whose Edit Message row was pressed last. */
+    @Volatile
+    var editing: String? = null
+
+    @Volatile
+    private var armed: Armed? = null
+
+    internal var clock: () -> Long = System::currentTimeMillis
+
+    internal var schedule: (delayMs: Long, task: () -> Unit) -> Unit = ::onTimer
+
+    /** Arms the edited message when Send saves an edit while files wait in the message box. */
+    fun onSend() {
+        val messageId = editing ?: return
+        if (!isEditing() || !hasWaitingFiles()) return
+        armed = Armed(messageId, clock())
+        sendFilesOnceEditEnds(EDIT_END_POLLS)
+    }
+
+    /** Takes over the send of the waiting files, and returns false when it does so the send never reaches Discord. */
+    fun passOn(request: CreateMessage): Boolean {
+        val target = armed ?: return true
+        if (clock() - target.at > ARMED_FOR_MS) {
+            armed = null
+            return true
+        }
+        val send = request.request
+        val body = runCatching { JSONObject(send.payload.decodeToString()) }.getOrNull() ?: return true
+        val uploads = body.optJSONArray("attachments")
+        if (uploads == null || uploads.length() == 0 || body.optString("content").isNotEmpty()) return true
+        armed = null
+
+        val channelId = request.channelId
+        // Discord serves the single-message route to bots only, so the message is read with `around`.
+        Rest.get(ListMessages, channelId, query = mapOf("around" to target.messageId, "limit" to "1"))
+            .thenCompose { read ->
+                val message = read.body.first { it.id == target.messageId }
+                val attachments = JSONArray()
+                message.attachments.forEach { attachments.put(JSONObject().put("id", it.id)) }
+                for (i in 0 until uploads.length()) attachments.put(uploads.getJSONObject(i))
+                Rest.send(EditMessage, EditMessage.Body(JSONObject().put("attachments", attachments)), channelId, target.messageId)
             }
-            if (target.message?.canEditAttachments(AttachmentTracker.currentUserId) == false) {
-                UploadNotifier.onError("You can't add attachments to this message.")
-                return@on false
-            }
-            val knownCount = target.message?.attachmentCount ?: 0
-            if (knownCount >= MAX_ATTACHMENTS) {
-                UploadNotifier.onError("A message holds at most $MAX_ATTACHMENTS attachments.")
-                return@on false
-            }
-            postMain {
-                val activity = foregroundActivity()
-                if (activity != null) {
-                    showPickerKindChooser(activity, theme, title = "Add attachments") { kind ->
-                        editor.addAttachments(target.channelId, target.messageId, knownCount, kind)
-                    }
+            .whenComplete { edited, error ->
+                if (error != null) {
+                    send.respond(502, FAILED)
                 } else {
-                    editor.addAttachments(target.channelId, target.messageId, knownCount, PickerKind.MEDIA)
+                    // The send's nonce lets Discord swap its pending bubble for the edited message.
+                    val message = edited.body.json
+                    body.opt("nonce")?.let { message.put("nonce", it) }
+                    send.respond(200, message.toString().toByteArray())
                 }
             }
-            false
-        }
+        return false
     }
-}
 
-/** Adds a "Replace Attachment" row alongside "Modify Attachment" when long-pressing your own attachments. */
-fun replaceAttachment(switch: Switch) {
-    ensureTracking()
-    Phoenix.gated({ switch.enabled && canReplaceCurrentTarget() }) {
-        appendSeparatorIfPresent(MODIFY_ATTACHMENT_GROUP, "bliola.attachment.replace.sep")
-        Views.append(MODIFY_ATTACHMENT_GROUP) { group ->
-            val row = group.find(MODIFY_ATTACHMENT_ROW)!!
-            copy(row) {
-                edit(row) {
-                    accessibilityId = REPLACE_ATTACHMENT_ID
-                    accessibilityLabel = "Replace Attachment"
-                }
-                edit(view { kind("text") }) { text = "Replace Attachment" }
-                edit(view { }) { if (accessibilityLabel != null) accessibilityLabel = "Replace Attachment" }
-                edit(PENCIL_ICON) { uri = "res://ic_mana_arrows_left_right" }
+    internal fun resetForTest() {
+        editing = null
+        armed = null
+        clock = System::currentTimeMillis
+        schedule = ::onTimer
+    }
+
+    private fun sendFilesOnceEditEnds(pollsLeft: Int) {
+        schedule(EDIT_END_POLL_MS) {
+            when {
+                isEditing() -> if (pollsLeft > 0) sendFilesOnceEditEnds(pollsLeft - 1) else armed = null
+                // A draft back in the message box would go out with the files, so they wait for the user instead.
+                composerText().isNotEmpty() -> armed = null
+                else -> Views.all(SEND).firstOrNull()?.let { Views.send(it, "press", WireValue.Record()) }
             }
         }
-        Views.on(view { accessibilityId(REPLACE_ATTACHMENT_ID) }, "press") { button, _ ->
-            val target = AttachmentTracker.resolve()
-            val theme = themeOf(button)
-            dismissSheet(button)
-            val attachmentId = resolveAttachmentId(target)
-            if (target == null || attachmentId == null) {
-                UploadNotifier.onError("Couldn't identify this attachment, try again.")
-                return@on false
-            }
-            val attachment = target.message?.attachments?.firstOrNull { it.id == attachmentId }
-            if (attachment != null && !attachment.isMedia) {
-                postMain {
-                    val activity = foregroundActivity()
-                    if (activity != null) {
-                        showPickerKindChooser(activity, theme, title = "Replace attachment") { kind ->
-                            editor.replaceAttachment(target.channelId, target.messageId, attachmentId, kind)
-                        }
-                    } else {
-                        editor.replaceAttachment(target.channelId, target.messageId, attachmentId, PickerKind.FILES)
-                    }
-                }
-            } else {
-                editor.replaceAttachment(target.channelId, target.messageId, attachmentId, PickerKind.MEDIA)
-            }
-            false
-        }
     }
-}
 
-private fun ensureTracking() {
-    AttachmentTracker.ensureInstalled()
-    PhoenixAttachmentBackend.ensureInstalled()
-}
-
-private fun canReplaceCurrentTarget(): Boolean {
-    val target = AttachmentTracker.resolve() ?: return false
-    if (resolveAttachmentId(target) == null) return false
-    val message = target.message ?: return true
-    return message.canEditAttachments(AttachmentTracker.currentUserId)
-}
-
-private fun canAddAttachmentsToTarget(): Boolean {
-    val target = AttachmentTracker.resolve() ?: return false
-    val message = target.message ?: return true
-    return message.canEditAttachments(AttachmentTracker.currentUserId) && message.attachmentCount < MAX_ATTACHMENTS
-}
-
-internal fun resolveAttachmentId(target: ResolvedTarget?): String? {
-    if (target == null) return null
-    if (target.attachmentId != null) return target.attachmentId
-    // If the message shows only one attachment, the target is unambiguous even if longPress didn't expose its URL.
-    val attachments = target.message?.attachments.orEmpty()
-    return attachments.singleOrNull { !it.isThumbnail }?.id
-}
-
-private fun appendSeparatorIfPresent(groupMatch: ViewMatch, id: String) {
-    val groupWithSeparator = view {
-        matching(groupMatch)
-        child(SEPARATOR)
+    private fun onTimer(delayMs: Long, task: () -> Unit) {
+        timer.schedule(task, delayMs, TimeUnit.MILLISECONDS)
     }
-    Views.append(groupWithSeparator) { group ->
-        val sep = group.children.first { it.role == null }
-        copy(sep) {
-            edit(sep) { accessibilityId = id }
-        }
-    }
-}
 
-internal fun dismissSheet(view: View) {
-    val sheet = view.ancestors.firstOrNull { "dismiss" in it.on.orEmpty() }
-        ?: view.ancestors.firstOrNull { it.kind == "sheet" }
-        ?: return
-    Views.send(sheet, "dismiss")
+    private fun isEditing() = Views.all(CANCEL_EDITING).isNotEmpty()
+
+    private fun hasWaitingFiles() = Views.all(WAITING_FILE).isNotEmpty()
+
+    private fun composerText(): String =
+        (Views.all(COMPOSER).firstOrNull()?.props?.get("value") as? WireValue.Bytes)?.text.orEmpty()
 }

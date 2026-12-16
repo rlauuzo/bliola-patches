@@ -17,18 +17,6 @@ import java.util.concurrent.ConcurrentHashMap
 object GuestRuntime {
     private val posters = GuestPosters()
 
-    @Volatile
-    private var bridgeIds: Map<String, Int> = emptyMap()
-
-    /** The wire field id for a bridge name, populated when Phoenix installs. */
-    internal fun bridgeId(name: String): Int? = bridgeIds[name]
-
-    internal fun registerBridgeNames(names: Array<String>) {
-        val ids = HashMap<String, Int>(names.size)
-        names.forEachIndexed { index, name -> if (name.isNotEmpty()) ids.putIfAbsent(name, index) }
-        bridgeIds = ids
-    }
-
     /** Feature patches add a call to their feature here. */
     @JvmStatic
     fun registerFeatures() {
@@ -45,9 +33,7 @@ object GuestRuntime {
     @JvmStatic
     fun nativeCreateLinked(bridge: WasmRuntime.Bridge): Long {
         if (!Phoenix.installed) {
-            val names = bridgeNames()
-            registerBridgeNames(names)
-            Phoenix.install(names, viewProps())
+            Phoenix.install(bridgeNames(), viewProps())
             handleGatewayFrames()
             registerFeatures()
         }

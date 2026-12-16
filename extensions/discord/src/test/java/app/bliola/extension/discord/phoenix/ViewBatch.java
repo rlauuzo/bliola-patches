@@ -56,18 +56,6 @@ public final class ViewBatch {
         return views;
     }
 
-    /** The final child list each parent view ends up with in a batch Phoenix rendered, by parent node. */
-    public static Map<Integer, List<Integer>> children(byte[] rendered) {
-        Map<Integer, List<Integer>> result = new HashMap<>();
-        for (ViewOp op : ViewOpsKt.viewOps(rendered, rendered.length)) {
-            if (op instanceof ViewOp.Children) {
-                ViewOp.Children ch = (ViewOp.Children) op;
-                result.put(ch.getParent(), new ArrayList<>(ch.getChildren()));
-            }
-        }
-        return result;
-    }
-
     /** The views a frame of view input sends the given event to, in order. */
     public static List<Integer> eventNodes(byte[] frame, int event) {
         List<Integer> nodes = new ArrayList<>();

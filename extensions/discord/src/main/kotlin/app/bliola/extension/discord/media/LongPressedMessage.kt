@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package app.bliola.extension.discord.media
+
+import app.reseam.discord.phoenix.Messages
+import app.reseam.discord.phoenix.Phoenix
+import app.reseam.discord.phoenix.WireValue
+import app.reseam.discord.phoenix.gateway.Gateway
+import app.reseam.discord.phoenix.gateway.MessageUpdate
+import app.reseam.discord.phoenix.ui.View
+import app.reseam.discord.phoenix.ui.Views
+import app.reseam.discord.phoenix.ui.accessibilityId
+import app.reseam.discord.phoenix.ui.field
+import app.reseam.discord.phoenix.ui.uri
+import app.reseam.discord.phoenix.ui.view
+import java.util.concurrent.atomic.AtomicBoolean
+import org.json.JSONObject
+
+private const val MESSAGE_ROW = "message-row"
+private const val MAX_INDEXED_ATTACHMENTS = 2_000
+
+private val ATTACHMENT_LINK = Regex("""/attachments/\d+/(\d+)/""")
+private val ATTACHMENT_VIEW_ID = Regex("""^att-(\d+)-\d+(?:-.*)?$""")
+
+// Discord names the parts of a message row `message.<part>:<messageId>`, such as avatar, author, timestamp and content.
+private val MESSAGE_PART_ID = Regex("""^message\.([a-z]+):(\d+)$""")
+
+private val MESSAGE_PART = view { accessibilityIdStartingWith("message.") }
+private val ATTACHMENT_VIEW = view { accessibilityIdStartingWith("att-") }
+private val ATTACHMENT_IMAGE = view { has(::isAttachmentImage, true) }
+
+private fun isAttachmentImage(view: View) = view.uri?.let(ATTACHMENT_LINK::containsMatchIn) == true
+
+private fun attachmentViewMessage(view: View) = ATTACHMENT_VIEW_ID.matchEntire(view.accessibilityId.orEmpty())?.groupValues?.get(1)
+
+/** Remembers which message the user long-pressed last, so a feature can tell which message an action sheet is for. */
+internal object LongPressedMessage {
+    private val installed = AtomicBoolean()
+
+    // A row that shows only a file names its message nowhere but in the file's link.
+    private val messageByAttachment = object : LinkedHashMap<String, String>(256, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>) =
+            size > MAX_INDEXED_ATTACHMENTS
+    }
+
+    @Volatile
+    private var last: String? = null
+
+    /** The id of the message long-pressed last, or null when the last long-press hit no message. */
+    fun id(): String? = last
+
+    fun ensureInstalled() {
+        if (!installed.compareAndSet(false, true)) return
+        Phoenix.ungated {
+            Messages.edit { message -> record(message.json) }
+            Gateway.on(MessageUpdate) { update ->
+                record(update.json)
+                true
+            }
+            Views.on(view { on("rowLongPress") }, "rowLongPress") { list, value ->
+                val index = (value.field("index") as? WireValue.Integer)?.value?.toInt()
+                remember(index?.let { list.row(it) }?.let(::ofRow))
+                true
+            }
+            Views.on(view { on("longPress") }, "longPress") { pressed, _ ->
+                remember(ofPress(pressed))
+                true
+            }
+        }
+    }
+
+    internal fun record(json: JSONObject) {
+        val id = json.optString("id").takeIf { it.isNotEmpty() } ?: return
+        val attachments = json.optJSONArray("attachments") ?: return
+        synchronized(messageByAttachment) {
+            for (i in 0 until attachments.length()) {
+                val attachmentId = attachments.optJSONObject(i)?.optString("id").orEmpty()
+                if (attachmentId.isNotEmpty()) messageByAttachment[attachmentId] = id
+            }
+        }
+    }
+
+    // A long-press that names no message clears the last one, so an old message never reaches a later edit.
+    internal fun remember(messageId: String?) {
+        last = messageId
+    }
+
+    internal fun resetForTest() {
+        synchronized(messageByAttachment) { messageByAttachment.clear() }
+        last = null
+    }
+
+    internal fun ofRow(row: View): String? =
+        partMessage(row) ?: row.findAll(ATTACHMENT_VIEW).firstNotNullOfOrNull(::attachmentViewMessage) ?: linkedMessage(row)
+
+    internal fun ofPress(pressed: View): String? {
+        if (pressed.accessibilityId == MESSAGE_ROW) return ofRow(pressed)
+        val row = pressed.ancestors.firstOrNull { it.accessibilityId == MESSAGE_ROW }
+        // `find` searches only below a view, so the pressed view and the tiles around it are checked directly.
+        val tile = (sequenceOf(pressed) + pressed.ancestors.takeWhile { it !== row })
+            .firstNotNullOfOrNull(::attachmentViewMessage)
+            ?: pressed.findAll(ATTACHMENT_VIEW).firstNotNullOfOrNull(::attachmentViewMessage)
+        // A row header names its own message, so it wins over a link that a reply preview may hold.
+        return tile ?: row?.let(::partMessage) ?: linkedMessage(pressed) ?: row?.let(::ofRow)
+    }
+
+    // The timestamp only shows in the row's own header, so it names the row's message even above a reply preview.
+    private fun partMessage(root: View): String? {
+        val parts = root.findAll(MESSAGE_PART).mapNotNull { MESSAGE_PART_ID.matchEntire(it.accessibilityId.orEmpty()) }
+        val chosen = parts.firstOrNull { it.groupValues[1] == "timestamp" } ?: parts.firstOrNull()
+        return chosen?.groupValues?.get(2)
+    }
+
+    private fun linkedMessage(root: View): String? {
+        val image = root.takeIf(::isAttachmentImage) ?: root.find(ATTACHMENT_IMAGE) ?: return null
+        val attachmentId = ATTACHMENT_LINK.find(image.uri.orEmpty())?.groupValues?.get(1) ?: return null
+        return synchronized(messageByAttachment) { messageByAttachment[attachmentId] }
+    }
+}

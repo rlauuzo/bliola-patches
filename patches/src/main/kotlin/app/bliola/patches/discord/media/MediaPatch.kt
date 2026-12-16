@@ -33,22 +33,15 @@ val betterMediaQualityPatch = phoenixFeaturePatch(
 )
 
 val editAttachmentsPatch = phoenixFeaturePatch(
-    name = "Edit message attachments",
-    description = "Adds switches in the Bliola menu to add attachments to sent messages and replace " +
-            "attachments.",
+    name = "Attach files when editing",
+    description = "Adds a switch in the Bliola menu that adds files attached while editing a message to that message.",
     group = "Media",
     features = listOf(
         SwitchedFeature(
-            label = "Add attachments to a message",
-            description = "Adds an Add Attachments option to the long-press menu on your own messages.",
-            feature = "media/EditAttachments;->addAttachments",
-            default = true,
-            applies = Applies.AT_ONCE
-        ),
-        SwitchedFeature(
-            label = "Replace an attachment",
-            description = "Adds a Replace Attachment option to the long-press menu on attachments you sent.",
-            feature = "media/EditAttachments;->replaceAttachment",
+            label = "Attach files when editing",
+            description = "Files you attach while editing a message are added to it when you save, " +
+                    "instead of waiting for your next message.",
+            feature = "media/EditAttachments;->addAttachmentsWhenEditing",
             default = true,
             applies = Applies.AT_ONCE
         )
