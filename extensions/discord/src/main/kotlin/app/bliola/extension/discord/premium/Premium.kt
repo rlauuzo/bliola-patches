@@ -10,8 +10,15 @@ import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.ui.KeyedIds
 import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.Views
+import app.reseam.discord.phoenix.ui.accessibilityChecked
+import app.reseam.discord.phoenix.ui.accessibilityDisabled
+import app.reseam.discord.phoenix.ui.accessibilityId
 import app.reseam.discord.phoenix.ui.accessibilityLabel
+import app.reseam.discord.phoenix.ui.enabled
+import app.reseam.discord.phoenix.ui.opacity
+import app.reseam.discord.phoenix.ui.pointerEvents
 import app.reseam.discord.phoenix.ui.record
+import app.reseam.discord.phoenix.ui.role
 import app.reseam.discord.phoenix.ui.scale
 import app.reseam.discord.phoenix.ui.uri
 import app.reseam.discord.phoenix.ui.view
@@ -27,14 +34,35 @@ private val LockedEmoji = CustomEmoji.where(view { contains(LOCKED) })
 private val LockedSticker = Sticker.where(view { contains(LOCKED) })
 private val STICKER_IMAGE = Regex("^(https://media\\.discordapp\\.net/stickers/\\d+\\.(?:png|gif|webp))\\?")
 private val MARKDOWN_LABEL_SPECIAL = Regex("""([\\\[\]*_~])""")
+private val THEME_ROWS = setOf("settings.appearance.theme", "settings.appearance.light_theme", "settings.appearance.dark_theme")
+// Appearance's Theme card puts "Same as Device Theme" above the theme row(s) and "Sync across clients" below them.
+private fun belowThemeRow(row: View) = generateSequence(row.previous, View::previous).any { it.accessibilityId in THEME_ROWS }
+private val THEME_SYNC = view { has(View::role, "switch"); has(::belowThemeRow, true) }
 
 private const val INCLUDED_WITH_NITRO = "Included with your Nitro subscription."
 
+// Discord's servers drop a Nitro theme that an account without Nitro syncs to them, so the theme stays on this phone
+// by keeping "Sync across clients" off.
 fun localThemes(switch: Switch) {
-    // LocalNitro's READY handler must run first so LocalThemes sees whether Discord already granted CLIENT_THEMES.
     LocalNitro.enableFor(switch, LocalNitro.CLIENT_THEMES)
-    LocalThemes.install(switch)
     switch.unavailableReason = { if (LocalNitro.hasRealClientThemes()) INCLUDED_WITH_NITRO else null }
+    var turningOff = false
+    switch.gated {
+        Views.edit(THEME_SYNC) {
+            if (!LocalNitro.hasKnownPerks() || LocalNitro.hasRealClientThemes()) return@edit
+            if (accessibilityChecked == true) {
+                // Each press flips sync, so press once for each time Discord shows it on.
+                if (!turningOff) Views.send(this, "press")
+                turningOff = true
+            } else {
+                turningOff = false
+                opacity = 0.5f
+                enabled = false
+                accessibilityDisabled = true
+                pointerEvents = "none"
+            }
+        }
+    }
 }
 
 fun premiumAppIcons(switch: Switch) {
