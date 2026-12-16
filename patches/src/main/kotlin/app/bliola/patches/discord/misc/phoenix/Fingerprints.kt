@@ -3,6 +3,7 @@
 package app.bliola.patches.discord.misc.phoenix
 
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.StringComparisonType
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -60,6 +61,20 @@ internal object AnimatedValueFingerprint : Fingerprint(
             name = "<init>",
             parameters = listOf("F", "I", "Ljava/lang/Object;")
         )
+    )
+)
+
+/**
+ * Attaches the view that plays a video. When the view holds a player whose texture no view shows, it shows that
+ * texture and makes it visible, at the end of a branch.
+ */
+internal object VideoViewAttachFingerprint : Fingerprint(
+    name = "onAttachedToWindow",
+    returnType = "V",
+    parameters = listOf(),
+    filters = listOf(
+        methodCall(definingClass = "Landroid/view/TextureView;", name = "setSurfaceTexture"),
+        methodCall(definingClass = "Landroid/view/View;", name = "setVisibility", location = MatchAfterWithin(10))
     )
 )
 
