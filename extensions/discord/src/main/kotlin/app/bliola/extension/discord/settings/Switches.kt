@@ -62,7 +62,7 @@ class SwitchBoard(
             .groupBy { it.group }
             .entries
             .sortedBy { it.key }
-            .map { (name, items) -> SwitchGroup(name, items.sortedBy { it.label }) }
+            .map { (name, items) -> SwitchGroup(name, items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })) }
 
     val pendingRestart get() = added.any { it.pendingRestart }
 

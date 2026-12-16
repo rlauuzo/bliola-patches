@@ -15,6 +15,12 @@ internal data class RequestResult(val forwarded: Boolean, val reply: Http?)
 
 /** Discord's side of the bridge. A process has one Phoenix, so the test classes share it and its features. */
 internal object FakeDiscord {
+    /**
+     * The view props of this fake Discord, which [ViewBatch] keys by their index here. One Phoenix renders for every
+     * test class, so this holds every prop their view features read.
+     */
+    val VIEW_PROPS = listOf("accessibilityId", "role", "hidden", "on")
+
     private var lastHttp: Http? = null
 
     /** Call this before a test class adds its features. */
@@ -23,7 +29,7 @@ internal object FakeDiscord {
         // The runtime lists the calls and events it uses, but not their modules.
         val names = Phoenix::class.java.getResource("/META-INF/phoenix/host-names.txt")!!.readText().lines() +
                 listOf("Networking", "AppIcon", "MediaTranscoder")
-        Phoenix.install(names.toTypedArray(), emptyArray())
+        Phoenix.install(names.toTypedArray(), VIEW_PROPS.toTypedArray())
         handleGatewayFrames()
         Host.onEvent(Http) { lastHttp = it }
     }
