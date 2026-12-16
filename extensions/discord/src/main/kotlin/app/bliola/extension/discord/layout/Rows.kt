@@ -16,6 +16,8 @@ import app.reseam.discord.phoenix.ui.view
 // between them or by their bottom border.
 internal val ROW = view { has(View::role, "button") }
 
+private val SEPARATOR = view { has(View::role, null) }
+
 internal fun icon(name: String) = view { has(View::uri, "res://$name") }
 
 private val hiddenRows = mutableListOf<Pair<ViewMatch, Switch?>>()
@@ -35,8 +37,8 @@ internal fun hideRow(row: ViewMatch, switch: Switch? = null) {
     val register = {
         val list = view { child(row) }
         Views.hide(row)
-        Views.hide(view { follows(row) })
-        Views.edit(view { precedes(row) }) { if (parent?.hidesRowsFrom(next) == true) hidden = true }
+        Views.hide(view { matching(SEPARATOR); follows(row) })
+        Views.edit(view { matching(SEPARATOR); precedes(row) }) { if (parent?.hidesRowsFrom(next) == true) hidden = true }
         Views.edit(list) { if (hidesRowsFrom(children.firstOrNull())) hidden = true }
         Views.edit(view { child(view { kind("text"); precedes(list) }) }) {
             if (find(list)?.run { hidesRowsFrom(children.firstOrNull()) } == true) hidden = true
