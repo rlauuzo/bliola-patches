@@ -45,6 +45,12 @@ internal object FakeDiscord {
         return frame
     }
 
+    /**
+     * The call Phoenix makes with the args of [own], a call [Host.call] made. Features see only Phoenix's calls,
+     * which carry a nonzero call id in bytes 8 to 11 of the frame, and [Host.call] sends Kotlin's own calls with 0.
+     */
+    fun asPhoenixCall(own: ByteArray): ByteArray = own.copyOf().also { it[8] = 1 }
+
     /** What Phoenix gets of [frame], or null when a feature drops it. */
     fun deliver(frame: ByteArray): ByteArray? = Host.deliver(frame).also { Host.delivered() }
 
@@ -58,7 +64,7 @@ internal object FakeDiscord {
         var replyFrame: ByteArray? = null
         Phoenix.connect(enqueue = { replyFrame = it }, call = { call = it })
         Host.call(Networking.Request, Networking.Request(7, method, url, emptyList(), payload = payload.toByteArray()))
-        val forwarded = Host.invoke(assertNotNull(call)) != null
+        val forwarded = Host.invoke(asPhoenixCall(assertNotNull(call))) != null
         val reply = replyFrame?.let { frame ->
             lastHttp = null
             deliver(frame)
@@ -73,7 +79,7 @@ internal object FakeDiscord {
         lateinit var response: ByteArray
         Phoenix.connect(enqueue = { response = it }, call = { request = it })
         Host.call(Networking.Request, Networking.Request(7, "GET", url, emptyList(), payload = byteArrayOf()))
-        Host.invoke(request)
+        Host.invoke(asPhoenixCall(request))
         Host.send(Http(id = 7, status = 200, payload = body.toByteArray()))
         return json(deliver(response))
     }

@@ -21,7 +21,7 @@ class MediaTest {
         var call: ByteArray? = null
         Phoenix.connect(enqueue = { }, call = { call = it })
         Host.call(MediaTranscoder.DecodeImage, MediaTranscoder.DecodeImage(id, contentType, payload = payload))
-        Host.invoke(assertNotNull(call))
+        Host.invoke(FakeDiscord.asPhoenixCall(assertNotNull(call)))
     }
 
     private fun encode(id: Int, width: Int, height: Int, quality: Double): Double {
@@ -29,7 +29,7 @@ class MediaTest {
         observedEncodeQuality = null
         Phoenix.connect(enqueue = { }, call = { call = it })
         Host.call(MediaTranscoder.EncodeImage, MediaTranscoder.EncodeImage(id, width, height, quality))
-        Host.invoke(assertNotNull(call))
+        Host.invoke(FakeDiscord.asPhoenixCall(assertNotNull(call)))
         return assertNotNull(observedEncodeQuality)
     }
 
@@ -37,7 +37,7 @@ class MediaTest {
         var call: ByteArray? = null
         Phoenix.connect(enqueue = { }, call = { call = it })
         Host.call(MediaTranscoder.Cancel, MediaTranscoder.Cancel(id))
-        Host.invoke(assertNotNull(call))
+        Host.invoke(FakeDiscord.asPhoenixCall(assertNotNull(call)))
     }
 
     private fun deliverTranscode(event: Transcode): Transcode {
@@ -60,7 +60,7 @@ class MediaTest {
             )
             val metadata = MediaTranscoder.TranscodeVideo.Metadata(1280.0, 720.0, 5000L, 1_000_000.0, "mp4", 30.0, false, 0)
             Host.call(MediaTranscoder.TranscodeVideo, MediaTranscoder.TranscodeVideo(1, "/tmp/a.mp4", "video/mp4", config, metadata))
-            Host.invoke(assertNotNull(call))
+            Host.invoke(FakeDiscord.asPhoenixCall(assertNotNull(call)))
             return assertNotNull(observedTranscodeQuality)
         }
 
@@ -72,7 +72,7 @@ class MediaTest {
                 1280, 720, 30.0, 0, "low", 1_000_000L, 2, false, false, false, 1
             )
             Host.call(MediaTranscoder.VideoEncodingSupport, MediaTranscoder.VideoEncodingSupport(config))
-            Host.invoke(assertNotNull(call))
+            Host.invoke(FakeDiscord.asPhoenixCall(assertNotNull(call)))
             return assertNotNull(observedSupportQuality)
         }
 

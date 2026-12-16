@@ -125,7 +125,7 @@ private class EditedBridge(private val discord: WasmRuntime.Bridge) : WasmRuntim
             applyOps(frame.copyOfRange(Int.SIZE_BYTES, frame.size), frame.size - Int.SIZE_BYTES)
             return null
         }
-        val call = Host.invoke(frame) ?: return null
+        val call = Host.invoke(frame) ?: return Host.taken(frame)
         return Host.reply(call, discord.invoke(call))
     }
 

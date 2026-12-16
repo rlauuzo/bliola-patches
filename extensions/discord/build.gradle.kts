@@ -22,7 +22,7 @@ android {
 
 dependencies {
     compileOnly(project(":extensions:discord:stub"))
-    implementation("app.reseam:phoenix-runtime:0.1.3")
+    implementation("app.reseam:phoenix-runtime:0.1.4")
 
     testImplementation(kotlin("test-junit"))
     // Android has org.json, but unit tests get only stubs of it.
