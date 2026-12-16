@@ -1,3 +1,9 @@
+## [1.0.0-dev.10](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.9...v1.0.0-dev.10) (2026-12-16)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Skip hooks of restart-only switches that are off at launch ([8b9cb5b](https://github.com/rlauuzo/bliola-patches/commit/8b9cb5b2381cee3fd44e7a75f0f3130ece245d0f))
+
 ## [1.0.0-dev.9](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.8...v1.0.0-dev.9) (2026-12-15)
 
 ### ✨ New Features
