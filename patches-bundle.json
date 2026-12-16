@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-16T07:41:08",
-  "description": "## [1.0.0-dev.11](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.10...v1.0.0-dev.11) (2026-12-16)\n\n### 🐛 Bug Fixes\n\n* **Discord:** Keep the rows next to a hidden row in lists with borders ([2a1e9f3](https://github.com/rlauuzo/bliola-patches/commit/2a1e9f3fe35ecd41519f58ead86840c01bd23589))\n* **Discord:** Sort the switches of the menu regardless of case ([64bc066](https://github.com/rlauuzo/bliola-patches/commit/64bc0668a4c00883f2601bd787db26cc9cdb1436))",
-  "download_url": "https://github.com/rlauuzo/bliola-patches/releases/download/v1.0.0-dev.11/patches-1.0.0-dev.11.mpp",
+  "created_at": "2026-12-16T08:33:40",
+  "description": "## [1.0.0-dev.12](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.11...v1.0.0-dev.12) (2026-12-16)\n\n### 🐛 Bug Fixes\n\n* **Discord:** Hide only link previews with Hide link cards ([c877753](https://github.com/rlauuzo/bliola-patches/commit/c87775389967eb194a68ec6d96dc36a5a2355e2c))",
+  "download_url": "https://github.com/rlauuzo/bliola-patches/releases/download/v1.0.0-dev.12/patches-1.0.0-dev.12.mpp",
   "signature_download_url": "",
-  "version": "1.0.0-dev.11"
+  "version": "1.0.0-dev.12"
 }
