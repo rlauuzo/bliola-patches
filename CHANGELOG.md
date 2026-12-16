@@ -1,3 +1,10 @@
+## [1.0.0-dev.11](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.10...v1.0.0-dev.11) (2026-12-16)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Keep the rows next to a hidden row in lists with borders ([2a1e9f3](https://github.com/rlauuzo/bliola-patches/commit/2a1e9f3fe35ecd41519f58ead86840c01bd23589))
+* **Discord:** Sort the switches of the menu regardless of case ([64bc066](https://github.com/rlauuzo/bliola-patches/commit/64bc0668a4c00883f2601bd787db26cc9cdb1436))
+
 ## [1.0.0-dev.10](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.9...v1.0.0-dev.10) (2026-12-16)
 
 ### 🐛 Bug Fixes
