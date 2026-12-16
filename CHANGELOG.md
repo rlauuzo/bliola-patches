@@ -1,3 +1,9 @@
+## [1.0.0-dev.12](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.11...v1.0.0-dev.12) (2026-12-16)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Hide only link previews with Hide link cards ([c877753](https://github.com/rlauuzo/bliola-patches/commit/c87775389967eb194a68ec6d96dc36a5a2355e2c))
+
 ## [1.0.0-dev.11](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.10...v1.0.0-dev.11) (2026-12-16)
 
 ### 🐛 Bug Fixes
