@@ -22,7 +22,10 @@ class Switch internal constructor(
     var saved = launched
         internal set
 
-    /** Optional reason the switch is currently unavailable (e.g., already included with Nitro). */
+    /**
+     * Why the feature already works without Bliola, such as with Nitro, or null. The menu then shows the switch on
+     * and grayed, with this reason.
+     */
     @Volatile
     var unavailableReason: () -> String? = { null }
 
