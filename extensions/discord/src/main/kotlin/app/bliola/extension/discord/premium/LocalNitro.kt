@@ -66,7 +66,7 @@ internal object LocalNitro {
                 val user = ready.json.optJSONObject("user")
                 val previousType = premiumType
                 premiumType = user?.optInt("premium_type", 0) ?: 0
-                user?.let { grant(it, refresh = false) }
+                user?.let { grant(it) }
                 if (premiumType != previousType || perksKnown.get() != hadPerks || serverGranted != previousPerks) {
                     Views.refresh()
                 }
@@ -94,10 +94,10 @@ internal object LocalNitro {
             premiumType = user.optInt("premium_type", 0)
             changed = premiumType != previous
         }
-        if (grant(user, refresh = false) || changed) Views.refresh()
+        if (grant(user) || changed) Views.refresh()
     }
 
-    private fun grant(user: JSONObject, refresh: Boolean = true): Boolean {
+    private fun grant(user: JSONObject): Boolean {
         val store = user.optJSONObject("perks") ?: return false
         val words = store.optJSONArray("active_perks_bitmask") ?: return false
         val config = store.optJSONObject("config_by_perk")
@@ -118,8 +118,6 @@ internal object LocalNitro {
             }
         }
         val becameKnown = !perksKnown.getAndSet(true)
-        val changed = perksChanged || becameKnown
-        if (changed && refresh) Views.refresh()
-        return changed
+        return perksChanged || becameKnown
     }
 }
