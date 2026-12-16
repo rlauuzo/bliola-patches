@@ -131,6 +131,24 @@ class AttachmentEditorTest {
     }
 
     @Test
+    fun `says the message may still change when its PATCH got no answer`() {
+        backend.messages["m7"] = TrackedMessage(
+            id = "m7",
+            channelId = "c1",
+            authorId = "user-1",
+            type = 0,
+            content = "",
+            attachments = listOf(TrackedAttachment("701", "old.png"))
+        )
+        backend.pickedQueue += listOf(PickedFile("picked://p7", "new.png", "image/png", 700))
+        backend.patchHandler = { _, _, _ -> CompletableFuture.failedFuture(UnknownOutcomeException("Request timed out")) }
+
+        editor.replaceAttachment("c1", "m7", replacedAttachmentId = "701").get(5, TimeUnit.SECONDS)
+
+        assertEquals(listOf("Request timed out. The message may still change."), feedback.errors)
+    }
+
+    @Test
     fun `refuses replacement when the attachment is no longer on the message`() {
         backend.messages["m3"] = TrackedMessage(
             id = "m3",

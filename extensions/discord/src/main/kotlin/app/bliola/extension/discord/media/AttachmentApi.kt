@@ -65,7 +65,10 @@ internal data class UploadSlot(
     val uploadFilename: String
 )
 
-internal class AttachmentException(message: String) : Exception(message)
+internal open class AttachmentException(message: String) : Exception(message)
+
+/** A request that changes the message got no answer from Discord, so the change may still apply. */
+internal class UnknownOutcomeException(message: String) : AttachmentException(message)
 
 internal interface AttachmentBackend {
     fun pickFiles(kind: PickerKind, max: Int): CompletableFuture<List<PickedFile>>
@@ -139,7 +142,7 @@ internal object PhoenixAttachmentBackend : AttachmentBackend {
 
     override fun pickFiles(kind: PickerKind, max: Int): CompletableFuture<List<PickedFile>> {
         val future = CompletableFuture<List<PickedFile>>()
-        val timeout = scheduleTimeout(future, pickerTimeoutMs, "Media picker timed out")
+        val timeout = scheduleTimeout(future, pickerTimeoutMs, AttachmentException("Media picker timed out"))
         future.whenComplete { _, _ -> timeout.cancel(false) }
 
         Host.request(
@@ -303,7 +306,7 @@ internal object PhoenixAttachmentBackend : AttachmentBackend {
         attachments: JSONArray
     ): CompletableFuture<TrackedMessage> {
         val body = JSONObject().put("attachments", attachments)
-        return apiRequest("PATCH", "/channels/$channelId/messages/$messageId", body).thenApply { raw ->
+        return apiRequest("PATCH", "/channels/$channelId/messages/$messageId", body, changesMessage = true).thenApply { raw ->
             // Once Discord replies 2xx, the edit is committed; never throw a parse error claiming "Message unchanged."
             runCatching {
                 AttachmentTracker.recordMessageJson(JSONObject(raw))
@@ -316,7 +319,8 @@ internal object PhoenixAttachmentBackend : AttachmentBackend {
         path: String,
         body: JSONObject? = null,
         filenameHint: String? = null,
-        forbiddenMessage: String = "You can't edit this message anymore"
+        forbiddenMessage: String = "You can't edit this message anymore",
+        changesMessage: Boolean = false
     ): CompletableFuture<String> {
         val future = CompletableFuture<String>()
         val template = apiTemplate
@@ -327,7 +331,9 @@ internal object PhoenixAttachmentBackend : AttachmentBackend {
         val (base, baseHeaders) = template
         val headers = if (body != null) baseHeaders + ("Content-Type" to "application/json") else baseHeaders
         val payload = body?.toString()?.toByteArray(StandardCharsets.UTF_8) ?: ByteArray(0)
-        val timeout = scheduleTimeout(future, apiTimeoutMs, "Request timed out")
+        fun noAnswer(message: String) =
+            if (changesMessage) UnknownOutcomeException(message) else AttachmentException(message)
+        val timeout = scheduleTimeout(future, apiTimeoutMs, noAnswer("Request timed out"))
         future.whenComplete { _, _ -> timeout.cancel(false) }
 
         Host.request(
@@ -347,9 +353,7 @@ internal object PhoenixAttachmentBackend : AttachmentBackend {
             if (future.isDone) return@request
             val text = http.payload.toString(StandardCharsets.UTF_8)
             when {
-                http.error != null -> future.completeExceptionally(
-                    AttachmentException("Request failed (${http.error})")
-                )
+                http.error != null -> future.completeExceptionally(noAnswer("Request failed (${http.error})"))
                 http.status in 200..299 -> future.complete(text)
                 else -> future.completeExceptionally(mapDiscordError(http.status, text, filenameHint, forbiddenMessage))
             }
@@ -360,9 +364,9 @@ internal object PhoenixAttachmentBackend : AttachmentBackend {
     private fun scheduleTimeout(
         future: CompletableFuture<*>,
         delayMs: Long,
-        message: String
+        error: AttachmentException
     ): ScheduledFuture<*> = timeoutExecutor.schedule(
-        { future.completeExceptionally(AttachmentException(message)) },
+        { future.completeExceptionally(error) },
         delayMs,
         TimeUnit.MILLISECONDS
     )

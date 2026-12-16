@@ -286,9 +286,10 @@ internal class AttachmentEditor(
         val cause = unwrap(error)
         val text = when (cause) {
             is CancellationException -> "Upload cancelled. Message unchanged."
+            is UnknownOutcomeException -> withNote(cause.message.orEmpty(), "The message may still change.")
             is AttachmentException -> {
                 val detail = cause.message.orEmpty()
-                if (changed) withUnchanged(detail) else detail
+                if (changed) withNote(detail, "Message unchanged.") else detail
             }
             else ->
                 if (changed) "Failed to update attachments. Message unchanged." else "Could not open picker."
@@ -296,10 +297,10 @@ internal class AttachmentEditor(
         if (text.isNotBlank()) feedback.onError(text)
     }
 
-    private fun withUnchanged(detail: String): String {
+    private fun withNote(detail: String, note: String): String {
         val trimmed = detail.trimEnd()
-        if (trimmed.isEmpty()) return "Message unchanged."
-        return if (trimmed.endsWith(".")) "$trimmed Message unchanged." else "$trimmed. Message unchanged."
+        if (trimmed.isEmpty()) return note
+        return if (trimmed.endsWith(".")) "$trimmed $note" else "$trimmed. $note"
     }
 
     private fun unwrap(error: Throwable): Throwable {

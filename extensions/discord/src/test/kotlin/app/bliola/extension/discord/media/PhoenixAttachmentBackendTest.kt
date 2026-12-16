@@ -14,6 +14,7 @@ import app.reseam.discord.phoenix.host.event.Picked
 import app.reseam.discord.phoenix.host.event.Upload
 import app.reseam.discord.phoenix.wire
 import java.util.concurrent.CancellationException
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
@@ -199,6 +200,30 @@ class PhoenixAttachmentBackendTest {
         val uploadEx = assertFailsWith<ExecutionException> { uploadFuture.get(2, TimeUnit.SECONDS) }
         assertEquals("Upload timed out", uploadEx.cause?.message)
         assertTrue(outgoingCancels.isNotEmpty(), "Timed-out upload should send Networking.Cancel")
+    }
+
+    @Test
+    fun `marks a PATCH that got no answer as an unknown outcome`() {
+        PhoenixAttachmentBackend.captureApiTemplate(
+            "https://discord.com/api/v9/users/@me",
+            listOf("Authorization" to "user-token")
+        )
+        PhoenixAttachmentBackend.apiTimeoutMs = 60L
+        val payload = JSONArray().put(JSONObject().put("id", "1"))
+        fun failure(future: CompletableFuture<*>) =
+            assertFailsWith<ExecutionException> { future.get(2, TimeUnit.SECONDS) }.cause
+
+        assertTrue(failure(PhoenixAttachmentBackend.patchMessageAttachments("500", "1001", payload)) is UnknownOutcomeException)
+
+        PhoenixAttachmentBackend.apiTimeoutMs = 5_000L
+        val dropped = PhoenixAttachmentBackend.patchMessageAttachments("500", "1001", payload)
+        deliverEvent(Http(id = assertNotNull(outgoingRequests.lastOrNull()).id, status = 0, error = "connection reset"))
+        assertTrue(failure(dropped) is UnknownOutcomeException)
+
+        val rejected = PhoenixAttachmentBackend.patchMessageAttachments("500", "1001", payload)
+        deliverEvent(Http(id = assertNotNull(outgoingRequests.lastOrNull()).id, status = 403, payload = "{}".toByteArray()))
+        val rejection = failure(rejected)
+        assertTrue(rejection is AttachmentException && rejection !is UnknownOutcomeException)
     }
 
     @Test
