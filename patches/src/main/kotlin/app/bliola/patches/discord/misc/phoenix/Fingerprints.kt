@@ -64,6 +64,20 @@ internal object AnimatedValueFingerprint : Fingerprint(
 )
 
 /**
+ * Attaches the view that plays a video. When the view holds a player whose texture no view shows, it shows that
+ * texture and makes it visible, at the end of a branch.
+ */
+internal object VideoViewAttachFingerprint : Fingerprint(
+    name = "onAttachedToWindow",
+    returnType = "V",
+    parameters = listOf(),
+    filters = listOf(
+        methodCall(definingClass = "Landroid/view/TextureView;", name = "setSurfaceTexture"),
+        methodCall(definingClass = "Landroid/view/View;", name = "setVisibility")
+    )
+)
+
+/**
  * Names the calls and events of the bridge between Discord and Phoenix by id, joined in a few long strings.
  */
 internal object BridgeNamesFingerprint : Fingerprint(
