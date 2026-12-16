@@ -7,6 +7,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
+import app.morphe.patcher.util.getFreeRegisterProvider
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.returnEarly
 import app.morphe.patches.all.misc.hex.hexPatch
@@ -63,12 +64,13 @@ private val hidePreviewOverPlayingVideoPatch = patch {
     execute {
         VideoViewAttachFingerprint.method.apply {
             val preview = VideoViewAttachFingerprint.classDef.fields.single { it.type == "Landroid/widget/ImageView;" }
-            val showTextureIndex = VideoViewAttachFingerprint.instructionMatches.last().index
-            // The call that makes the texture visible ends the branch, so its registers are free after it.
-            val (view, visibility) = getInstruction(showTextureIndex).registersUsed
+            val afterShowTexture = VideoViewAttachFingerprint.instructionMatches.last().index + 1
+            val free = getFreeRegisterProvider(afterShowTexture, 2)
+            val view = free.getFreeRegister4Bit()
+            val visibility = free.getFreeRegister4Bit()
 
             addInstructions(
-                showTextureIndex + 1,
+                afterShowTexture,
                 """
                     iget-object v$view, p0, ${preview.definingClass}->${preview.name}:${preview.type}
                     const/16 v$visibility, 0x8

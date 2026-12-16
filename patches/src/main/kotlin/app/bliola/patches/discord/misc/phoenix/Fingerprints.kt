@@ -3,6 +3,7 @@
 package app.bliola.patches.discord.misc.phoenix
 
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.StringComparisonType
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -73,7 +74,7 @@ internal object VideoViewAttachFingerprint : Fingerprint(
     parameters = listOf(),
     filters = listOf(
         methodCall(definingClass = "Landroid/view/TextureView;", name = "setSurfaceTexture"),
-        methodCall(definingClass = "Landroid/view/View;", name = "setVisibility")
+        methodCall(definingClass = "Landroid/view/View;", name = "setVisibility", location = MatchAfterWithin(10))
     )
 )
 
