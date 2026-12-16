@@ -35,8 +35,10 @@ private val LockedSticker = Sticker.where(view { contains(LOCKED) })
 private val STICKER_IMAGE = Regex("^(https://media\\.discordapp\\.net/stickers/\\d+\\.(?:png|gif|webp))\\?")
 private val MARKDOWN_LABEL_SPECIAL = Regex("""([\\\[\]*_~])""")
 private val THEME_ROWS = setOf("settings.appearance.theme", "settings.appearance.light_theme", "settings.appearance.dark_theme")
-// Appearance's Theme card puts "Same as Device Theme" above the theme row(s) and "Sync across clients" below them.
-private fun belowThemeRow(row: View) = generateSequence(row.previous, View::previous).any { it.accessibilityId in THEME_ROWS }
+// Appearance's Theme card puts "Same as Device Theme" above the theme row(s) and "Sync across clients" as the next
+// switch below them.
+private fun belowThemeRow(row: View) =
+    generateSequence(row.previous, View::previous).takeWhile { it.role != "switch" }.any { it.accessibilityId in THEME_ROWS }
 private val THEME_SYNC = view { has(View::role, "switch"); has(::belowThemeRow, true) }
 
 private const val INCLUDED_WITH_NITRO = "Included with your Nitro subscription."
@@ -46,21 +48,21 @@ private const val INCLUDED_WITH_NITRO = "Included with your Nitro subscription."
 fun localThemes(switch: Switch) {
     LocalNitro.enableFor(switch, LocalNitro.CLIENT_THEMES)
     switch.unavailableReason = { if (LocalNitro.hasRealClientThemes()) INCLUDED_WITH_NITRO else null }
-    var pressSent = false
+    var pressedRow: Int? = null
     switch.gated {
         Views.edit(THEME_SYNC) {
             if (!LocalNitro.hasKnownPerks() || LocalNitro.hasRealClientThemes()) return@edit
             if (accessibilityChecked == true) {
-                // Each press flips sync, so press once for each time Discord shows it on.
-                if (!pressSent) Views.send(this, "press")
-                pressSent = true
+                // Each press flips sync, so press a row once for each time Discord shows it on.
+                if (pressedRow != id) Views.send(this, "press")
+                pressedRow = id
             } else {
-                pressSent = false
-                opacity = 0.5f
-                enabled = false
-                accessibilityDisabled = true
-                pointerEvents = "none"
+                pressedRow = null
             }
+            opacity = 0.5f
+            enabled = false
+            accessibilityDisabled = true
+            pointerEvents = "none"
         }
     }
 }

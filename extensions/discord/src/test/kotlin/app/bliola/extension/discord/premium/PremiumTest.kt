@@ -245,19 +245,34 @@ class PremiumTest {
     }
 
     @Test
-    fun `turns Sync across clients off once and grays it out, leaving Same as Device Theme alone`() {
+    fun `turns Sync across clients off once and grays it out, leaving the other switches alone`() {
         FakeDiscord.received("READY", """{"user":{"id":"u4","premium_type":0,"perks":{"active_perks_bitmask":[0]}}}""")
         val presses = pressesSent()
 
-        themeCard(syncChecked = true).rerender()
+        val syncOn = themeCard(syncChecked = true)
+        syncOn.rerender()
         assertEquals(listOf(SYNC_ROW), presses())
+        assertTrue(syncOn.grayed(SYNC_ROW))
 
         val syncOff = themeCard(syncChecked = false)
         assertTrue(syncOff.grayed(SYNC_ROW))
         assertFalse(syncOff.grayed(DEVICE_THEME_ROW))
+        assertFalse(syncOff.grayed(SWITCH_BELOW_SYNC))
 
         themeCard(syncChecked = true)
         assertEquals(listOf(SYNC_ROW, SYNC_ROW), presses())
+        assertTrue(themeCard(syncChecked = false).grayed(SYNC_ROW))
+    }
+
+    @Test
+    fun `presses Sync across clients again when Appearance redraws it before Discord turned it off`() {
+        FakeDiscord.received("READY", """{"user":{"id":"u6","premium_type":0,"perks":{"active_perks_bitmask":[0]}}}""")
+        val presses = pressesSent()
+
+        themeCard(syncChecked = true)
+        themeCard(syncChecked = true, syncRow = 12)
+        assertEquals(listOf(SYNC_ROW, 12), presses())
+        assertTrue(themeCard(syncChecked = false, syncRow = 12).grayed(12))
     }
 
     @Test
@@ -280,8 +295,11 @@ class PremiumTest {
         return { frames.flatMap { ViewBatch.eventNodes(it, FakeDiscord.VIEW_PROPS.indexOf("press")) } }
     }
 
-    /** Appearance's Theme card as Discord draws it: "Same as Device Theme", the theme row, then "Sync across clients". */
-    private fun themeCard(syncChecked: Boolean): RenderedViews {
+    /**
+     * Appearance's Theme card as Discord draws it: "Same as Device Theme", the theme row, then "Sync across clients",
+     * plus a switch below sync that is on, standing for one Discord could add there.
+     */
+    private fun themeCard(syncChecked: Boolean, syncRow: Int = SYNC_ROW): RenderedViews {
         val prop = FakeDiscord.VIEW_PROPS::indexOf
         fun switchRow(checked: Boolean) = mapOf(prop("role") to wire("switch"), prop("accessibilityChecked") to wire(checked))
         val bytes = ViewBatch()
@@ -289,11 +307,14 @@ class PremiumTest {
             .create(DEVICE_THEME_ROW, "view", switchRow(false))
             .create(3, "text", emptyMap()).create(4, "text", emptyMap())
             .create(5, "view", mapOf(prop("accessibilityId") to wire("settings.appearance.theme"), prop("on") to wire(listOf("press")) { wire(it) }))
-            .create(SYNC_ROW, "view", switchRow(syncChecked))
+            .create(syncRow, "view", switchRow(syncChecked))
             .create(7, "text", emptyMap()).create(8, "text", emptyMap())
+            .create(SWITCH_BELOW_SYNC, "view", switchRow(true))
+            .create(10, "text", emptyMap()).create(11, "text", emptyMap())
             .children(DEVICE_THEME_ROW, listOf(3, 4))
-            .children(SYNC_ROW, listOf(7, 8))
-            .children(1, listOf(DEVICE_THEME_ROW, 5, SYNC_ROW))
+            .children(syncRow, listOf(7, 8))
+            .children(SWITCH_BELOW_SYNC, listOf(10, 11))
+            .children(1, listOf(DEVICE_THEME_ROW, 5, syncRow, SWITCH_BELOW_SYNC))
             .bytes()
         Views.reset()
         return RenderedViews().apply { apply(Views.render(bytes, bytes.size)) }
@@ -319,6 +340,7 @@ class PremiumTest {
     companion object {
         private const val DEVICE_THEME_ROW = 2
         private const val SYNC_ROW = 6
+        private const val SWITCH_BELOW_SYNC = 9
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private lateinit var themesSwitch: Switch
         private lateinit var iconsSwitch: Switch
