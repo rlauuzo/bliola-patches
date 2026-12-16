@@ -29,7 +29,7 @@ val unlockNitroPerksPatch = phoenixFeaturePatch(
         ),
         SwitchedFeature(
             label = "Local themes",
-            description = "Unlocks the Nitro themes on this phone.",
+            description = "Unlocks the Nitro themes on this phone and turns off Sync across clients.",
             feature = "premium/Premium;->localThemes",
             applies = Applies.AFTER_RESTART
         ),
