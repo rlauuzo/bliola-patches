@@ -1,3 +1,9 @@
+## [1.0.0-dev.13](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.12...v1.0.0-dev.13) (2026-12-16)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Keep the text of messages with gift cards ([702d5e8](https://github.com/rlauuzo/bliola-patches/commit/702d5e8b9431f3a21c15dbfc8b6588661f48d46a))
+
 ## [1.0.0-dev.12](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.11...v1.0.0-dev.12) (2026-12-16)
 
 ### 🐛 Bug Fixes
