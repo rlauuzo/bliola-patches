@@ -19,6 +19,7 @@ import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.accessibilityChecked
 import app.reseam.discord.phoenix.ui.accessibilityDisabled
+import app.reseam.discord.phoenix.ui.accessibilityId
 import app.reseam.discord.phoenix.ui.accessibilitySelected
 import app.reseam.discord.phoenix.ui.enabled
 import app.reseam.discord.phoenix.ui.opacity
@@ -44,20 +45,12 @@ private const val NITRO_SELECTED_KEY_PREFIX = "local_theme_nitro_"
 private const val MAX_BASE_SWATCH_CODE = 4
 private const val FIRST_NITRO_SWATCH_CODE = 99
 
-private val TEXT = view { kind("text") }
-private val SWITCH_ROW = view { has(View::role, "switch") }
-private val ROW_SUBTITLE = view { matching(TEXT); follows(TEXT) }
-// The Appearance -> Theme card holds the theme picker row(s) and the "Sync across clients" switch row (with subtitle).
-private val THEME_SYNC_SWITCHES = listOf(
-    "settings.appearance.theme",
-    "settings.appearance.light_theme",
-    "settings.appearance.dark_theme",
-).map { themeRowId ->
-    view {
-        matching(SWITCH_ROW)
-        contains(ROW_SUBTITLE)
-        within(view { child(SWITCH_ROW); contains(view { accessibilityId(themeRowId); on("press") }) })
-    }
+private val THEME_ROWS = setOf("settings.appearance.theme", "settings.appearance.light_theme", "settings.appearance.dark_theme")
+// Appearance's Theme card puts "Same as Device Theme" above the theme row(s) and "Sync across clients" below them.
+private fun belowThemeRow(row: View) = generateSequence(row.previous, View::previous).any { it.accessibilityId in THEME_ROWS }
+private val THEME_SYNC_SWITCH = view {
+    has(View::role, "switch")
+    has(::belowThemeRow, true)
 }
 private val ThemeSwatch = KeyedIds("settings.appearance.theme:")
 
@@ -118,17 +111,15 @@ internal object LocalThemes {
             Views.edit(ThemeSwatch) { id ->
                 if (active(switch) && accessibilitySelected == true) onSelectedThemeSwatch(id)
             }
-            for (syncSwitch in THEME_SYNC_SWITCHES) {
-                Views.edit(syncSwitch) {
-                    if (shouldDisableThemeSync(switch, accessibilityChecked)) {
-                        opacity = 0.5f
-                        enabled = false
-                        accessibilityDisabled = true
-                        pointerEvents = "none"
-                    }
+            Views.edit(THEME_SYNC_SWITCH) {
+                if (shouldDisableThemeSync(switch, accessibilityChecked)) {
+                    opacity = 0.5f
+                    enabled = false
+                    accessibilityDisabled = true
+                    pointerEvents = "none"
                 }
-                Views.on(syncSwitch, "press") { row, _ -> !shouldDisableThemeSync(switch, row.accessibilityChecked) }
             }
+            Views.on(THEME_SYNC_SWITCH, "press") { row, _ -> !shouldDisableThemeSync(switch, row.accessibilityChecked) }
         }
     }
 
@@ -162,18 +153,20 @@ internal object LocalThemes {
         // Only clear saved local theme on an explicit free base theme tap; custom theme (99) opens
         // an editor that the user may cancel, so Nitro selection is confirmed by accessibilitySelected.
         if (classifyThemeSwatch(id) != false) return
-        synchronized(lock) {
+        val changed = synchronized(lock) {
             saveLocked(null)
             setNitroSelectedLocked(false)
         }
+        if (changed) Views.refresh()
     }
 
     internal fun onSelectedThemeSwatch(id: String) {
         val nitro = classifyThemeSwatch(id) ?: return
-        synchronized(lock) {
+        val changed = synchronized(lock) {
             if (!nitro) saveLocked(null)
             setNitroSelectedLocked(nitro)
         }
+        if (changed) Views.refresh()
     }
 
     private fun onReady(switch: Switch, ready: Ready) {
