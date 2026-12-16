@@ -22,7 +22,10 @@ fun main(args: Array<String>) {
         it.manifest?.mainAttributes?.getValue("Version")
     } ?: error("Patch bundle has no Version in its manifest: $patchBundle")
 
-    generatePatchList(version, loadPatchesFromJar(setOf(patchBundle)))
+    val patches = loadPatchesFromJar(setOf(patchBundle))
+    check(patches.isNotEmpty()) { "Patch bundle has no patches: $patchBundle" }
+
+    generatePatchList(version, patches)
 }
 
 @Suppress("DEPRECATION")
