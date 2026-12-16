@@ -46,16 +46,16 @@ private const val INCLUDED_WITH_NITRO = "Included with your Nitro subscription."
 fun localThemes(switch: Switch) {
     LocalNitro.enableFor(switch, LocalNitro.CLIENT_THEMES)
     switch.unavailableReason = { if (LocalNitro.hasRealClientThemes()) INCLUDED_WITH_NITRO else null }
-    var turningOff = false
+    var pressSent = false
     switch.gated {
         Views.edit(THEME_SYNC) {
             if (!LocalNitro.hasKnownPerks() || LocalNitro.hasRealClientThemes()) return@edit
             if (accessibilityChecked == true) {
                 // Each press flips sync, so press once for each time Discord shows it on.
-                if (!turningOff) Views.send(this, "press")
-                turningOff = true
+                if (!pressSent) Views.send(this, "press")
+                pressSent = true
             } else {
-                turningOff = false
+                pressSent = false
                 opacity = 0.5f
                 enabled = false
                 accessibilityDisabled = true

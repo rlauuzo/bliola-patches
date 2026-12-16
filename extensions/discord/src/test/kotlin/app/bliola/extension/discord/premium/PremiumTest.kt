@@ -306,7 +306,7 @@ class PremiumTest {
         fun apply(rendered: ByteArray) =
             ViewBatch.props(rendered).forEach { (node, props) -> views.getOrPut(node, ::mutableMapOf).putAll(props) }
 
-        /** Phoenix redrawing every view, as it does after Views.refresh. */
+        /** Views.refresh, then Phoenix redrawing every view. */
         fun rerender() {
             Views.refresh()
             val empty = ViewBatch().bytes()
