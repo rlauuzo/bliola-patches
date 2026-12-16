@@ -1,3 +1,9 @@
+## [1.0.0-dev.14](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.13...v1.0.0-dev.14) (2026-12-16)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Keep Nitro themes by turning off theme sync, and gray out Nitro perks on Nitro accounts ([#18](https://github.com/rlauuzo/bliola-patches/issues/18)) ([01c1c29](https://github.com/rlauuzo/bliola-patches/commit/01c1c29e3ff482eb8e127b373d65ddf7005a69bb))
+
 ## [1.0.0-dev.13](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.12...v1.0.0-dev.13) (2026-12-16)
 
 ### 🐛 Bug Fixes
