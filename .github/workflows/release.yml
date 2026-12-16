@@ -22,8 +22,8 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Run tests, lint, and build
-        run: ./gradlew test check :patches:buildAndroid --no-daemon
+      - name: Run tests, lint, build, and the patch list generator
+        run: ./gradlew test check :patches:buildAndroid :patches:generatePatchesList --no-daemon
 
   release:
     name: Release
