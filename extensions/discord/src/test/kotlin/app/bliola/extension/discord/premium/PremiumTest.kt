@@ -204,13 +204,13 @@ class PremiumTest {
         assertTrue(freemojiSwitch.available)
         assertTrue(stickersSwitch.available)
 
-        // Nitro Basic (3): emoji and stickers are included, themes/icons/HD streaming remain available.
+        // Nitro Basic (3): emoji, stickers and app icons are included, themes and HD streaming remain available.
         FakeDiscord.received(
             "READY",
             """{"user":{"id":"basic","premium_type":3,"perks":{"active_perks_bitmask":[0]}}}"""
         )
         assertTrue(themesSwitch.available)
-        assertTrue(iconsSwitch.available)
+        assertFalse(iconsSwitch.available)
         assertTrue(streamSwitch.available)
         assertFalse(freemojiSwitch.available)
         assertFalse(stickersSwitch.available)

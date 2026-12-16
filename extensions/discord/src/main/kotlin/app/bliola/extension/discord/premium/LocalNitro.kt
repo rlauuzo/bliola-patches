@@ -53,8 +53,8 @@ internal object LocalNitro {
     fun hasAnyNitro(): Boolean =
         premiumType == NITRO_CLASSIC || premiumType == NITRO || premiumType == NITRO_BASIC
 
-    /** Whether the account has a real Nitro tier that includes custom stickers (Nitro or Nitro Basic). */
-    fun hasStickersNitro(): Boolean = premiumType == NITRO || premiumType == NITRO_BASIC
+    /** Whether the account has Nitro or Nitro Basic, which both include custom stickers and app icons. */
+    fun hasNitroOrBasic(): Boolean = premiumType == NITRO || premiumType == NITRO_BASIC
 
     fun ensureTracking() {
         if (!installed.compareAndSet(false, true)) return

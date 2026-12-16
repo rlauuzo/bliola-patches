@@ -69,7 +69,7 @@ fun premiumAppIcons(switch: Switch) {
     LocalNitro.ensureTracking()
     // Keep AppIcons active via switch.gated even on Nitro accounts so AppIcon.Current before READY cannot desync.
     switch.gated { AppIcons.install() }
-    switch.unavailableReason = { if (LocalNitro.hasFullNitro()) INCLUDED_WITH_NITRO else null }
+    switch.unavailableReason = { if (LocalNitro.hasNitroOrBasic()) INCLUDED_WITH_NITRO else null }
 }
 
 fun betterStreamQuality(switch: Switch) {
@@ -107,7 +107,7 @@ fun stickerLinks(switch: Switch) {
             false
         }
     }
-    switch.unavailableReason = { if (LocalNitro.hasStickersNitro()) INCLUDED_WITH_NITRO else null }
+    switch.unavailableReason = { if (LocalNitro.hasNitroOrBasic()) INCLUDED_WITH_NITRO else null }
 }
 
 internal fun formatFreemoji(id: String, name: String, animated: Boolean): String {
