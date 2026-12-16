@@ -45,10 +45,20 @@ class LayoutTest {
     @Test
     fun `removes link cards and keeps those of emoji and stickers`() {
         val emoji = "https://cdn.discordapp.com/emojis/1.webp"
+        val previews = listOf("link", "article", "image", "video", "gifv").joinToString(",") { """{"type":"$it","url":"https://example.com/$it"}""" }
 
-        val embeds = received(""""embeds":[{"url":"https://example.com"},{"url":"$emoji"},{"title":"no link"}]""").getJSONArray("embeds")
+        val embeds = received(""""embeds":[$previews,{"type":"image","url":"$emoji"}]""").getJSONArray("embeds")
 
         assertEquals(listOf(emoji), (0 until embeds.length()).map { embeds.getJSONObject(it).getString("url") })
+    }
+
+    @Test
+    fun `keeps the cards of bots, polls and Discord's notices`() {
+        val embeds = received(
+            """"embeds":[{"type":"rich","title":"Now playing","url":"https://example.com/song"},{"type":"poll_result"},{"type":"auto_moderation_message"}]"""
+        ).getJSONArray("embeds")
+
+        assertEquals(listOf("rich", "poll_result", "auto_moderation_message"), (0 until embeds.length()).map { embeds.getJSONObject(it).getString("type") })
     }
 
     @Test
