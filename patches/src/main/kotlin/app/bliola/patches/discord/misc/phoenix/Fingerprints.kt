@@ -3,7 +3,7 @@
 package app.bliola.patches.discord.misc.phoenix
 
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.InstructionLocation.MatchAfterWithin
+import app.morphe.patcher.InstructionLocation.MatchAfterAnywhere
 import app.morphe.patcher.StringComparisonType
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -18,7 +18,7 @@ internal object RunsPhoenixFingerprint : Fingerprint(
     returnType = "Z",
     filters = listOf(
         string("launch_client"),
-        string("unhealthy_phoenix_launches")
+        string("Phoenix didn't stay up for 3 launches; launching React Native")
     )
 )
 
@@ -74,7 +74,7 @@ internal object VideoViewAttachFingerprint : Fingerprint(
     parameters = listOf(),
     filters = listOf(
         methodCall(definingClass = "Landroid/view/TextureView;", name = "setSurfaceTexture"),
-        methodCall(definingClass = "Landroid/view/View;", name = "setVisibility", location = MatchAfterWithin(10))
+        methodCall(definingClass = "Landroid/view/View;", name = "setVisibility", location = MatchAfterAnywhere())
     )
 )
 

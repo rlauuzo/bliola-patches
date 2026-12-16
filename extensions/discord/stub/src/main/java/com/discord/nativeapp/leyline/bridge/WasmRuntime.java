@@ -15,10 +15,6 @@ public final class WasmRuntime {
 
     public static native long nativeCreateLinked(Bridge bridge);
 
-    public static native long nativeCreateMapped(Bridge bridge, String path, long offset, long length);
-
-    public static native long nativeCreatePrecompiled(Bridge bridge, String path);
-
     public static native void nativeDestroy(long handle);
 
     public static native boolean nativeDispatch(long handle, byte[] frame);

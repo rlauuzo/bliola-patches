@@ -31,30 +31,7 @@ object GuestRuntime {
     fun viewProps(): Array<String> = throw NotImplementedError()
 
     @JvmStatic
-    fun nativeCreateLinked(bridge: WasmRuntime.Bridge): Long = create(bridge, WasmRuntime::nativeCreateLinked)
-
-    @JvmStatic
-    fun nativeCreateMapped(bridge: WasmRuntime.Bridge, path: String, offset: Long, length: Long): Long =
-        create(bridge) { WasmRuntime.nativeCreateMapped(it, path, offset, length) }
-
-    @JvmStatic
-    fun nativeCreatePrecompiled(bridge: WasmRuntime.Bridge, path: String): Long =
-        create(bridge) { WasmRuntime.nativeCreatePrecompiled(it, path) }
-
-    @JvmStatic
-    fun nativeDestroy(handle: Long) {
-        posters.destroy(handle)
-        WasmRuntime.nativeDestroy(handle)
-    }
-
-    @JvmStatic
-    fun nativeDispatch(handle: Long, frame: ByteArray): Boolean {
-        // Events a handler sends while it runs are posted, so they follow this frame.
-        val events = editEvents(frame) { event -> Host.deliver(event).also { Host.delivered() } } ?: return true
-        return WasmRuntime.nativeDispatch(handle, Views.dispatch(events) ?: return true)
-    }
-
-    private fun create(bridge: WasmRuntime.Bridge, create: (WasmRuntime.Bridge) -> Long): Long {
+    fun nativeCreateLinked(bridge: WasmRuntime.Bridge): Long {
         if (!Phoenix.installed) {
             Phoenix.install(bridgeNames(), viewProps())
             handleGatewayFrames()
@@ -74,7 +51,20 @@ object GuestRuntime {
         Phoenix.connect(enqueue = created::dispatch, call = created::call)
         Views.connect(created::dispatch)
         Views.connectRenderer(created::render)
-        return create(EditedBridge(bridge)).also { handle -> posters.register(handle, created) }
+        return WasmRuntime.nativeCreateLinked(EditedBridge(bridge)).also { handle -> posters.register(handle, created) }
+    }
+
+    @JvmStatic
+    fun nativeDestroy(handle: Long) {
+        posters.destroy(handle)
+        WasmRuntime.nativeDestroy(handle)
+    }
+
+    @JvmStatic
+    fun nativeDispatch(handle: Long, frame: ByteArray): Boolean {
+        // Events a handler sends while it runs are posted, so they follow this frame.
+        val events = editEvents(frame) { event -> Host.deliver(event).also { Host.delivered() } } ?: return true
+        return WasmRuntime.nativeDispatch(handle, Views.dispatch(events) ?: return true)
     }
 }
 

@@ -46,8 +46,6 @@ internal val phoenixBridgePatch = patch {
 
         listOf(
             "nativeCreateLinked",
-            "nativeCreateMapped",
-            "nativeCreatePrecompiled",
             "nativeDestroy",
             "nativeDispatch"
         ).forEach { name ->
