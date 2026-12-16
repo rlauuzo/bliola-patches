@@ -108,7 +108,7 @@ internal class GuestPoster(
     }
 }
 
-private class EditedBridge(private val discord: WasmRuntime.Bridge) : WasmRuntime.Bridge by discord {
+internal class EditedBridge(private val discord: WasmRuntime.Bridge) : WasmRuntime.Bridge by discord {
     override fun invoke(frame: ByteArray): ByteArray? {
         // Discord takes view ops here too, after four zero bytes.
         if (frame.size >= Int.SIZE_BYTES && (0 until Int.SIZE_BYTES).all { frame[it] == 0.toByte() }) {
