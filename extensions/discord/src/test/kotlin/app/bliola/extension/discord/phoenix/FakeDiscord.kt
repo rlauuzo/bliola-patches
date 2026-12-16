@@ -19,7 +19,10 @@ internal object FakeDiscord {
      * The view props of this fake Discord, which [ViewBatch] keys by their index here. One Phoenix renders for every
      * test class, so this holds every prop their view features read.
      */
-    val VIEW_PROPS = listOf("accessibilityId", "role", "hidden", "on", "uri")
+    val VIEW_PROPS = listOf(
+        "accessibilityId", "role", "hidden", "on", "uri",
+        "accessibilityChecked", "enabled", "opacity", "accessibilityDisabled", "pointerEvents"
+    )
 
     private var lastHttp: Http? = null
 
