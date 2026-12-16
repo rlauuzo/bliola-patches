@@ -8,6 +8,7 @@ package app.bliola.extension.discord.layout
 import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.Messages
 import app.reseam.discord.phoenix.Phoenix
+import app.reseam.discord.phoenix.discord.EmbedType
 import app.reseam.discord.phoenix.discord.MessageType
 import app.reseam.discord.phoenix.gateway.Gateway
 import app.reseam.discord.phoenix.gateway.MessageReactionAdd
@@ -28,6 +29,9 @@ private val QUESTS_ICON = icon("ic_mana_quests")
 private val GIFT_ART = listOf("rn_gift_embed_bg_light", "rn_gift_embed_bg_dark", "rn_media_poop_light", "rn_media_poop_dark").map(::icon)
 private val EMOJI_OR_STICKER = Regex("^https://(cdn|media)\\.discordapp\\.(com|net)/(emojis|stickers)/")
 
+// The embed types Discord generates from a URL in a message.
+private val LINK_CARDS = setOf(EmbedType.LINK, EmbedType.ARTICLE, EmbedType.IMAGE, EmbedType.VIDEO, EmbedType.GIFV)
+
 fun hideReactions(switch: Switch) = switch.gated {
     Messages.edit { it.reactions = null }
     Gateway.drop(MessageReactionAdd)
@@ -36,7 +40,7 @@ fun hideReactions(switch: Switch) = switch.gated {
 
 fun hideLinkCards(switch: Switch) = switch.gated {
     Messages.edit { message ->
-        message.embeds.removeAll { !EMOJI_OR_STICKER.containsMatchIn(it.url.orEmpty()) }
+        message.embeds.removeAll { it.type in LINK_CARDS && !EMOJI_OR_STICKER.containsMatchIn(it.url.orEmpty()) }
     }
 }
 
