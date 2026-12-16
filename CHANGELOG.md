@@ -1,3 +1,9 @@
+## [1.0.0-dev.15](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.14...v1.0.0-dev.15) (2026-12-16)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Keep playing videos visible when they go fullscreen ([#24](https://github.com/rlauuzo/bliola-patches/issues/24)) ([dc0b31a](https://github.com/rlauuzo/bliola-patches/commit/dc0b31ac802fe5c60a2ccfe008772ba17bf93736))
+
 ## [1.0.0-dev.14](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.13...v1.0.0-dev.14) (2026-12-16)
 
 ### 🐛 Bug Fixes
