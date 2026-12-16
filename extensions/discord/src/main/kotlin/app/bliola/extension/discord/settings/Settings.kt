@@ -15,6 +15,7 @@ import android.os.Handler
 import android.os.Looper
 import app.bliola.extension.discord.layout.icon
 import app.reseam.discord.phoenix.WireValue
+import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.accessibilityId
 import app.reseam.discord.phoenix.ui.accessibilityLabel
@@ -46,6 +47,25 @@ fun attach(app: Application) {
     application = app
     preferences = app.getSharedPreferences("bliola", Context.MODE_PRIVATE)
     app.registerActivityLifecycleCallbacks(Foreground)
+}
+
+/** The attached Discord application, or null in unit tests before [attach] runs. */
+internal fun appContext(): Application? = if (::application.isInitialized) application else null
+
+/** The currently resumed activity, or null. Must be read on the main thread. */
+internal fun foregroundActivity(): Activity? = Foreground.activity
+
+/** Runs [task] on the main thread. */
+internal fun postMain(task: () -> Unit) {
+    main.post(task)
+}
+
+/** The active Discord theme for [view], inferred from its ancestor backgrounds and system night mode. */
+internal fun themeOf(view: View): Theme {
+    val night = appContext()?.resources?.configuration?.uiMode?.let {
+        (it and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    } ?: true
+    return Theme.of(view.ancestors.map { it.background }.toList(), night)
 }
 
 /** Whether the switch for [key] was enabled at launch, safe to call before Phoenix starts. */
@@ -81,8 +101,7 @@ fun addEntry() {
         edit(GEAR) { uri = "res://ic_bliola" }
     }
     Views.on(view { accessibilityId(ENTRY) }, "press") { button, _ ->
-        val night = (application.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val theme = Theme.of(button.ancestors.map { it.background }.toList(), night)
+        val theme = themeOf(button)
         main.post {
             val activity = Foreground.activity ?: return@post
             if (menuHost != null) return@post

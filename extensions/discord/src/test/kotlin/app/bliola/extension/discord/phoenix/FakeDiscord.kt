@@ -23,7 +23,9 @@ internal object FakeDiscord {
      */
     val VIEW_PROPS = listOf(
         "accessibilityId", "role", "hidden", "on", "uri", "press",
-        "accessibilityChecked", "enabled", "opacity", "accessibilityDisabled", "pointerEvents"
+        "accessibilityChecked", "enabled", "opacity", "accessibilityDisabled", "pointerEvents",
+        "accessibilityLabel", "text", "color", "tint", "background", "first", "index",
+        "rowLongPress", "longPress", "dismiss"
     )
 
     private var lastHttp: Http? = null
@@ -32,9 +34,10 @@ internal object FakeDiscord {
     fun install() {
         if (Phoenix.installed) return
         // The runtime lists the calls and events it uses, but not their modules.
-        val names = Phoenix::class.java.getResource("/META-INF/phoenix/host-names.txt")!!.readText().lines() +
-                listOf("Networking", "AppIcon", "MediaTranscoder")
-        Phoenix.install(names.toTypedArray(), VIEW_PROPS.toTypedArray())
+        val names = (Phoenix::class.java.getResource("/META-INF/phoenix/host-names.txt")!!.readText().lines() +
+                listOf("Networking", "AppIcon", "MediaTranscoder", "MediaPicker", "uploadName")).toTypedArray()
+        GuestRuntime.registerBridgeNames(names)
+        Phoenix.install(names, VIEW_PROPS.toTypedArray())
         handleGatewayFrames()
         Host.onEvent(Http) { lastHttp = it }
     }
