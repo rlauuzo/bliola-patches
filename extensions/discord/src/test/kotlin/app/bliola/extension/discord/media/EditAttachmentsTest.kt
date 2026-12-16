@@ -5,6 +5,7 @@ package app.bliola.extension.discord.media
 import app.bliola.extension.discord.phoenix.FakeDiscord
 import app.bliola.extension.discord.phoenix.ViewBatch
 import app.bliola.extension.discord.settings.Applies
+import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
 import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.WireValue
@@ -13,6 +14,7 @@ import app.reseam.discord.phoenix.host.Networking
 import app.reseam.discord.phoenix.host.event.Http
 import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.Views
+import app.reseam.discord.phoenix.ui.record
 import app.reseam.discord.phoenix.ui.view
 import app.reseam.discord.phoenix.wire
 import kotlin.test.AfterTest
@@ -37,10 +39,12 @@ class EditAttachmentsTest {
     private val requests = mutableListOf<Networking.Request>()
     private val answers = mutableListOf<Http>()
     private var messageOnServer = """{"id":"2001","content":"hi","attachments":[{"id":"81","filename":"old.jpg"}]}"""
+    private var patchStatus = 200
 
     @BeforeTest
     fun setUp() {
         current = this
+        board.set(attachSwitch, true)
         EditedMessage.resetForTest()
         LongPressedMessage.resetForTest()
         Views.reset()
@@ -118,6 +122,8 @@ class EditAttachmentsTest {
 
         assertTrue(sendFiles(content = "a caption").first)
 
+        startEditing("2001")
+        messageBox(editing = true, waitingFile = true)
         fire(send(), "press")
         now += 121_000L
         assertTrue(sendFiles(content = "").first)
@@ -138,6 +144,73 @@ class EditAttachmentsTest {
         assertEquals(listOf("GET"), requests.map { it.method })
     }
 
+    @Test
+    fun `fails the send instead of posting the files when Discord rejects the edit`() {
+        startEditing("2001")
+        messageBox(editing = true, waitingFile = true)
+        fire(send(), "press")
+        patchStatus = 400
+
+        val (forwarded, reply) = sendFiles(content = "")
+
+        assertFalse(forwarded)
+        assertEquals(502, assertNotNull(reply).status)
+        assertEquals(listOf("GET", "PATCH"), requests.map { it.method })
+    }
+
+    @Test
+    fun `sends nothing for an edit that was cancelled after Save`() {
+        startEditing("2001")
+        messageBox(editing = true, waitingFile = true)
+        fire(send(), "press")
+        fire(Views.all(view { accessibilityId("composer.context.cancel") }).single(), "press")
+
+        val presses = pressesSent()
+        messageBox(editing = false, waitingFile = true)
+        runNextTask()
+
+        assertEquals(emptyList(), presses())
+        assertTrue(sendFiles(content = "").first)
+    }
+
+    @Test
+    fun `presses Send once when Save is tapped twice`() {
+        startEditing("2001")
+        messageBox(editing = true, waitingFile = true)
+        fire(send(), "press")
+        fire(send(), "press")
+
+        assertEquals(1, tasks.size)
+    }
+
+    @Test
+    fun `leaves a reply with a file to Discord after an edit was left open`() {
+        startEditing("2001")
+        // A reply's banner shows the same cancel button as an edit's.
+        messageBox(editing = true, waitingFile = true)
+        fire(send(), "press")
+
+        assertTrue(sendFiles(content = "", replyTo = "1999").first)
+
+        val presses = pressesSent()
+        messageBox(editing = false, waitingFile = false)
+        runNextTask()
+        assertEquals(emptyList(), presses())
+        assertTrue(sendFiles(content = "").first)
+        assertEquals(emptyList(), requests)
+    }
+
+    @Test
+    fun `leaves sends alone while the switch is off`() {
+        board.set(attachSwitch, false)
+        startEditing("2001")
+        messageBox(editing = true, waitingFile = true)
+        fire(send(), "press")
+
+        assertTrue(tasks.isEmpty())
+        assertTrue(sendFiles(content = "").first)
+    }
+
     private fun startEditing(messageId: String) {
         LongPressedMessage.remember(messageId)
         val bytes = ViewBatch()
@@ -154,7 +227,9 @@ class EditAttachmentsTest {
             .create(1, "view", props("accessibilityId" to wire("chat-input-container")))
             .create(4, "input", props("accessibilityId" to wire("composer"), "value" to wire(text)))
             .create(SEND_NODE, "view", props("accessibilityId" to wire("send"), "on" to presses))
-        if (waitingFile) batch.create(2, "image", props("uri" to wire("picked://p1")))
+        // A staged image as Discord draws it: a preview of the picked file that offers Remove Attachment.
+        val remove = WireValue.Array(listOf(record("name" to wire("remove"), "label" to wire("Remove Attachment"))))
+        if (waitingFile) batch.create(2, "image", props("uri" to wire("picked://p1"), "accessibilityActions" to remove))
         if (editing) batch.create(3, "view", props("accessibilityId" to wire("composer.context.cancel"), "on" to presses))
         val bytes = batch
             .children(1, listOfNotNull(2.takeIf { waitingFile }, 3.takeIf { editing }, 4, SEND_NODE))
@@ -166,7 +241,7 @@ class EditAttachmentsTest {
      * Discord's send of the waiting files, with the server answering each request the patch makes. Returns whether
      * the send went on to Discord's server, and the answer Discord got back.
      */
-    private fun sendFiles(content: String): Pair<Boolean, Http?> {
+    private fun sendFiles(content: String, replyTo: String? = null): Pair<Boolean, Http?> {
         val frames = ArrayDeque<ByteArray>()
         var forwarded: Boolean? = null
         var depth = 0
@@ -182,6 +257,7 @@ class EditAttachmentsTest {
             .put("content", content)
             .put("nonce", "nonce-1")
             .put("attachments", JSONArray().put(JSONObject("""{"id":"0","filename":"new.jpg","uploaded_filename":"up/new.jpg"}""")))
+        if (replyTo != null) body.put("message_reference", JSONObject().put("message_id", replyTo))
         Host.call(
             Networking.Request,
             Networking.Request(SEND_ID, "POST", MESSAGES, listOf("Authorization" to "token"), payload = body.toString().toByteArray())
@@ -195,7 +271,8 @@ class EditAttachmentsTest {
             }
             val request = requests.getOrNull(answered++) ?: break
             val answer = if (request.method == "GET") "[$messageOnServer]" else messageOnServer
-            Host.send(Http(id = request.id, status = 200, payload = answer.toByteArray()))
+            val status = if (request.method == "PATCH") patchStatus else 200
+            Host.send(Http(id = request.id, status = status, payload = answer.toByteArray()))
         }
         return (forwarded ?: false) to answers.lastOrNull { it.id == SEND_ID }
     }
@@ -226,12 +303,13 @@ class EditAttachmentsTest {
     companion object {
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private var current: EditAttachmentsTest? = null
+        private lateinit var attachSwitch: Switch
 
         @BeforeClass
         @JvmStatic
         fun install() {
             FakeDiscord.install()
-            board.add("addAttachmentsWhenEditing", "Media", "Attach files when editing", "", default = true, Applies.AT_ONCE)
+            attachSwitch = board.add("addAttachmentsWhenEditing", "Media", "Attach files when editing", "", default = true, Applies.AT_ONCE)
                 .also(::addAttachmentsWhenEditing)
             Phoenix.ungated {
                 Host.on(Networking.Request) { request ->

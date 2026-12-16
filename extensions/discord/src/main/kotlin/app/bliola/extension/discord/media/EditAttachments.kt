@@ -23,14 +23,21 @@ import org.json.JSONObject
 
 private val EDIT_MESSAGE_ROW = view { accessibilityId("message.actions.edit") }
 private val MESSAGE_BOX = view { accessibilityId("chat-input-container") }
-private val CANCEL_EDITING = view { accessibilityId("composer.context.cancel") }
-private val COMPOSER = view { accessibilityId("composer") }
+
+// The message box's banner shows this cancel button both while editing and while replying.
+private val BANNER_CANCEL = view { accessibilityId("composer.context.cancel") }
 private val SEND = view { accessibilityId("send") }
-private val FAILED = """{"message":"Could not add the files to the edited message","code":0}""".toByteArray()
 private val WAITING_FILE = view {
     within(MESSAGE_BOX)
-    has({ node: View -> node.uri?.startsWith("picked://") == true }, true)
+    offers("remove")
 }
+
+// Read under the lock `Views.all` holds, since Discord's thread changes the box's text.
+private val DRAFT = view {
+    accessibilityId("composer")
+    has({ node: View -> (node.prop("value") as? WireValue.Bytes)?.text?.isNotEmpty() == true }, true)
+}
+private val FAILED = """{"message":"Could not add the files to the edited message","code":0}""".toByteArray()
 
 /**
  * Adds the files attached while editing a message to that message when the edit is saved.
@@ -42,7 +49,11 @@ fun addAttachmentsWhenEditing(switch: Switch) {
     LongPressedMessage.ensureInstalled()
     switch.gated {
         Views.on(EDIT_MESSAGE_ROW, "press") { _, _ ->
-            EditedMessage.editing = LongPressedMessage.id()
+            EditedMessage.onEditStart()
+            true
+        }
+        Views.on(BANNER_CANCEL, "press") { _, _ ->
+            EditedMessage.onCancel()
             true
         }
         Views.on(SEND, "press") { _, _ ->
@@ -65,9 +76,9 @@ internal object EditedMessage {
         Thread(runnable, "bliola-edit-attachments").apply { isDaemon = true }
     }
 
-    /** The message whose Edit Message row was pressed last. */
+    // The message whose Edit Message row was pressed, until its edit is saved or cancelled.
     @Volatile
-    var editing: String? = null
+    private var editing: String? = null
 
     @Volatile
     private var armed: Armed? = null
@@ -76,26 +87,42 @@ internal object EditedMessage {
 
     internal var schedule: (delayMs: Long, task: () -> Unit) -> Unit = ::onTimer
 
+    fun onEditStart() {
+        editing = LongPressedMessage.id()
+        armed = null
+    }
+
+    fun onCancel() {
+        editing = null
+        armed = null
+    }
+
     /** Arms the edited message when Send saves an edit while files wait in the message box. */
     fun onSend() {
-        val messageId = editing ?: return
-        if (!isEditing() || !hasWaitingFiles()) return
-        armed = Armed(messageId, clock())
-        sendFilesOnceEditEnds(EDIT_END_POLLS)
+        val messageId = editing
+        // Send without the banner, or Save itself, ends any edit, so a later reply's banner finds none.
+        editing = null
+        if (messageId == null || !bannerShown() || !hasWaitingFiles()) return
+        val token = Armed(messageId, clock())
+        armed = token
+        sendFilesOnceEditEnds(token, EDIT_END_POLLS)
     }
 
     /** Takes over the send of the waiting files, and returns false when it does so the send never reaches Discord. */
     fun passOn(request: CreateMessage): Boolean {
         val target = armed ?: return true
         if (clock() - target.at > ARMED_FOR_MS) {
-            armed = null
+            disarm(target)
             return true
         }
         val send = request.request
         val body = runCatching { JSONObject(send.payload.decodeToString()) }.getOrNull() ?: return true
         val uploads = body.optJSONArray("attachments")
-        if (uploads == null || uploads.length() == 0 || body.optString("content").isNotEmpty()) return true
-        armed = null
+        // Only a plain send of files belongs to the edit; a reply carries a message reference.
+        if (uploads == null || uploads.length() == 0 || body.optString("content").isNotEmpty() ||
+            body.has("message_reference")
+        ) return true
+        disarm(target)
 
         val channelId = request.channelId
         // Discord serves the single-message route to bots only, so the message is read with `around`.
@@ -127,25 +154,28 @@ internal object EditedMessage {
         schedule = ::onTimer
     }
 
-    private fun sendFilesOnceEditEnds(pollsLeft: Int) {
+    private fun sendFilesOnceEditEnds(token: Armed, pollsLeft: Int) {
         schedule(EDIT_END_POLL_MS) {
             when {
-                isEditing() -> if (pollsLeft > 0) sendFilesOnceEditEnds(pollsLeft - 1) else armed = null
-                // A draft back in the message box would go out with the files, so they wait for the user instead.
-                composerText().isNotEmpty() -> armed = null
-                else -> Views.all(SEND).firstOrNull()?.let { Views.send(it, "press", WireValue.Record()) }
+                // A cancel, a new edit or another Save replaced this one.
+                armed !== token -> Unit
+                bannerShown() -> if (pollsLeft > 0) sendFilesOnceEditEnds(token, pollsLeft - 1) else disarm(token)
+                // A draft back in the box would go out with the files, so they wait for the user instead.
+                !hasWaitingFiles() || Views.all(DRAFT).isNotEmpty() -> disarm(token)
+                else -> Views.all(SEND).firstOrNull()?.let { Views.send(it, "press", WireValue.Record()) } ?: disarm(token)
             }
         }
+    }
+
+    private fun disarm(token: Armed) {
+        if (armed === token) armed = null
     }
 
     private fun onTimer(delayMs: Long, task: () -> Unit) {
         timer.schedule(task, delayMs, TimeUnit.MILLISECONDS)
     }
 
-    private fun isEditing() = Views.all(CANCEL_EDITING).isNotEmpty()
+    private fun bannerShown() = Views.all(BANNER_CANCEL).isNotEmpty()
 
     private fun hasWaitingFiles() = Views.all(WAITING_FILE).isNotEmpty()
-
-    private fun composerText(): String =
-        (Views.all(COMPOSER).firstOrNull()?.props?.get("value") as? WireValue.Bytes)?.text.orEmpty()
 }

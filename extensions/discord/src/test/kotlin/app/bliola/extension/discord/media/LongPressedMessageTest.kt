@@ -76,6 +76,22 @@ class LongPressedMessageTest {
         assertNull(LongPressedMessage.id())
     }
 
+    @Test
+    fun `names a message from its attachment view`() {
+        val bytes = ViewBatch()
+            .create(1, "list", props("on" to WireValue.Array(listOf(wire("rowLongPress"))), "first" to wire(0)))
+            .create(2, "view", props("accessibilityId" to wire("message-row")))
+            .create(3, "view", props("accessibilityId" to wire("att-2003-0-frame")))
+            .children(1, listOf(2))
+            .children(2, listOf(3))
+            .bytes()
+        Views.render(bytes, bytes.size)
+
+        rowLongPress(Views.all(view { kind("list") }).single(), index = 0)
+
+        assertEquals("2003", LongPressedMessage.id())
+    }
+
     private fun record(id: String, attachmentId: String) =
         LongPressedMessage.record(JSONObject("""{"id":"$id","attachments":[{"id":"$attachmentId"}]}"""))
 

@@ -24,7 +24,7 @@ internal object FakeDiscord {
     val VIEW_PROPS = listOf(
         "accessibilityId", "role", "hidden", "on", "uri", "press",
         "accessibilityChecked", "enabled", "opacity", "accessibilityDisabled", "pointerEvents",
-        "first", "index", "rowLongPress", "longPress", "value"
+        "first", "index", "rowLongPress", "longPress", "value", "accessibilityActions", "name", "label"
     )
 
     private var lastHttp: Http? = null

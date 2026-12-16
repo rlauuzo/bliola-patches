@@ -5,8 +5,6 @@ package app.bliola.extension.discord.media
 import app.reseam.discord.phoenix.Messages
 import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.WireValue
-import app.reseam.discord.phoenix.gateway.Gateway
-import app.reseam.discord.phoenix.gateway.MessageUpdate
 import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.accessibilityId
@@ -52,11 +50,8 @@ internal object LongPressedMessage {
     fun ensureInstalled() {
         if (!installed.compareAndSet(false, true)) return
         Phoenix.ungated {
+            // Covers created and updated messages and every loaded page of history.
             Messages.edit { message -> record(message.json) }
-            Gateway.on(MessageUpdate) { update ->
-                record(update.json)
-                true
-            }
             Views.on(view { on("rowLongPress") }, "rowLongPress") { list, value ->
                 val index = (value.field("index") as? WireValue.Integer)?.value?.toInt()
                 remember(index?.let { list.row(it) }?.let(::ofRow))
