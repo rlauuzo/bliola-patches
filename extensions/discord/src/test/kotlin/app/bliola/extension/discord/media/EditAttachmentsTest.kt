@@ -60,12 +60,12 @@ class EditAttachmentsTest {
     @Test
     fun `sends the files waiting after an edit and adds them to the edited message`() {
         startEditing("2001")
-        messageBox(editing = true, waitingFile = true)
+        messageBox(editing = true, waitingFiles = 1)
         fire(send(), "press")
 
         runNextTask()
         val presses = pressesSent()
-        messageBox(editing = false, waitingFile = true)
+        messageBox(editing = false, waitingFiles = 1)
         runNextTask()
         assertEquals(listOf(SEND_NODE), presses())
 
@@ -89,11 +89,11 @@ class EditAttachmentsTest {
     @Test
     fun `leaves the files waiting when a draft comes back into the message box`() {
         startEditing("2001")
-        messageBox(editing = true, waitingFile = true)
+        messageBox(editing = true, waitingFiles = 1)
         fire(send(), "press")
 
         val presses = pressesSent()
-        messageBox(editing = false, waitingFile = true, text = "draft")
+        messageBox(editing = false, waitingFiles = 1, text = "draft")
         runNextTask()
         assertEquals(emptyList(), presses())
 
@@ -104,7 +104,7 @@ class EditAttachmentsTest {
     @Test
     fun `lets sends through when no edit left files waiting`() {
         startEditing("2001")
-        messageBox(editing = true, waitingFile = false)
+        messageBox(editing = true, waitingFiles = 0)
         fire(send(), "press")
 
         assertTrue(tasks.isEmpty())
@@ -115,7 +115,7 @@ class EditAttachmentsTest {
     @Test
     fun `lets the send through when it is too late or carries text`() {
         startEditing("2001")
-        messageBox(editing = true, waitingFile = true)
+        messageBox(editing = true, waitingFiles = 1)
         var now = 0L
         EditedMessage.clock = { now }
         fire(send(), "press")
@@ -123,7 +123,7 @@ class EditAttachmentsTest {
         assertTrue(sendFiles(content = "a caption").first)
 
         startEditing("2001")
-        messageBox(editing = true, waitingFile = true)
+        messageBox(editing = true, waitingFiles = 1)
         fire(send(), "press")
         now += 121_000L
         assertTrue(sendFiles(content = "").first)
@@ -133,7 +133,7 @@ class EditAttachmentsTest {
     @Test
     fun `fails the send instead of posting the files when the message is gone`() {
         startEditing("2001")
-        messageBox(editing = true, waitingFile = true)
+        messageBox(editing = true, waitingFiles = 1)
         fire(send(), "press")
         messageOnServer = """{"id":"2002","attachments":[]}"""
 
@@ -147,7 +147,7 @@ class EditAttachmentsTest {
     @Test
     fun `fails the send instead of posting the files when Discord rejects the edit`() {
         startEditing("2001")
-        messageBox(editing = true, waitingFile = true)
+        messageBox(editing = true, waitingFiles = 1)
         fire(send(), "press")
         patchStatus = 400
 
@@ -161,12 +161,12 @@ class EditAttachmentsTest {
     @Test
     fun `sends nothing for an edit that was cancelled after Save`() {
         startEditing("2001")
-        messageBox(editing = true, waitingFile = true)
+        messageBox(editing = true, waitingFiles = 1)
         fire(send(), "press")
         fire(Views.all(view { accessibilityId("composer.context.cancel") }).single(), "press")
 
         val presses = pressesSent()
-        messageBox(editing = false, waitingFile = true)
+        messageBox(editing = false, waitingFiles = 1)
         runNextTask()
 
         assertEquals(emptyList(), presses())
@@ -176,7 +176,7 @@ class EditAttachmentsTest {
     @Test
     fun `presses Send once when Save is tapped twice`() {
         startEditing("2001")
-        messageBox(editing = true, waitingFile = true)
+        messageBox(editing = true, waitingFiles = 1)
         fire(send(), "press")
         fire(send(), "press")
 
@@ -187,13 +187,13 @@ class EditAttachmentsTest {
     fun `leaves a reply with a file to Discord after an edit was left open`() {
         startEditing("2001")
         // A reply's banner shows the same cancel button as an edit's.
-        messageBox(editing = true, waitingFile = true)
+        messageBox(editing = true, waitingFiles = 1)
         fire(send(), "press")
 
         assertTrue(sendFiles(content = "", replyTo = "1999").first)
 
         val presses = pressesSent()
-        messageBox(editing = false, waitingFile = false)
+        messageBox(editing = false, waitingFiles = 0)
         runNextTask()
         assertEquals(emptyList(), presses())
         assertTrue(sendFiles(content = "").first)
@@ -204,11 +204,44 @@ class EditAttachmentsTest {
     fun `leaves sends alone while the switch is off`() {
         board.set(attachSwitch, false)
         startEditing("2001")
-        messageBox(editing = true, waitingFile = true)
+        messageBox(editing = true, waitingFiles = 1)
         fire(send(), "press")
 
         assertTrue(tasks.isEmpty())
         assertTrue(sendFiles(content = "").first)
+    }
+
+    @Test
+    fun `adds the files when they fill the edited message up to ten`() {
+        LongPressedMessage.record(messageWithFiles(id = "2001", count = 8))
+        startEditing("2001")
+        messageBox(editing = true, waitingFiles = 2)
+        fire(send(), "press")
+
+        assertFalse(sendFiles(content = "").first)
+        assertEquals(listOf("GET", "PATCH"), requests.map { it.method })
+    }
+
+    @Test
+    fun `sends the files as a new message when they would not fit on the edited message`() {
+        LongPressedMessage.record(messageWithFiles(id = "2001", count = 9))
+        startEditing("2001")
+        messageBox(editing = true, waitingFiles = 2)
+        fire(send(), "press")
+
+        val presses = pressesSent()
+        messageBox(editing = false, waitingFiles = 2)
+        runNextTask()
+        assertEquals(listOf(SEND_NODE), presses())
+
+        assertTrue(sendFiles(content = "").first)
+        assertEquals(emptyList(), requests)
+    }
+
+    private fun messageWithFiles(id: String, count: Int): JSONObject {
+        val files = JSONArray()
+        repeat(count) { files.put(JSONObject().put("id", "9$it")) }
+        return JSONObject().put("id", id).put("attachments", files)
     }
 
     private fun startEditing(messageId: String) {
@@ -221,18 +254,19 @@ class EditAttachmentsTest {
     }
 
     /** The message box as Discord draws it, with a file the picker staged and, while editing, the banner's cancel. */
-    private fun messageBox(editing: Boolean, waitingFile: Boolean, text: String = "") {
+    private fun messageBox(editing: Boolean, waitingFiles: Int, text: String = "") {
         Views.reset()
         val batch = ViewBatch()
             .create(1, "view", props("accessibilityId" to wire("chat-input-container")))
             .create(4, "input", props("accessibilityId" to wire("composer"), "value" to wire(text)))
             .create(SEND_NODE, "view", props("accessibilityId" to wire("send"), "on" to presses))
-        // A staged image as Discord draws it: a preview of the picked file that offers Remove Attachment.
+        // Staged images as Discord draws them: a preview of each picked file that offers Remove Attachment.
         val remove = WireValue.Array(listOf(record("name" to wire("remove"), "label" to wire("Remove Attachment"))))
-        if (waitingFile) batch.create(2, "image", props("uri" to wire("picked://p1"), "accessibilityActions" to remove))
+        val files = (0 until waitingFiles).map { 100 + it }
+        files.forEach { batch.create(it, "image", props("uri" to wire("picked://p$it"), "accessibilityActions" to remove)) }
         if (editing) batch.create(3, "view", props("accessibilityId" to wire("composer.context.cancel"), "on" to presses))
         val bytes = batch
-            .children(1, listOfNotNull(2.takeIf { waitingFile }, 3.takeIf { editing }, 4, SEND_NODE))
+            .children(1, files + listOfNotNull(3.takeIf { editing }) + listOf(4, SEND_NODE))
             .bytes()
         Views.render(bytes, bytes.size)
     }

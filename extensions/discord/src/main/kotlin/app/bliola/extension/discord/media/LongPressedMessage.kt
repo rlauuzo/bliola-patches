@@ -41,11 +41,18 @@ internal object LongPressedMessage {
             size > MAX_INDEXED_ATTACHMENTS
     }
 
+    private val attachmentCounts = object : LinkedHashMap<String, Int>(256, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int>) = size > MAX_INDEXED_ATTACHMENTS
+    }
+
     @Volatile
     private var last: String? = null
 
     /** The id of the message long-pressed last, or null when the last long-press hit no message. */
     fun id(): String? = last
+
+    /** How many files [messageId] has, or null when Discord has not loaded it. */
+    fun attachmentCount(messageId: String): Int? = synchronized(messageByAttachment) { attachmentCounts[messageId] }
 
     fun ensureInstalled() {
         if (!installed.compareAndSet(false, true)) return
@@ -68,6 +75,7 @@ internal object LongPressedMessage {
         val id = json.optString("id").takeIf { it.isNotEmpty() } ?: return
         val attachments = json.optJSONArray("attachments") ?: return
         synchronized(messageByAttachment) {
+            attachmentCounts[id] = attachments.length()
             for (i in 0 until attachments.length()) {
                 val attachmentId = attachments.optJSONObject(i)?.optString("id").orEmpty()
                 if (attachmentId.isNotEmpty()) messageByAttachment[attachmentId] = id
@@ -81,7 +89,10 @@ internal object LongPressedMessage {
     }
 
     internal fun resetForTest() {
-        synchronized(messageByAttachment) { messageByAttachment.clear() }
+        synchronized(messageByAttachment) {
+            messageByAttachment.clear()
+            attachmentCounts.clear()
+        }
         last = null
     }
 

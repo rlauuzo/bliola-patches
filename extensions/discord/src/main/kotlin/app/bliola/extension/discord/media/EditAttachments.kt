@@ -66,11 +66,14 @@ fun addAttachmentsWhenEditing(switch: Switch) {
 
 /** Follows one edit from Save to the PATCH that adds its files. */
 internal object EditedMessage {
+    // Discord holds at most this many files on one message.
+    private const val MAX_FILES = 10
     private const val ARMED_FOR_MS = 120_000L
     private const val EDIT_END_POLL_MS = 100L
     private const val EDIT_END_POLLS = 30
 
-    private class Armed(val messageId: String, val at: Long)
+    // [addTo] is null when the files don't fit on the edited message, so their send stays a new message.
+    private class Armed(val addTo: String?, val at: Long)
 
     private val timer = Executors.newSingleThreadScheduledExecutor { runnable ->
         Thread(runnable, "bliola-edit-attachments").apply { isDaemon = true }
@@ -102,8 +105,10 @@ internal object EditedMessage {
         val messageId = editing
         // Send without the banner, or Save itself, ends any edit, so a later reply's banner finds none.
         editing = null
-        if (messageId == null || !bannerShown() || !hasWaitingFiles()) return
-        val token = Armed(messageId, clock())
+        val waiting = Views.all(WAITING_FILE).size
+        if (messageId == null || !bannerShown() || waiting == 0) return
+        val onMessage = LongPressedMessage.attachmentCount(messageId) ?: 0
+        val token = Armed(messageId.takeIf { onMessage + waiting <= MAX_FILES }, clock())
         armed = token
         sendFilesOnceEditEnds(token, EDIT_END_POLLS)
     }
@@ -123,16 +128,17 @@ internal object EditedMessage {
             body.has("message_reference")
         ) return true
         disarm(target)
+        val messageId = target.addTo ?: return true
 
         val channelId = request.channelId
         // Discord serves the single-message route to bots only, so the message is read with `around`.
-        Rest.get(ListMessages, channelId, query = mapOf("around" to target.messageId, "limit" to "1"))
+        Rest.get(ListMessages, channelId, query = mapOf("around" to messageId, "limit" to "1"))
             .thenCompose { read ->
-                val message = read.body.first { it.id == target.messageId }
+                val message = read.body.first { it.id == messageId }
                 val attachments = JSONArray()
                 message.attachments.forEach { attachments.put(JSONObject().put("id", it.id)) }
                 for (i in 0 until uploads.length()) attachments.put(uploads.getJSONObject(i))
-                Rest.send(EditMessage, EditMessage.Body(JSONObject().put("attachments", attachments)), channelId, target.messageId)
+                Rest.send(EditMessage, EditMessage.Body(JSONObject().put("attachments", attachments)), channelId, messageId)
             }
             .whenComplete { edited, error ->
                 if (error != null) {
