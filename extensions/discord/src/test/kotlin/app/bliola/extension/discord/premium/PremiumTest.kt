@@ -3,15 +3,19 @@
 package app.bliola.extension.discord.premium
 
 import app.bliola.extension.discord.phoenix.FakeDiscord
+import app.bliola.extension.discord.phoenix.ViewBatch
 import app.bliola.extension.discord.settings.Applies
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
 import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.string
+import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.wire
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.BeforeClass
@@ -21,6 +25,11 @@ class PremiumTest {
         (1L shl LocalNitro.CLIENT_THEMES) or
                 (1L shl LocalNitro.STREAM_MID_QUALITY) or
                 (1L shl LocalNitro.STREAM_HIGH_QUALITY)
+
+    @AfterTest
+    fun tearDown() {
+        LocalNitro.resetForTest()
+    }
 
     @Test
     fun `grants theme and stream quality perks on Ready, UserUpdate, and GetCurrentUser without touching premium type`() {
@@ -180,9 +189,164 @@ class PremiumTest {
         assertNull(formatStickerLink("missing", null))
     }
 
+    @Test
+    fun `grays out Nitro switches matching the account's real Nitro tier`() {
+        LocalNitro.resetForTest()
+
+        // Free account: all Nitro switches stay available.
+        FakeDiscord.received(
+            "READY",
+            """{"user":{"id":"free","premium_type":0,"perks":{"active_perks_bitmask":[0]}}}"""
+        )
+        assertTrue(themesSwitch.available)
+        assertTrue(iconsSwitch.available)
+        assertTrue(streamSwitch.available)
+        assertTrue(freemojiSwitch.available)
+        assertTrue(stickersSwitch.available)
+
+        // Nitro Basic (3): emoji, stickers and app icons are included, themes and HD streaming remain available.
+        FakeDiscord.received(
+            "READY",
+            """{"user":{"id":"basic","premium_type":3,"perks":{"active_perks_bitmask":[0]}}}"""
+        )
+        assertTrue(themesSwitch.available)
+        assertFalse(iconsSwitch.available)
+        assertTrue(streamSwitch.available)
+        assertFalse(freemojiSwitch.available)
+        assertFalse(stickersSwitch.available)
+        assertNotNull(freemojiSwitch.unavailableReason())
+
+        // Nitro Classic (1): emoji is included, stickers/themes/icons remain available.
+        FakeDiscord.received(
+            "READY",
+            """{"user":{"id":"classic","premium_type":1,"perks":{"active_perks_bitmask":[0]}}}"""
+        )
+        assertTrue(themesSwitch.available)
+        assertTrue(iconsSwitch.available)
+        assertFalse(freemojiSwitch.available)
+        assertTrue(stickersSwitch.available)
+
+        // Full Nitro (2): every Nitro switch is grayed out and does not trigger pendingRestart.
+        FakeDiscord.received(
+            "READY",
+            """{"user":{"id":"full","premium_type":2,"perks":{"active_perks_bitmask":[${1L shl LocalNitro.CLIENT_THEMES}]}}}"""
+        )
+        assertFalse(themesSwitch.available)
+        assertFalse(iconsSwitch.available)
+        assertFalse(streamSwitch.available)
+        assertFalse(freemojiSwitch.available)
+        assertFalse(stickersSwitch.available)
+        board.set(themesSwitch, false)
+        try {
+            assertFalse(themesSwitch.pendingRestart)
+        } finally {
+            board.set(themesSwitch, true)
+        }
+    }
+
+    @Test
+    fun `turns Sync across clients off once and grays it out, leaving the other switches alone`() {
+        FakeDiscord.received("READY", """{"user":{"id":"u4","premium_type":0,"perks":{"active_perks_bitmask":[0]}}}""")
+        val presses = pressesSent()
+
+        val syncOn = themeCard(syncChecked = true)
+        syncOn.rerender()
+        assertEquals(listOf(SYNC_ROW), presses())
+        assertTrue(syncOn.grayed(SYNC_ROW))
+
+        val syncOff = themeCard(syncChecked = false)
+        assertTrue(syncOff.grayed(SYNC_ROW))
+        assertFalse(syncOff.grayed(DEVICE_THEME_ROW))
+        assertFalse(syncOff.grayed(SWITCH_BELOW_SYNC))
+
+        themeCard(syncChecked = true)
+        assertEquals(listOf(SYNC_ROW, SYNC_ROW), presses())
+        assertTrue(themeCard(syncChecked = false).grayed(SYNC_ROW))
+    }
+
+    @Test
+    fun `presses Sync across clients again when Appearance redraws it before Discord turned it off`() {
+        FakeDiscord.received("READY", """{"user":{"id":"u6","premium_type":0,"perks":{"active_perks_bitmask":[0]}}}""")
+        val presses = pressesSent()
+
+        themeCard(syncChecked = true)
+        themeCard(syncChecked = true, syncRow = 12)
+        assertEquals(listOf(SYNC_ROW, 12), presses())
+        assertTrue(themeCard(syncChecked = false, syncRow = 12).grayed(12))
+    }
+
+    @Test
+    fun `leaves Sync across clients alone for accounts with Nitro themes`() {
+        FakeDiscord.received(
+            "READY",
+            """{"user":{"id":"u5","premium_type":2,"perks":{"active_perks_bitmask":[${1L shl LocalNitro.CLIENT_THEMES}]}}}"""
+        )
+        val presses = pressesSent()
+
+        themeCard(syncChecked = true)
+        assertEquals(emptyList(), presses())
+        assertFalse(themeCard(syncChecked = false).grayed(SYNC_ROW))
+    }
+
+    /** The views Discord is told were pressed, from this call on. */
+    private fun pressesSent(): () -> List<Int> {
+        val frames = mutableListOf<ByteArray>()
+        Views.connect { frames += it }
+        return { frames.flatMap { ViewBatch.eventNodes(it, FakeDiscord.VIEW_PROPS.indexOf("press")) } }
+    }
+
+    /**
+     * Appearance's Theme card as Discord draws it: "Same as Device Theme", the theme row, then "Sync across clients",
+     * plus a switch below sync that is on, standing for one Discord could add there.
+     */
+    private fun themeCard(syncChecked: Boolean, syncRow: Int = SYNC_ROW): RenderedViews {
+        val prop = FakeDiscord.VIEW_PROPS::indexOf
+        fun switchRow(checked: Boolean) = mapOf(prop("role") to wire("switch"), prop("accessibilityChecked") to wire(checked))
+        val bytes = ViewBatch()
+            .create(1, "stack", emptyMap())
+            .create(DEVICE_THEME_ROW, "view", switchRow(false))
+            .create(3, "text", emptyMap()).create(4, "text", emptyMap())
+            .create(5, "view", mapOf(prop("accessibilityId") to wire("settings.appearance.theme"), prop("on") to wire(listOf("press")) { wire(it) }))
+            .create(syncRow, "view", switchRow(syncChecked))
+            .create(7, "text", emptyMap()).create(8, "text", emptyMap())
+            .create(SWITCH_BELOW_SYNC, "view", switchRow(true))
+            .create(10, "text", emptyMap()).create(11, "text", emptyMap())
+            .children(DEVICE_THEME_ROW, listOf(3, 4))
+            .children(syncRow, listOf(7, 8))
+            .children(SWITCH_BELOW_SYNC, listOf(10, 11))
+            .children(1, listOf(DEVICE_THEME_ROW, 5, syncRow, SWITCH_BELOW_SYNC))
+            .bytes()
+        Views.reset()
+        return RenderedViews().apply { apply(Views.render(bytes, bytes.size)) }
+    }
+
+    /** The props of each view after every batch Phoenix has rendered so far. */
+    private class RenderedViews {
+        private val views = mutableMapOf<Int, MutableMap<Int, WireValue>>()
+
+        fun apply(rendered: ByteArray) =
+            ViewBatch.props(rendered).forEach { (node, props) -> views.getOrPut(node, ::mutableMapOf).putAll(props) }
+
+        /** Views.refresh, then Phoenix redrawing every view. */
+        fun rerender() {
+            Views.refresh()
+            val empty = ViewBatch().bytes()
+            apply(Views.render(empty, empty.size))
+        }
+
+        fun grayed(node: Int) = views[node]?.get(FakeDiscord.VIEW_PROPS.indexOf("enabled")) == wire(false)
+    }
+
     companion object {
+        private const val DEVICE_THEME_ROW = 2
+        private const val SYNC_ROW = 6
+        private const val SWITCH_BELOW_SYNC = 9
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private lateinit var themesSwitch: Switch
+        private lateinit var iconsSwitch: Switch
+        private lateinit var streamSwitch: Switch
+        private lateinit var freemojiSwitch: Switch
+        private lateinit var stickersSwitch: Switch
 
         @BeforeClass
         @JvmStatic
@@ -190,13 +354,13 @@ class PremiumTest {
             FakeDiscord.install()
             themesSwitch = board.add("localThemes", "Nitro", "Local themes", "", default = true, Applies.AFTER_RESTART)
                 .also(::localThemes)
-            board.add("premiumAppIcons", "Nitro", "Premium app icons", "", default = true, Applies.AFTER_RESTART)
+            iconsSwitch = board.add("premiumAppIcons", "Nitro", "Premium app icons", "", default = true, Applies.AFTER_RESTART)
                 .also(::premiumAppIcons)
-            board.add("betterStreamQuality", "Nitro", "Better stream quality", "", default = true, Applies.AFTER_RESTART)
+            streamSwitch = board.add("betterStreamQuality", "Nitro", "Better stream quality", "", default = true, Applies.AFTER_RESTART)
                 .also(::betterStreamQuality)
-            board.add("freemoji", "Nitro", "Freemoji", "", default = true, Applies.AT_ONCE)
+            freemojiSwitch = board.add("freemoji", "Nitro", "Freemoji", "", default = true, Applies.AT_ONCE)
                 .also(::freemoji)
-            board.add("stickerLinks", "Nitro", "Sticker links", "", default = true, Applies.AT_ONCE)
+            stickersSwitch = board.add("stickerLinks", "Nitro", "Sticker links", "", default = true, Applies.AT_ONCE)
                 .also(::stickerLinks)
         }
     }

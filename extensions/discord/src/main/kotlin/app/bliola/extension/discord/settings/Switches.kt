@@ -23,13 +23,23 @@ class Switch internal constructor(
         internal set
 
     /**
+     * Why the feature already works without Bliola, such as with Nitro, or null. The menu then shows the switch on
+     * and grayed, with this reason.
+     */
+    @Volatile
+    var unavailableReason: () -> String? = { null }
+
+    /** Whether this switch can currently be toggled in the menu. */
+    val available get() = unavailableReason() == null
+
+    /**
      * Whether the feature acts now. A feature that applies after a restart keeps its value at launch, as Phoenix
      * keeps what it already loaded and would otherwise show a mix of changed and unchanged content.
      */
     val enabled get() = if (applies == Applies.AT_ONCE) saved else launched
 
     /** Whether the feature acts otherwise than the menu shows until Discord restarts. */
-    val pendingRestart get() = enabled != saved
+    val pendingRestart get() = available && enabled != saved
 
     /**
      * Runs [register] so the hooks it adds act only while [enabled]. A feature that applies after a restart and was

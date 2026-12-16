@@ -4,16 +4,20 @@ package app.bliola.extension.discord.phoenix;
 
 import app.reseam.discord.phoenix.WireValue;
 import app.reseam.discord.phoenix.WireWriter;
+import app.reseam.discord.phoenix.ui.EventBatch;
+import app.reseam.discord.phoenix.ui.ViewEvent;
 import app.reseam.discord.phoenix.ui.ViewOp;
 import app.reseam.discord.phoenix.ui.ViewOpsKt;
 import java.io.ByteArrayOutputStream;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Views Discord creates, encoded as the batch Phoenix renders. Props are keyed by their index in
- * FakeDiscord.VIEW_PROPS. It is Java because the runtime keeps its view codec internal to Kotlin.
+ * Views Discord creates, encoded as the batch Phoenix renders, and the view events Phoenix sends back. Props and
+ * events are keyed by their index in FakeDiscord.VIEW_PROPS. It is Java because the runtime keeps its view codec
+ * internal to Kotlin.
  */
 public final class ViewBatch {
     private final WireWriter ops = new WireWriter();
@@ -50,5 +54,15 @@ public final class ViewBatch {
             }
         }
         return views;
+    }
+
+    /** The views a frame of view input sends the given event to, in order. */
+    public static List<Integer> eventNodes(byte[] frame, int event) {
+        List<Integer> nodes = new ArrayList<>();
+        for (byte[] element : EventBatch.Companion.parse(frame).getElements()) {
+            ViewEvent viewEvent = ViewEvent.Companion.parse(element);
+            if (viewEvent.getEvent() == event) nodes.add(viewEvent.getNode());
+        }
+        return nodes;
     }
 }

@@ -10,8 +10,15 @@ import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.ui.KeyedIds
 import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.Views
+import app.reseam.discord.phoenix.ui.accessibilityChecked
+import app.reseam.discord.phoenix.ui.accessibilityDisabled
+import app.reseam.discord.phoenix.ui.accessibilityId
 import app.reseam.discord.phoenix.ui.accessibilityLabel
+import app.reseam.discord.phoenix.ui.enabled
+import app.reseam.discord.phoenix.ui.opacity
+import app.reseam.discord.phoenix.ui.pointerEvents
 import app.reseam.discord.phoenix.ui.record
+import app.reseam.discord.phoenix.ui.role
 import app.reseam.discord.phoenix.ui.scale
 import app.reseam.discord.phoenix.ui.uri
 import app.reseam.discord.phoenix.ui.view
@@ -27,33 +34,82 @@ private val LockedEmoji = CustomEmoji.where(view { contains(LOCKED) })
 private val LockedSticker = Sticker.where(view { contains(LOCKED) })
 private val STICKER_IMAGE = Regex("^(https://media\\.discordapp\\.net/stickers/\\d+\\.(?:png|gif|webp))\\?")
 private val MARKDOWN_LABEL_SPECIAL = Regex("""([\\\[\]*_~])""")
+private val THEME_ROWS = setOf("settings.appearance.theme", "settings.appearance.light_theme", "settings.appearance.dark_theme")
+// Appearance's Theme card puts "Same as Device Theme" above the theme row(s) and "Sync across clients" as the next
+// switch below them.
+private fun belowThemeRow(row: View) =
+    generateSequence(row.previous, View::previous).takeWhile { it.role != "switch" }.any { it.accessibilityId in THEME_ROWS }
+private val THEME_SYNC = view { has(View::role, "switch"); has(::belowThemeRow, true) }
 
-fun localThemes(switch: Switch) = LocalNitro.enableFor(switch, LocalNitro.CLIENT_THEMES)
+private const val INCLUDED_WITH_NITRO = "Included with your Nitro subscription."
 
-fun premiumAppIcons(switch: Switch) = switch.gated { AppIcons.install() }
-
-fun betterStreamQuality(switch: Switch) =
-    LocalNitro.enableFor(switch, LocalNitro.STREAM_MID_QUALITY, LocalNitro.STREAM_HIGH_QUALITY)
-
-// A locked emoji goes into the message as a link to its image, pasted the way Discord takes pasted text.
-fun freemoji(switch: Switch) = switch.gated {
-    Views.on(LockedEmoji, "press") { cell, id, _ ->
-        val name = cell.accessibilityLabel ?: return@on true
-        val animated = cell.find(IMAGE)?.uri?.contains("animated=true") == true
-        paste(formatFreemoji(id, name, animated))
-        false
+// Discord's servers drop a Nitro theme that an account without Nitro syncs to them, so the theme stays on this phone
+// by keeping "Sync across clients" off.
+fun localThemes(switch: Switch) {
+    LocalNitro.enableFor(switch, LocalNitro.CLIENT_THEMES)
+    switch.unavailableReason = { if (LocalNitro.hasRealClientThemes()) INCLUDED_WITH_NITRO else null }
+    var pressedRow: Int? = null
+    switch.gated {
+        Views.edit(THEME_SYNC) {
+            if (!LocalNitro.hasKnownPerks() || LocalNitro.hasRealClientThemes()) return@edit
+            if (accessibilityChecked == true) {
+                // Each press flips sync, so press a row once for each time Discord shows it on.
+                if (pressedRow != id) Views.send(this, "press")
+                pressedRow = id
+            } else {
+                pressedRow = null
+            }
+            opacity = 0.5f
+            enabled = false
+            accessibilityDisabled = true
+            pointerEvents = "none"
+        }
     }
 }
 
-// A locked sticker goes into the message as a link to its image; Lottie stickers have none and stay locked.
-fun stickerLinks(switch: Switch) = switch.gated {
-    Views.on(LockedSticker, "press") { cell, _, _ ->
-        val label = cell.accessibilityLabel ?: return@on true
-        val image = cell.find(view { matching(IMAGE); has(View::scale, "fit") })?.uri
-        val link = formatStickerLink(label, image) ?: return@on true
-        paste(link)
-        false
+fun premiumAppIcons(switch: Switch) {
+    LocalNitro.ensureTracking()
+    // Keep AppIcons active via switch.gated even on Nitro accounts so AppIcon.Current before READY cannot desync.
+    switch.gated { AppIcons.install() }
+    switch.unavailableReason = { if (LocalNitro.hasNitroOrBasic()) INCLUDED_WITH_NITRO else null }
+}
+
+fun betterStreamQuality(switch: Switch) {
+    LocalNitro.enableFor(switch, LocalNitro.STREAM_MID_QUALITY, LocalNitro.STREAM_HIGH_QUALITY)
+    switch.unavailableReason = {
+        val serverGranted = LocalNitro.hasServerPerk(LocalNitro.STREAM_MID_QUALITY) &&
+                LocalNitro.hasServerPerk(LocalNitro.STREAM_HIGH_QUALITY)
+        if (serverGranted || LocalNitro.hasFullNitro()) INCLUDED_WITH_NITRO else null
     }
+}
+
+// A locked emoji goes into the message as a link to its image, pasted the way Discord takes pasted text.
+fun freemoji(switch: Switch) {
+    LocalNitro.ensureTracking()
+    switch.gated {
+        Views.on(LockedEmoji, "press") { cell, id, _ ->
+            val name = cell.accessibilityLabel ?: return@on true
+            val animated = cell.find(IMAGE)?.uri?.contains("animated=true") == true
+            paste(formatFreemoji(id, name, animated))
+            false
+        }
+    }
+    switch.unavailableReason = { if (LocalNitro.hasAnyNitro()) INCLUDED_WITH_NITRO else null }
+}
+
+// A locked sticker goes into the message as a link to its image; Lottie stickers have none and stay locked.
+fun stickerLinks(switch: Switch) {
+    LocalNitro.ensureTracking()
+    switch.gated {
+        Views.on(LockedSticker, "press") { cell, _, _ ->
+            val label = cell.accessibilityLabel ?: return@on true
+            val image = cell.find(view { matching(IMAGE); has(View::scale, "fit") })?.uri
+            val link = formatStickerLink(label, image) ?: return@on true
+            paste(link)
+            false
+        }
+    }
+    switch.unavailableReason = { if (LocalNitro.hasNitroOrBasic()) INCLUDED_WITH_NITRO else null }
 }
 
 internal fun formatFreemoji(id: String, name: String, animated: Boolean): String {
