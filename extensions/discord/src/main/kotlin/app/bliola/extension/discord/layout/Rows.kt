@@ -18,7 +18,9 @@ internal val ROW = view { has(View::role, "button") }
 
 private val SEPARATOR = view { has(View::role, null) }
 
-internal fun icon(name: String) = view { has(View::uri, "res://$name") }
+internal fun iconUri(name: String) = "res://$name"
+
+internal fun icon(name: String) = view { has(View::uri, iconUri(name)) }
 
 /** A row of Discord's settings, by the [icon] it shows, since its id is its translated label. */
 internal fun settingsRow(icon: ViewMatch) = view { matching(ROW); within(view { accessibilityId("settings-phone") }); contains(icon) }
