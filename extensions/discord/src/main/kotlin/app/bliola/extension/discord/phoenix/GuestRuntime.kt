@@ -62,7 +62,7 @@ object GuestRuntime {
     fun nativeDispatch(handle: Long, frame: ByteArray): Boolean {
         // Events a handler sends while it runs are posted, so they follow this frame.
         val events = editEvents(frame) { event -> Host.deliver(event).also { Host.delivered() } } ?: return true
-        return WasmRuntime.nativeDispatch(handle, Views.dispatch(events) ?: return true)
+        return WasmRuntime.nativeDispatch(handle, SameFrame.dispatch(events) ?: return true)
     }
 }
 
