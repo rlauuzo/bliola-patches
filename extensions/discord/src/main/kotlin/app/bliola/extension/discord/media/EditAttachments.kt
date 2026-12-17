@@ -72,7 +72,7 @@ fun addAttachmentsWhenEditing(switch: Switch) {
         Host.on(Clipboard.SetString) { copy -> EditedMessage.onCopied(copy.payload.decodeToString()) }
         Views.edit(BANNER_CONTENT) { if (EditedMessage.hidesBanner(parent!!.id)) hidden = true }
         Views.on(BANNER_CANCEL, "press") { _, _ ->
-            EditedMessage.onCancel()
+            EditedMessage.endEdit()
             true
         }
         Views.on(SEND, "press") { _, _ ->
@@ -114,7 +114,6 @@ internal object EditedMessage {
     @Volatile
     private var editing: Edited? = null
 
-    // When the patch pressed Copy Message Link for an Edit Message tap, until Discord copies the link.
     @Volatile
     private var copyPressedAt: Long? = null
 
@@ -125,7 +124,6 @@ internal object EditedMessage {
     @Volatile
     private var copiedBannerUntil = 0L
 
-    // Until when the banner for the patch's copy is due, or null when no copy is waiting for one.
     @Volatile
     private var bannerDueUntil: Long? = null
 
@@ -169,30 +167,26 @@ internal object EditedMessage {
         return true
     }
 
-    fun onCancel() {
+    /** Ends any edit on its cancel, or on a Send of a new message, which no earlier edit may take over. */
+    fun endEdit() {
         editing = null
         armed.set(null)
     }
 
     /** Arms the edited message when Send saves an edit while files wait in the message box. */
     fun onSend() {
+        if (!bannerShown()) return endEdit()
         val edit = editing
-        // Save ends the edit, so a later reply's banner finds none. Send without the banner posts a new message of the
-        // user's, which ends any edit too and which no earlier edit may take over.
         editing = null
-        if (!bannerShown()) {
-            armed.set(null)
-            return
-        }
         if (edit == null || !hasWaitingFiles()) return
         val token = Armed(edit, clock())
         armed.set(token)
         sendFilesOnceEditEnds(token, EDIT_END_POLLS)
     }
 
-    /** Takes a Send from the photo grid without the banner as a new message of the user's, as [onSend] does. */
+    /** Ends any edit when Send from the photo grid posts a new message of the user's. */
     fun onGridSend() {
-        if (!bannerShown()) onSend()
+        if (!bannerShown()) endEdit()
     }
 
     /** Takes over the send of the waiting files, and returns false when it does so the send never reaches Discord. */

@@ -45,7 +45,6 @@ class EditAttachmentsTest {
     private val requests = mutableListOf<Networking.Request>()
     private val answers = mutableListOf<Http>()
 
-    /** What Discord's copies put on the clipboard, in order. */
     private val clipboard = mutableListOf<String>()
     private var messageOnServer = """{"id":"2001","content":"hi","attachments":[{"id":"81","filename":"old.jpg"}]}"""
     private var patchStatus = 200
@@ -279,7 +278,6 @@ class EditAttachmentsTest {
         assertEquals(10, JSONObject(requests[1].payload.decodeToString()).getJSONArray("attachments").length())
     }
 
-
     @Test
     fun `leaves a later send of the user's alone when the patch's own send never came`() {
         saveAndLetPatchSend()
@@ -379,10 +377,7 @@ class EditAttachmentsTest {
         return ViewBatch.props(Views.render(bytes, bytes.size))[content]?.get(FakeDiscord.VIEW_PROPS.indexOf("hidden")) == wire(true)
     }
 
-    /**
-     * The message box as Discord draws it, with a file the picker staged and, while editing, the banner's cancel. While
-     * the photo grid is open, Discord draws its Send as `mk-send-fab`.
-     */
+    /** The message box as Discord draws it, with [waitingFiles] staged files and, while [editing], the banner's cancel. */
     private fun messageBox(editing: Boolean, waitingFiles: Int, text: String = "", photoGrid: Boolean = false) {
         Views.reset()
         val batch = ViewBatch()
