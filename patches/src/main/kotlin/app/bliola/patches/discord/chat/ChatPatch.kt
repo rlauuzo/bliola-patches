@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+@file:Suppress("unused")
+
+package app.bliola.patches.discord.chat
+
+import app.bliola.patches.discord.misc.phoenix.Applies
+import app.bliola.patches.discord.misc.phoenix.SwitchedFeature
+import app.bliola.patches.discord.misc.phoenix.phoenixFeaturePatch
+
+val tweakChatPatch = phoenixFeaturePatch(
+    name = "Tweak chat",
+    description = "Adds switches in the Bliola menu to copy profile text, delete messages and open masked links " +
+            "without asking, show seconds and full search dates, reveal spoilers, jump without scrolling and " +
+            "turn off message swipes.",
+    group = "Chat",
+    features = listOf(
+        SwitchedFeature(
+            label = "Copy profile text",
+            description = "Lets you select and copy the bio and custom status on profiles.",
+            feature = "chat/Chat;->copyProfileText",
+            default = false,
+            applies = Applies.AT_ONCE
+        ),
+        SwitchedFeature(
+            label = "Delete without confirmation",
+            description = "Deletes your messages from the long-press menu without asking.",
+            feature = "chat/Chat;->deleteWithoutConfirmation",
+            default = false,
+            applies = Applies.AT_ONCE
+        ),
+        SwitchedFeature(
+            label = "Disable message swipes",
+            description = "Stops swipes on messages from starting replies or edits.",
+            feature = "chat/Chat;->disableMessageSwipes",
+            default = false,
+            applies = Applies.AT_ONCE
+        ),
+        SwitchedFeature(
+            label = "Full search dates",
+            description = "Shows the date and time of each search result.",
+            feature = "chat/Chat;->fullSearchDates",
+            applies = Applies.AT_ONCE
+        ),
+        SwitchedFeature(
+            label = "Instant chat jumps",
+            description = "Jumps to messages without scrolling there.",
+            feature = "chat/Chat;->instantChatJumps",
+            default = false,
+            applies = Applies.AT_ONCE
+        ),
+        SwitchedFeature(
+            label = "Precise timestamps",
+            description = "Shows seconds in chat timestamps.",
+            feature = "chat/Chat;->preciseTimestamps",
+            default = false,
+            applies = Applies.AT_ONCE
+        ),
+        SwitchedFeature(
+            label = "Reveal spoilers",
+            description = "Shows spoilers without a tap.",
+            feature = "chat/Chat;->revealSpoilers",
+            default = false,
+            applies = Applies.AT_ONCE
+        ),
+        SwitchedFeature(
+            label = "Skip masked link warnings",
+            description = "Opens masked links without the warning.",
+            feature = "chat/Chat;->skipMaskedLinkWarnings",
+            default = false,
+            applies = Applies.AT_ONCE
+        )
+    )
+)
