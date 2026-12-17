@@ -32,10 +32,10 @@ class BlockedMessagesTest {
 
     /**
      * Renders a message list holding a message with one pressable label, such as a bot's lone button, and a
-     * collapsed row of blocked messages, and returns which of the two were pressed. Each list gets views of its own,
-     * as each chat Discord opens does.
+     * collapsed row of blocked messages. The returned function tells which of the two were pressed so far. Each list
+     * gets views of its own, as each chat Discord opens does.
      */
-    private fun pressedInChat(): List<String> {
+    private fun openChat(): () -> List<String> {
         val list = nextNode
         nextNode += 8
         val (message, buttonRow, button, buttonLabel) = listOf(list + 1, list + 2, list + 3, list + 4)
@@ -61,7 +61,15 @@ class BlockedMessagesTest {
             .bytes()
         Views.render(batch, batch.size)
         val names = mapOf(button to "button", collapsed to "collapsed")
-        return pressed.flatMap { ViewBatch.eventNodes(it, PRESS) }.map { names[it] ?: "view $it" }
+        return { pressed.flatMap { ViewBatch.eventNodes(it, PRESS) }.map { names[it] ?: "view $it" } }
+    }
+
+    private fun pressedInChat() = openChat()()
+
+    /** Renders a batch that changes no view, as Discord does after [Views.refresh]. */
+    private fun renderNothing() {
+        val batch = ViewBatch().bytes()
+        Views.render(batch, batch.size)
     }
 
     private fun withSwitches(vararg on: Switch, test: () -> Unit) {
@@ -91,10 +99,22 @@ class BlockedMessagesTest {
     }
 
     @Test
-    fun `keeps a block through an update that leaves out its type`() = withSwitches(hide) {
+    fun `follows an ignore changed by an update that leaves out its type`() = withSwitches(hide) {
+        ready()
+        dispatch("RELATIONSHIP_UPDATE", """{"id":"4","user_ignored":true}""")
+        dispatch("RELATIONSHIP_UPDATE", """{"id":"3","user_ignored":false}""")
+        assertFalse(shown("4"))
+        assertTrue(shown("3"))
+    }
+
+    @Test
+    fun `keeps a block and an ignore through updates that leave out their field`() = withSwitches(hide) {
         ready()
         dispatch("RELATIONSHIP_UPDATE", """{"id":"2","nickname":"x"}""")
+        dispatch("RELATIONSHIP_UPDATE", """{"id":"2","user_ignored":false}""")
+        dispatch("RELATIONSHIP_UPDATE", """{"id":"3","type":1,"nickname":"x"}""")
         assertFalse(shown("2"))
+        assertFalse(shown("3"))
     }
 
     @Test
@@ -108,6 +128,38 @@ class BlockedMessagesTest {
     fun `opens a collapsed row and never a label inside a message`() = withSwitches(show) {
         ready()
         assertEquals(listOf("collapsed"), pressedInChat())
+    }
+
+    @Test
+    fun `opens a row drawn before the session listed any block`() = withSwitches(show) {
+        dispatch("READY", """{"relationships":[]}""")
+        val pressed = openChat()
+        ready()
+        renderNothing()
+        assertEquals(listOf("collapsed"), pressed())
+    }
+
+    @Test
+    fun `opens a collapsed row once however often Discord draws it`() = withSwitches(show) {
+        ready()
+        val pressed = openChat()
+        Views.refresh()
+        renderNothing()
+        assertEquals(listOf("collapsed"), pressed())
+    }
+
+    @Test
+    fun `opens collapsed rows while Hide blocked messages waits for a restart`() = withSwitches(show) {
+        val pending = board.add("hideBlockedMessages", "Chat", "Hide blocked messages", "", default = false, Applies.AFTER_RESTART)
+        // Show yields to the Hide switch registered last.
+        hideBlockedMessages(pending)
+        try {
+            board.set(pending, true)
+            ready()
+            assertEquals(listOf("collapsed"), pressedInChat())
+        } finally {
+            hideBlockedMessages(hide)
+        }
     }
 
     @Test

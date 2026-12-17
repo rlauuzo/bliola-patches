@@ -53,36 +53,50 @@ fun showBlockedMessages(switch: Switch) {
 
 // Users the account blocked or ignored, followed while both switches are off too, so turning one on applies at once.
 private object BlockedUsers {
-    private val users = ConcurrentHashMap.newKeySet<String>()
+    // Blocking and ignoring are separate facts of a relationship. A user is kept only while one of them is true.
+    private class Facts(val blocked: Boolean, val ignored: Boolean)
+
+    // Ready swaps in a whole new map, so a reader never sees it half filled.
+    @Volatile
+    private var users = ConcurrentHashMap<String, Facts>()
     private val following = AtomicBoolean()
 
     val any get() = users.isNotEmpty()
 
-    operator fun contains(user: String) = user in users
+    operator fun contains(user: String) = users.containsKey(user)
 
     // A throw here would undo the other features' edits of the event, so every field is read as optional.
     fun follow() {
         if (!following.compareAndSet(false, true)) return
         Gateway.on(Ready) { ready ->
             ready.json.optJSONArray("relationships")?.let { relationships ->
-                users.clear()
-                (0 until relationships.length()).mapNotNull(relationships::optJSONObject).forEach(::track)
+                val known = ConcurrentHashMap<String, Facts>()
+                (0 until relationships.length()).mapNotNull(relationships::optJSONObject).forEach { known.track(it) }
+                val hadAny = any
+                users = known
+                // Rows Discord drew before any block was known were left closed.
+                if (!hadAny && any) Views.refresh()
             }
             true
         }
-        Gateway.on(RelationshipAdd) { track(it.json); true }
-        Gateway.on(RelationshipUpdate) { track(it.json); true }
+        Gateway.on(RelationshipAdd) { users.track(it.json); true }
+        Gateway.on(RelationshipUpdate) { users.track(it.json); true }
         Gateway.on(RelationshipRemove) { relationship ->
             (relationship.json.opt("id") as? String)?.let(users::remove)
             true
         }
     }
 
-    // A relationship without a type says nothing about blocking.
-    private fun track(relationship: JSONObject) {
+    // An update carries only the fields that changed, so each fact changes only when its field is present.
+    private fun ConcurrentHashMap<String, Facts>.track(relationship: JSONObject) {
         val id = relationship.opt("id") as? String ?: return
-        val type = (relationship.opt("type") as? Number)?.toLong() ?: return
-        val blocked = RelationshipType(type) == RelationshipType.BLOCKED || relationship.optBoolean("user_ignored")
-        if (blocked) users += id else users -= id
+        val type = (relationship.opt("type") as? Number)?.toLong()
+        val ignored = relationship.opt("user_ignored") as? Boolean
+        compute(id) { _, known ->
+            Facts(
+                blocked = type?.let { RelationshipType(it) == RelationshipType.BLOCKED } ?: known?.blocked ?: false,
+                ignored = ignored ?: known?.ignored ?: false
+            ).takeIf { it.blocked || it.ignored }
+        }
     }
 }
