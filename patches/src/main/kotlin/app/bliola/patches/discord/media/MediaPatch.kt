@@ -11,7 +11,7 @@ import app.bliola.patches.discord.misc.phoenix.phoenixFeaturePatch
 
 val betterMediaQualityPatch = phoenixFeaturePatch(
     name = "Better media quality",
-    description = "Adds switches in the Bliola menu to upload images and videos in higher quality. " +
+    description = "Adds switches in the Bliola menu to upload images and videos as they are or in higher quality. " +
             "Upload limits stay the same.",
     group = "Media",
     features = listOf(
@@ -26,6 +26,15 @@ val betterMediaQualityPatch = phoenixFeaturePatch(
             label = "Better video quality",
             description = "Uploads videos in higher quality. Upload limits stay the same.",
             feature = "media/Media;->betterVideoQuality",
+            default = false,
+            applies = Applies.AT_ONCE
+        ),
+        // Must stay after Better video quality, so a video uploadOriginalVideos sends on to Java keeps its preset.
+        SwitchedFeature(
+            label = "Upload original videos",
+            description = "Uploads videos as they are when they fit your upload limit. Others may not be able to " +
+                    "play some formats, such as HEVC, in Discord.",
+            feature = "media/Media;->uploadOriginalVideos",
             default = false,
             applies = Applies.AT_ONCE
         )
