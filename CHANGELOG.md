@@ -1,3 +1,9 @@
+## [1.0.0-dev.19](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.18...v1.0.0-dev.19) (2026-12-17)
+
+### ✨ New Features
+
+* **Discord:** Add `Log Phoenix bridge` patch ([#30](https://github.com/rlauuzo/bliola-patches/issues/30)) ([e6ef135](https://github.com/rlauuzo/bliola-patches/commit/e6ef1357ef89d4c64acf9b41334d330dcc214e14))
+
 ## [1.0.0-dev.18](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.17...v1.0.0-dev.18) (2026-12-17)
 
 ### ✨ New Features

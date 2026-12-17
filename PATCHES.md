@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v1.0.0-dev.18** (`dev`) · **11 patches** across **1 app** · back to [README](README.md)
+> Generated from `patches-list.json` — **v1.0.0-dev.19** (`dev`) · **12 patches** across **1 app** · back to [README](README.md)
 
 ---
 
@@ -17,6 +17,7 @@
 | **Hide Phoenix switches** | Hides the settings that switch back to the old app, as they do nothing with Always use Phoenix. |
 | **Hide chat components** | Adds switches in the Bliola menu to hide activity invites, gift cards, link cards, reactions, and reply previews in chat. |
 | **Hide promotions** | Hides Nitro, Shop and gift buttons, and quests. Each has a switch in the Bliola menu. |
+| **Log Phoenix bridge** | Logs Phoenix's requests, gateway events and views to logcat, for finding what a patch can match after a Discord update. The log holds links, messages and other account data. |
 | **Privacy** | Blocks analytics and crash reports, and adds switches in the Bliola menu to hide your typing indicator and keep read state local. |
 | **Share media as file** | Sends the picture or video itself, not its link, when you share from the full-screen viewer. Discord is still testing this feature. |
 | **Unlock Nitro perks** | Unlocks Nitro themes, app icons, stream quality, Freemoji, and sticker links locally, with switches in the Bliola menu. |
