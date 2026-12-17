@@ -1,3 +1,10 @@
+## [1.0.0-dev.20](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.19...v1.0.0-dev.20) (2026-12-17)
+
+### ✨ New Features
+
+* **Discord:** Add patches to hide settings, message menu and upload menu items ([#32](https://github.com/rlauuzo/bliola-patches/issues/32)) ([9a7987c](https://github.com/rlauuzo/bliola-patches/commit/9a7987ca8972b29987f8acf2590b81ea6c1af23d))
+* **Discord:** Add switches to hide more promotions and top server emoji ([#31](https://github.com/rlauuzo/bliola-patches/issues/31)) ([28f5880](https://github.com/rlauuzo/bliola-patches/commit/28f5880c8163b77553c0b3a3fa4f0ee9417cb25e))
+
 ## [1.0.0-dev.19](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.18...v1.0.0-dev.19) (2026-12-17)
 
 ### ✨ New Features
