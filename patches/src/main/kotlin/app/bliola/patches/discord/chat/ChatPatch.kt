@@ -11,8 +11,8 @@ import app.bliola.patches.discord.misc.phoenix.phoenixFeaturePatch
 val tweakChatPatch = phoenixFeaturePatch(
     name = "Tweak chat",
     description = "Adds switches in the Bliola menu to copy profile text, delete messages and open masked links " +
-            "without asking, show seconds and full search dates, reveal spoilers, jump without scrolling and " +
-            "turn off message swipes.",
+            "without asking, hide or show blocked messages, show seconds and full search dates, reveal spoilers, " +
+            "jump without scrolling and turn off message swipes.",
     group = "Chat",
     features = listOf(
         SwitchedFeature(
@@ -43,6 +43,13 @@ val tweakChatPatch = phoenixFeaturePatch(
             applies = Applies.AT_ONCE
         ),
         SwitchedFeature(
+            label = "Hide blocked messages",
+            description = "Hides messages from blocked and ignored users.",
+            feature = "chat/BlockedMessages;->hideBlockedMessages",
+            default = false,
+            applies = Applies.AFTER_RESTART
+        ),
+        SwitchedFeature(
             label = "Instant chat jumps",
             description = "Jumps to messages without scrolling there.",
             feature = "chat/Chat;->instantChatJumps",
@@ -60,6 +67,13 @@ val tweakChatPatch = phoenixFeaturePatch(
             label = "Reveal spoilers",
             description = "Shows spoilers without a tap.",
             feature = "chat/Chat;->revealSpoilers",
+            default = false,
+            applies = Applies.AT_ONCE
+        ),
+        SwitchedFeature(
+            label = "Show blocked messages",
+            description = "Opens collapsed messages from blocked and ignored users, unless Hide blocked messages is on.",
+            feature = "chat/BlockedMessages;->showBlockedMessages",
             default = false,
             applies = Applies.AT_ONCE
         ),
