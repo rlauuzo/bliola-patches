@@ -20,6 +20,9 @@ private val SEPARATOR = view { has(View::role, null) }
 
 internal fun icon(name: String) = view { has(View::uri, "res://$name") }
 
+/** A row of Discord's settings, by the [icon] it shows, since its id is its translated label. */
+internal fun settingsRow(icon: ViewMatch) = view { matching(ROW); within(view { accessibilityId("settings-phone") }); contains(icon) }
+
 private val hiddenRows = mutableListOf<Pair<ViewMatch, Switch?>>()
 
 /** Whether this list hides every row from [first] on. */
