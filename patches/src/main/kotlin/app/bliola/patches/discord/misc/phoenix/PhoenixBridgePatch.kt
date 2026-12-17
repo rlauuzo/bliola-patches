@@ -14,11 +14,16 @@ import app.morphe.patcher.util.matchAllMethodIndicesForEach
 import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
 
 internal const val EXTENSION_PACKAGE = "Lapp/bliola/extension/discord/"
 private const val GUEST_RUNTIME = "${EXTENSION_PACKAGE}phoenix/GuestRuntime;"
 
 internal fun guestRuntimeMethod(name: String) = Fingerprint(definingClass = GUEST_RUNTIME, name = name)
+
+// The build copies phoenix-runtime's list of the host calls, events and fields it uses.
+internal fun runtimeNames() = object {}.javaClass.getResource("/META-INF/phoenix/host-names.txt")!!
+    .readText().lines().filter(String::isNotEmpty)
 
 internal val phoenixBridgePatch = patch {
     compatibleWith(COMPATIBILITY_DISCORD)
@@ -28,6 +33,13 @@ internal val phoenixBridgePatch = patch {
     extendWith("extensions/discord.mpe")
 
     execute {
+        val bridgeNames = BridgeNamesFingerprint.method.implementation!!.instructions
+            .mapNotNull { it.getReference<StringReference>()?.string }
+            .flatMap { it.split('\n') }
+            .toSet()
+        val missing = runtimeNames().filterNot(bridgeNames::contains)
+        check(missing.isEmpty()) { "Discord's Phoenix bridge lacks names that phoenix-runtime uses: ${missing.joinToString()}" }
+
         listOf(
             "bridgeNames" to BridgeNamesFingerprint,
             "viewProps" to ViewPropsFingerprint
