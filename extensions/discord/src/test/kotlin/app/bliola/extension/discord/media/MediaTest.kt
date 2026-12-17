@@ -3,6 +3,7 @@
 package app.bliola.extension.discord.media
 
 import app.bliola.extension.discord.phoenix.FakeDiscord
+import app.bliola.extension.discord.premium.LocalNitro
 import app.bliola.extension.discord.settings.Applies
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
@@ -93,6 +94,32 @@ class MediaTest {
             }
         } finally {
             board.set(imageQualitySwitch, false)
+        }
+    }
+
+    @Test
+    fun `keeps Discord's encode for an image over the account's upload limit`() {
+        val original = ByteArray(20 * 1024 * 1024 + 1)
+        val fitted = "fits-the-limit".toByteArray()
+
+        board.set(imageQualitySwitch, true)
+        try {
+            decode(40, "image/png", original)
+            deliverTranscode(Transcode(id = 40, width = 4000, height = 3000))
+            assertEquals(0.6, encode(40, 4000, 3000, 0.6))
+            assertContentEquals(fitted, deliverTranscode(Transcode(id = 40, payload = fitted)).payload)
+
+            // Nitro Basic's limit of 50 MB and Nitro's of 500 MB both fit the image.
+            listOf(41 to 3, 42 to 2).forEach { (id, premiumType) ->
+                FakeDiscord.received("READY", """{"user":{"id":"1","premium_type":$premiumType}}""")
+                decode(id, "image/png", original)
+                deliverTranscode(Transcode(id = id, width = 4000, height = 3000))
+                assertEquals(0.6, encode(id, 4000, 3000, 0.6))
+                assertContentEquals(original, deliverTranscode(Transcode(id = id, payload = fitted)).payload)
+            }
+        } finally {
+            board.set(imageQualitySwitch, false)
+            LocalNitro.resetForTest()
         }
     }
 
