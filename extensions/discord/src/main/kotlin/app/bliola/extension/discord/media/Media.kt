@@ -36,13 +36,18 @@ fun betterVideoQuality(switch: Switch) = switch.gated {
 // keeps Nitro's preset when that switch is on.
 fun uploadOriginalVideos(switch: Switch) {
     LocalNitro.ensureTracking()
+    val describing = ConcurrentHashMap.newKeySet<Int>()
+    // Ungated so a video Phoenix cancels after the switch turns off is still dropped.
+    Phoenix.ungated { Host.edit(MediaTranscoder.Cancel) { describing -= it.id } }
     switch.gated {
         Host.take(MediaTranscoder.TranscodeVideo) { video ->
+            describing += video.id
             val describe = { id: Int -> MediaPicker.Describe(id, listOf(video.file)) }
             Host.request(MediaPicker.Describe, Described, Described::id, describe) { described ->
+                if (!describing.remove(video.id)) return@request
                 // Discord leaves out a file whose size its provider doesn't tell.
                 val size = described.files.singleOrNull()?.size
-                if (size != null && size <= uploadLimit()) {
+                if (size != null && size in 1..uploadLimit()) {
                     Host.send(Transcode(id = video.id, handle = video.file, size = size))
                 } else {
                     Host.call(MediaTranscoder.TranscodeVideo, video)

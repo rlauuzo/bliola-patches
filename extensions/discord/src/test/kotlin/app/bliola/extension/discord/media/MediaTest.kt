@@ -59,13 +59,15 @@ class MediaTest {
     }
 
     /**
-     * Uploads a video of [size] bytes with original videos on, with Java telling its size. Returns the transcode
+     * Uploads a video of [size] bytes with original videos on, with Java telling its size, or leaving the file out
+     * when [size] is null. Phoenix cancels the upload while Java describes it when [cancelled]. Returns the transcode
      * Phoenix gets back without Java, or null, and the transcode call Java gets, or null.
      */
-    private fun uploadVideo(id: Int, size: Long): Pair<Transcode?, ByteArray?> {
+    private fun uploadVideo(id: Int, size: Long?, cancelled: Boolean = false): Pair<Transcode?, ByteArray?> {
         val toPhoenix = mutableListOf<ByteArray>()
         val toJava = mutableListOf<ByteArray>()
         val call = FakeDiscord.phoenixCall(MediaTranscoder.TranscodeVideo, videoTranscode(id))
+        val cancel = FakeDiscord.phoenixCall(MediaTranscoder.Cancel, MediaTranscoder.Cancel(id))
         Phoenix.connect(enqueue = { toPhoenix += it }, call = { toJava += it })
         assertNull(Host.invoke(call))
 
@@ -73,7 +75,9 @@ class MediaTest {
         Host.invoke(toJava.removeAt(0).also { it[8] = 1 })
         val describe = assertNotNull(observedDescribe)
         assertEquals(listOf(VIDEO), describe.handles)
-        Host.send(Described(describe.id, listOf(Described.File(VIDEO, "a.mp4", "video/mp4", size, null, null, null, null))))
+        if (cancelled) assertNotNull(Host.invoke(cancel))
+        val files = listOfNotNull(size?.let { Described.File(VIDEO, "a.mp4", "video/mp4", it, null, null, null, null) })
+        Host.send(Described(describe.id, files))
         assertNull(FakeDiscord.deliver(toPhoenix.removeAt(0)), "Phoenix got Kotlin's own answer")
 
         val transcode = toPhoenix.singleOrNull()?.let { frame ->
@@ -127,6 +131,23 @@ class MediaTest {
             assertEquals("high", transcodeQuality(assertNotNull(transcode)))
         } finally {
             board.set(videoQualitySwitch, false)
+            board.set(originalVideosSwitch, false)
+        }
+    }
+
+    @Test
+    fun `sends a video of unknown or invalid size on to Java and drops a cancelled one`() {
+        board.set(originalVideosSwitch, true)
+        try {
+            listOf(null, 0L, -1L).forEachIndexed { index, size ->
+                val (original, transcode) = uploadVideo(60 + index, size)
+                assertNull(original, "Phoenix got the original of a video of size $size")
+                assertNotNull(transcode, "Java did not get a video of size $size")
+            }
+
+            assertEquals(null to null, uploadVideo(63, 20L * 1024 * 1024 + 1, cancelled = true))
+            assertEquals(null to null, uploadVideo(64, 1, cancelled = true))
+        } finally {
             board.set(originalVideosSwitch, false)
         }
     }

@@ -29,6 +29,7 @@ val betterMediaQualityPatch = phoenixFeaturePatch(
             default = false,
             applies = Applies.AT_ONCE
         ),
+        // Must stay after Better video quality, so a video uploadOriginalVideos sends on to Java keeps its preset.
         SwitchedFeature(
             label = "Upload original videos",
             description = "Uploads videos as they are when they fit your upload limit. Others may not be able to " +
