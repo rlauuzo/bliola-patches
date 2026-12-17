@@ -1,3 +1,10 @@
+## [1.0.0-dev.21](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.20...v1.0.0-dev.21) (2026-12-17)
+
+### ✨ New Features
+
+* **Discord:** Add Disable call idle and a switch to upload original videos ([#34](https://github.com/rlauuzo/bliola-patches/issues/34)) ([7f0bfdb](https://github.com/rlauuzo/bliola-patches/commit/7f0bfdb714f5dcf0504ee4662d096987ad4aca8b))
+* **Discord:** Add switches to clean sent links and disable idle status ([#33](https://github.com/rlauuzo/bliola-patches/issues/33)) ([2e98c2f](https://github.com/rlauuzo/bliola-patches/commit/2e98c2fce5ce3a4ed8276b6ad3c52e0428214492))
+
 ## [1.0.0-dev.20](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.19...v1.0.0-dev.20) (2026-12-17)
 
 ### ✨ New Features

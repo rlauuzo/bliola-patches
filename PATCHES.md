@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v1.0.0-dev.20** (`dev`) · **15 patches** across **1 app** · back to [README](README.md)
+> Generated from `patches-list.json` — **v1.0.0-dev.21** (`dev`) · **16 patches** across **1 app** · back to [README](README.md)
 
 ---
 
@@ -12,7 +12,8 @@
 |---|---|
 | **Always use Phoenix** | Always starts Phoenix, Discord's new native client, including on accounts without access to it. This patch requires an arm64-v8a device. |
 | **Attach files when editing** | Adds a switch in the Bliola menu that adds files attached while editing a message to that message. |
-| **Better media quality** | Adds switches in the Bliola menu to upload images and videos in higher quality. Upload limits stay the same. |
+| **Better media quality** | Adds switches in the Bliola menu to upload images and videos as they are or in higher quality. Upload limits stay the same. |
+| **Calls** | Adds a switch in the Bliola menu to stay in DM calls nobody joins. |
 | **Fix sharing with Phoenix** | Loads your channels when you share to Discord, and opens the one you shared to. Discord's share page does not use Phoenix, so this keeps a second copy of your login in the app's private storage until you log out. |
 | **Hide Phoenix switches** | Hides the settings that switch back to the old app, as they do nothing with Always use Phoenix. |
 | **Hide chat components** | Adds switches in the Bliola menu to hide activity invites, gift cards, link cards, reactions and reply previews in chat, and a server's top emoji in the emoji picker. |
@@ -21,7 +22,7 @@
 | **Hide settings items** | Adds switches in the Bliola menu to hide rows of Discord's settings and the activity cards of the theme preview. |
 | **Hide upload menu items** | Adds switches in the Bliola menu to hide items in the upload menus of the message box. |
 | **Log Phoenix bridge** | Logs Phoenix's requests, gateway events and views to logcat, for finding what a patch can match after a Discord update. The log holds links, messages and other account data. |
-| **Privacy** | Blocks analytics and crash reports, and adds switches in the Bliola menu to hide your typing indicator and keep read state local. |
+| **Privacy** | Blocks analytics, crash reports and tracking in links you send, and adds switches in the Bliola menu to keep your status from going idle, hide your typing indicator and keep read state local. |
 | **Share media as file** | Sends the picture or video itself, not its link, when you share from the full-screen viewer. Discord is still testing this feature. |
 | **Unlock Nitro perks** | Unlocks Nitro themes, app icons, stream quality, Freemoji, and sticker links locally, with switches in the Bliola menu. |
 | **Use Bliola icons** | Replaces Discord's app icon, splash screen, and notification icons with the Bliola dog. |
