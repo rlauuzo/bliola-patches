@@ -297,6 +297,62 @@ class EditAttachmentsTest {
         assertEquals(emptyList(), requests)
     }
 
+    @Test
+    fun `leaves a later send of the user's alone when the patch's own send never came`() {
+        saveEdit()
+        // The user cancels the upload, so the send the patch pressed never comes. Then they send a new file.
+        messageBox(editing = false, waitingFiles = 1)
+        fire(send(), "press")
+
+        assertTrue(sendFiles(content = "").first)
+        assertEquals(emptyList(), requests)
+    }
+
+    @Test
+    fun `leaves a later send from the photo grid alone when the patch's own send never came`() {
+        saveEdit()
+        messageBox(editing = false, waitingFiles = 1, photoGrid = true)
+        fire(Views.all(view { accessibilityId("mk-send-fab") }).single(), "press")
+
+        assertTrue(sendFiles(content = "").first)
+        assertEquals(emptyList(), requests)
+    }
+
+    @Test
+    fun `takes over only a send in the edited message's channel`() {
+        saveEdit()
+
+        assertTrue(sendFiles(content = "", channel = "600").first)
+        assertEquals(emptyList(), requests)
+        assertFalse(sendFiles(content = "").first)
+        assertEquals(listOf("GET", "PATCH"), requests.map { it.method })
+    }
+
+    @Test
+    fun `posts the files as a new message when they would take the edited message past ten`() {
+        messageOnServer = messageWithFiles(id = "2001", count = 10).toString()
+        saveEdit()
+
+        val (forwarded, reply) = sendFiles(content = "")
+        assertFalse(forwarded)
+        assertEquals(listOf("GET", "POST $MESSAGES"), requests.map { if (it.method == "GET") it.method else "${it.method} ${it.url}" })
+        val posted = JSONObject(requests[1].payload.decodeToString())
+        assertEquals("up/new.jpg", posted.getJSONArray("attachments").getJSONObject(0).getString("uploaded_filename"))
+        assertEquals(200, assertNotNull(reply).status)
+        assertEquals("nonce-1", JSONObject(reply.payload.decodeToString()).getString("nonce"))
+    }
+
+    /** Saves an edit of 2001 with a file waiting, and lets the patch press Send once edit mode closes. */
+    private fun saveEdit() {
+        startEditing("2001")
+        messageBox(editing = true, waitingFiles = 1)
+        fire(send(), "press")
+        val presses = pressesSent()
+        messageBox(editing = false, waitingFiles = 1)
+        runNextTask()
+        assertEquals(listOf(SEND_NODE), presses())
+    }
+
     private fun messageWithFiles(id: String, count: Int): JSONObject {
         val files = JSONArray()
         repeat(count) { files.put(JSONObject().put("id", "9$it")) }
@@ -335,13 +391,16 @@ class EditAttachmentsTest {
         return ViewBatch.props(Views.render(bytes, bytes.size))[content]?.get(FakeDiscord.VIEW_PROPS.indexOf("hidden")) == wire(true)
     }
 
-    /** The message box as Discord draws it, with a file the picker staged and, while editing, the banner's cancel. */
-    private fun messageBox(editing: Boolean, waitingFiles: Int, text: String = "") {
+    /**
+     * The message box as Discord draws it, with a file the picker staged and, while editing, the banner's cancel. While
+     * the photo grid is open, Discord draws its Send as `mk-send-fab`.
+     */
+    private fun messageBox(editing: Boolean, waitingFiles: Int, text: String = "", photoGrid: Boolean = false) {
         Views.reset()
         val batch = ViewBatch()
             .create(1, "view", props("accessibilityId" to wire("chat-input-container")))
             .create(4, "input", props("accessibilityId" to wire("composer"), "value" to wire(text)))
-            .create(SEND_NODE, "view", props("accessibilityId" to wire("send"), "on" to presses))
+            .create(SEND_NODE, "view", props("accessibilityId" to wire(if (photoGrid) "mk-send-fab" else "send"), "on" to presses))
         // Staged images as Discord draws them: a preview of each picked file that offers Remove Attachment.
         val remove = WireValue.Array(listOf(record("name" to wire("remove"), "label" to wire("Remove Attachment"))))
         val files = (0 until waitingFiles).map { 100 + it }
@@ -357,14 +416,15 @@ class EditAttachmentsTest {
      * Discord's send of the waiting files, with the server answering each request the patch makes. Returns whether
      * the send went on to Discord's server, and the answer Discord got back.
      */
-    private fun sendFiles(content: String, replyTo: String? = null): Pair<Boolean, Http?> {
+    private fun sendFiles(content: String, replyTo: String? = null, channel: String = "500"): Pair<Boolean, Http?> {
         val frames = ArrayDeque<ByteArray>()
         val body = JSONObject()
             .put("content", content)
             .put("nonce", "nonce-1")
             .put("attachments", JSONArray().put(JSONObject("""{"id":"0","filename":"new.jpg","uploaded_filename":"up/new.jpg"}""")))
         if (replyTo != null) body.put("message_reference", JSONObject().put("message_id", replyTo))
-        val send = Networking.Request(SEND_ID, "POST", MESSAGES, listOf("Authorization" to "token"), payload = body.toString().toByteArray())
+        val url = "https://discord.com/api/v9/channels/$channel/messages"
+        val send = Networking.Request(SEND_ID, "POST", url, listOf("Authorization" to "token"), payload = body.toString().toByteArray())
         val call = FakeDiscord.phoenixCall(Networking.Request, send)
         Phoenix.connect(enqueue = { frames += it }, call = { frame -> requests += OwnCalls.request(frame) })
         val forwarded = Host.invoke(call) != null
