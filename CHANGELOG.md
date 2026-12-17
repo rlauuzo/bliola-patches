@@ -1,3 +1,9 @@
+## [1.0.0-dev.18](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.17...v1.0.0-dev.18) (2026-12-17)
+
+### ✨ New Features
+
+* **Discord:** Add `Attach files when editing` patch ([#25](https://github.com/rlauuzo/bliola-patches/issues/25)) ([3d451c4](https://github.com/rlauuzo/bliola-patches/commit/3d451c4c6235797b358e424b8966632845204af5))
+
 ## [1.0.0-dev.17](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.16...v1.0.0-dev.17) (2026-12-17)
 
 ### 🐛 Bug Fixes
