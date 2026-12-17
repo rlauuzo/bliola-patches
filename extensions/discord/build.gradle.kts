@@ -1,12 +1,3 @@
-repositories {
-    // Declaring any repository here replaces the ones the project inherits.
-    google()
-    mavenCentral()
-    maven("https://git.reseam.app/api/packages/reseam/maven") {
-        mavenContent { includeGroup("app.reseam") }
-    }
-}
-
 extension {
     name = "extensions/discord.mpe"
 }

@@ -22,7 +22,7 @@ private const val GUEST_RUNTIME = "${EXTENSION_PACKAGE}phoenix/GuestRuntime;"
 internal fun guestRuntimeMethod(name: String) = Fingerprint(definingClass = GUEST_RUNTIME, name = name)
 
 // The build copies phoenix-runtime's list of the host calls, events and fields it uses.
-private fun runtimeNames() = object {}.javaClass.getResource("/META-INF/phoenix/host-names.txt")!!
+internal fun runtimeNames() = object {}.javaClass.getResource("/META-INF/phoenix/host-names.txt")!!
     .readText().lines().filter(String::isNotEmpty)
 
 internal val phoenixBridgePatch = patch {

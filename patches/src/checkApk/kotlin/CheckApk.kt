@@ -17,6 +17,7 @@ fun main(args: Array<String>) {
     val patches = PatchLoader.Jar(setOf(patchesFile))
         .filter { patch -> patch.compatibility?.any { it.packageName == "com.discord" } == true }
         .toSet()
+    check(patches.isNotEmpty()) { "${patchesFile.name} has no Discord patches" }
 
     val failed = mutableListOf<String>()
     Patcher(PatcherConfig(apk, workDir.resolve("patcher"))).use { patcher ->
@@ -32,6 +33,8 @@ fun main(args: Array<String>) {
                 }
             }
         }
+        // Builds the patched dex files and resources, which an app needs on top of the patches applying.
+        if (failed.isEmpty()) patcher.get()
     }
 
     println("${patches.size - failed.size} of ${patches.size} patches apply to ${input.name}")
