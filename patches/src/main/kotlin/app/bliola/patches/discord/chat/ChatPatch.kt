@@ -19,6 +19,7 @@ val tweakChatPatch = phoenixFeaturePatch(
             label = "Copy profile text",
             description = "Lets you select and copy the bio and custom status on profiles.",
             feature = "chat/Chat;->copyProfileText",
+            default = false,
             applies = Applies.AT_ONCE
         ),
         SwitchedFeature(

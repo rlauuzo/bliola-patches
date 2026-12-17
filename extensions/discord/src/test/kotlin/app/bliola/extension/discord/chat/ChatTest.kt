@@ -20,6 +20,12 @@ class ChatTest {
 
     @Test
     fun `leaves a date alone when it only holds the clock's digits`() {
-        assertEquals("21.05.2026", withSeconds("21.05.2026", listOf("1.05" to "1.05.42")))
+        val clocks = listOf("1.05" to "1.05.42", "01.05" to "01.05.42")
+        listOf("21.05.2026", "1.05.2026", "01.05.2026").forEach { assertEquals(it, withSeconds(it, clocks)) }
+    }
+
+    @Test
+    fun `adds seconds to the clock before a date that starts with the same digits`() {
+        assertEquals("1.05.42 1.05.2026", withSeconds("1.05 1.05.2026", listOf("1.05" to "1.05.42")))
     }
 }

@@ -25,6 +25,7 @@ class DeleteConfirmationTest {
 
     /** Taps Delete in a message's action sheet, as Discord sends the tap. */
     private fun tapDelete() {
+        Views.reset()
         val bytes = ViewBatch().create(DELETE_NODE, "view", props("accessibilityId" to wire("message.actions.delete"), "on" to presses)).bytes()
         Views.render(bytes, bytes.size)
         lateinit var frame: ByteArray
@@ -33,26 +34,35 @@ class DeleteConfirmationTest {
         SameFrame.dispatch(frame)
     }
 
+    /** How Discord's batches bring a confirmation's views: all at once, the timestamp first, or the timestamp later. */
+    private enum class Arrival { TOGETHER, TIMESTAMP_FIRST, TIMESTAMP_LATER }
+
     /**
      * Shows a new delete confirmation, its preview with the message's timestamp, and returns whether its primary
      * action was pressed. Each confirmation gets views of its own, as each one Discord opens does.
      */
-    private fun confirmationAccepted(): Boolean {
+    private fun confirmationAccepted(arrival: Arrival = Arrival.TOGETHER): Boolean {
         val modal = nextNode
         nextNode += 4
+        val (action, preview, timestamp) = Triple(modal + 1, modal + 2, modal + 3)
         val pressed = mutableListOf<ByteArray>()
         Views.connect { pressed += it }
-        val bytes = ViewBatch()
-            .create(modal, "modal", emptyMap())
-            .create(modal + 1, "view", props("accessibilityId" to wire("alert-action:0"), "on" to presses))
-            .create(modal + 2, "view", props("accessibilityId" to wire("alert-message-preview")))
-            .create(modal + 3, "text", props("accessibilityId" to wire("message.timestamp:1")))
-            .children(modal, listOf(modal + 1, modal + 2))
-            .children(modal + 2, listOf(modal + 3))
-            .bytes()
+        fun ViewBatch.alert() = create(modal, "modal", emptyMap())
+            .create(action, "view", props("accessibilityId" to wire("alert-action:0"), "on" to presses))
+            .create(preview, "view", props("accessibilityId" to wire("alert-message-preview")))
+        fun ViewBatch.timestamp() = create(timestamp, "text", props("accessibilityId" to wire("message.timestamp:1")))
+        fun render(batch: ViewBatch) = batch.bytes().let { Views.render(it, it.size) }
         Views.reset()
-        Views.render(bytes, bytes.size)
-        return pressed.flatMap { ViewBatch.eventNodes(it, PRESS) } == listOf(modal + 1)
+        when (arrival) {
+            Arrival.TOGETHER -> render(ViewBatch().alert().timestamp().children(modal, listOf(action, preview)).children(preview, listOf(timestamp)))
+            Arrival.TIMESTAMP_FIRST -> render(ViewBatch().timestamp().alert().children(preview, listOf(timestamp)).children(modal, listOf(action, preview)))
+            Arrival.TIMESTAMP_LATER -> {
+                render(ViewBatch().alert().children(modal, listOf(action, preview)))
+                if (pressed.flatMap { ViewBatch.eventNodes(it, PRESS) }.isNotEmpty()) return false
+                render(ViewBatch().timestamp().children(preview, listOf(timestamp)))
+            }
+        }
+        return pressed.flatMap { ViewBatch.eventNodes(it, PRESS) } == listOf(action)
     }
 
     private fun withSwitch(test: () -> Unit) {
@@ -68,6 +78,18 @@ class DeleteConfirmationTest {
     fun `accepts the confirmation a tap on Delete opens`() = withSwitch {
         tapDelete()
         assertTrue(confirmationAccepted())
+    }
+
+    @Test
+    fun `accepts the confirmation when its timestamp comes before the alert`() = withSwitch {
+        tapDelete()
+        assertTrue(confirmationAccepted(Arrival.TIMESTAMP_FIRST))
+    }
+
+    @Test
+    fun `accepts the confirmation once its timestamp comes in a later batch`() = withSwitch {
+        tapDelete()
+        assertTrue(confirmationAccepted(Arrival.TIMESTAMP_LATER))
     }
 
     @Test

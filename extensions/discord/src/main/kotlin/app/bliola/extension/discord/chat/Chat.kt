@@ -23,6 +23,7 @@ import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
@@ -99,13 +100,23 @@ fun copyProfileText(switch: Switch) = switch.gated {
 
 /**
  * [shown] with the last of [clocks] it shows swapped for the same clock with seconds. Each clock pairs the time as
- * it shows without and with seconds. A clock right after a digit is part of a date, such as 1.05 in 11.05.2026.
+ * it shows without and with seconds. A clock that touches a digit, or a separator before a digit, is part of a date,
+ * such as 1.05 in 1.05.2026 or 11.05.2026.
  */
 internal fun withSeconds(shown: String, clocks: List<Pair<String, String>>): String {
     val spaced = shown.spaced()
     for ((short, precise) in clocks) {
-        val at = spaced.lastIndexOf(short.spaced())
-        if (at >= 0 && shown.getOrNull(at - 1)?.isDigit() != true) return shown.replaceRange(at, at + short.length, precise)
+        val target = short.spaced()
+        var at = spaced.lastIndexOf(target)
+        while (at >= 0) {
+            val end = at + target.length
+            val before = spaced.getOrNull(at - 1)
+            val after = spaced.getOrNull(end)
+            val joined = before?.isDigit() == true || after?.isDigit() == true ||
+                (after == '.' || after == ':') && spaced.getOrNull(end + 1)?.isDigit() == true
+            if (!joined) return shown.replaceRange(at, end, precise)
+            at = if (at == 0) -1 else spaced.lastIndexOf(target, at - 1)
+        }
     }
     return shown
 }
@@ -115,20 +126,43 @@ private fun String.spaced() = replace('\u202F', ' ').replace('\u00A0', ' ')
 
 // The phone language's 12- and 24-hour clocks, each beside the same clock with seconds. Views edit one at a time.
 private object Clocks {
-    private val formats = listOf("hm" to "hms", "Hm" to "Hms").map { (short, precise) -> format(short) to format(precise) }
+    private val formats = Formats { locale -> listOf("hm" to "hms", "Hm" to "Hms").map { (short, precise) -> pattern(locale, short) to pattern(locale, precise) } }
 
-    fun at(time: Date) = formats.map { (short, precise) -> short.format(time) to precise.format(time) }
-
-    private fun format(skeleton: String) = Locale.getDefault().let { SimpleDateFormat(AndroidDateFormat.getBestDateTimePattern(it, skeleton), it) }
+    fun at(time: Date) = formats.current().map { (short, precise) -> short.format(time) to precise.format(time) }
 }
 
 // A search result's time as Discord dates its chat, 12/06/2026 1:05 PM in English, or only the clock for today.
 private object SearchDates {
-    private val day = SimpleDateFormat(AndroidDateFormat.getBestDateTimePattern(Locale.getDefault(), "MMddyyyy"))
-    private val clock = DateFormat.getTimeInstance(DateFormat.SHORT)
-    private val spoken = DateFormat.getDateTimeInstance(DateFormat.LONG, DateFormat.SHORT)
+    private class Dates(val day: DateFormat, val clock: DateFormat, val spoken: DateFormat)
 
-    fun shown(time: Date) = if (DateUtils.isToday(time.time)) clock.format(time) else "${day.format(time)} ${clock.format(time)}"
+    private val formats = Formats { locale ->
+        Dates(
+            pattern(locale, "MMddyyyy"),
+            DateFormat.getTimeInstance(DateFormat.SHORT, locale),
+            DateFormat.getDateTimeInstance(DateFormat.LONG, DateFormat.SHORT, locale)
+        )
+    }
 
-    fun spoken(time: Date): String = spoken.format(time)
+    fun shown(time: Date) = formats.current().run { if (DateUtils.isToday(time.time)) clock.format(time) else "${day.format(time)} ${clock.format(time)}" }
+
+    fun spoken(time: Date): String = formats.current().spoken.format(time)
+}
+
+private fun pattern(locale: Locale, skeleton: String) = SimpleDateFormat(AndroidDateFormat.getBestDateTimePattern(locale, skeleton), locale)
+
+/** Formatters built for the phone's language and time zone, built again when either changes. */
+private class Formats<T>(private val build: (Locale) -> T) {
+    private var key: Pair<Locale, TimeZone>? = null
+    private var built: T? = null
+
+    @Synchronized
+    fun current(): T {
+        val now = Locale.getDefault() to TimeZone.getDefault()
+        if (now != key) {
+            key = now
+            built = build(now.first)
+        }
+        @Suppress("UNCHECKED_CAST")
+        return built as T
+    }
 }
