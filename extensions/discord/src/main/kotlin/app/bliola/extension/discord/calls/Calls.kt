@@ -6,27 +6,15 @@
 package app.bliola.extension.discord.calls
 
 import app.bliola.extension.discord.settings.Switch
-import app.bliola.extension.discord.sharing.assign
 import app.reseam.discord.phoenix.gateway.CallCreate
 import app.reseam.discord.phoenix.gateway.CallDelete
 import app.reseam.discord.phoenix.gateway.Gateway
 import app.reseam.discord.phoenix.gateway.Ready
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.Timing
-import app.reseam.discord.phoenix.rest.GetApexExperimentAssignments
-import app.reseam.discord.phoenix.rest.Rest
 import java.util.concurrent.ConcurrentHashMap
 
-// The murmur3 hash of Apex experiment 2026-08-video-guard, whose variant 0 keeps camera and screen share on.
-private const val VIDEO_GUARD = 3022613762L
-private const val VIDEO_ALLOWED = 0
-
 private const val CALL_IDLE_MS = 180_000L
-
-fun allowRegionBlockedVideo(switch: Switch) = switch.gated {
-    Gateway.edit(Ready) { ready -> ready.apexExperiments?.assign(VIDEO_GUARD, VIDEO_ALLOWED) }
-    Rest.onResponse(GetApexExperimentAssignments) { it.body.assign(VIDEO_GUARD, VIDEO_ALLOWED) }
-}
 
 // Phoenix leaves a DM call nobody joins on a three minute timer it sets during the call, so during a call that
 // timer is never set. Calls are tracked with the switch off too, so turning it on mid-call works.

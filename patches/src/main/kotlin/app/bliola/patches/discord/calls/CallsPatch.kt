@@ -21,19 +21,3 @@ val callsPatch = phoenixFeaturePatch(
         )
     )
 )
-
-val allowRegionBlockedVideoPatch = phoenixFeaturePatch(
-    name = "Allow region-blocked video",
-    description = "Turns camera and screen share back on in regions where Discord blocks them, such as Brazil. " +
-            "Using it may break Discord's terms or local law.",
-    group = "Calls",
-    default = false,
-    features = listOf(
-        SwitchedFeature(
-            label = "Allow region-blocked video",
-            description = "Turns camera and screen share back on in regions where Discord blocks them.",
-            feature = "calls/Calls;->allowRegionBlockedVideo",
-            applies = Applies.AFTER_RESTART
-        )
-    )
-)
