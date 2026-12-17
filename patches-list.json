@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file. If you are not using semantic release, then on every release regenerate this file by running \"./gradlew generatePatchesList\" and commit patches-list.json with patches-bundle.json",
-  "version": "1.0.0-dev.22",
+  "version": "1.0.0-dev.23",
   "patches": [
     {
       "name": "Always use Phoenix",
@@ -410,7 +410,7 @@
     },
     {
       "name": "Tweak chat",
-      "description": "Adds switches in the Bliola menu to copy profile text, delete messages and open masked links without asking, show seconds and full search dates, reveal spoilers, jump without scrolling and turn off message swipes.",
+      "description": "Adds switches in the Bliola menu to copy profile text, delete messages and open masked links without asking, hide or show blocked messages, show seconds and full search dates, reveal spoilers, jump without scrolling or to the first message, preview drafts and turn off message swipes.",
       "default": true,
       "category": null,
       "compatiblePackages": [

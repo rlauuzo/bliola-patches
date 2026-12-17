@@ -1,3 +1,10 @@
+## [1.0.0-dev.23](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.22...v1.0.0-dev.23) (2026-12-17)
+
+### ✨ New Features
+
+* **Discord:** Add Hide and Show blocked messages to `Tweak chat` ([#36](https://github.com/rlauuzo/bliola-patches/issues/36)) ([9f6cf65](https://github.com/rlauuzo/bliola-patches/commit/9f6cf65bd16136374294b1cf6ad8dda34437f886))
+* **Discord:** Add Jump to first message and Draft preview to `Tweak chat` ([#37](https://github.com/rlauuzo/bliola-patches/issues/37)) ([cb485cf](https://github.com/rlauuzo/bliola-patches/commit/cb485cf510d8f721b1796b6ad23495568b885b23))
+
 ## [1.0.0-dev.22](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.21...v1.0.0-dev.22) (2026-12-17)
 
 ### ✨ New Features
