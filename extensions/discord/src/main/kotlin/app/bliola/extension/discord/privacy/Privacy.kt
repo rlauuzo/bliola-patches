@@ -7,8 +7,12 @@ package app.bliola.extension.discord.privacy
 
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.enabledAtLaunch
+import app.reseam.discord.phoenix.discord.StatusType
+import app.reseam.discord.phoenix.gateway.Gateway
+import app.reseam.discord.phoenix.gateway.Ready
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.Networking
+import app.reseam.discord.phoenix.host.WebSocket
 import app.reseam.discord.phoenix.host.respond
 import app.reseam.discord.phoenix.rest.AcknowledgeGuild
 import app.reseam.discord.phoenix.rest.AcknowledgeGuildFeature
@@ -16,13 +20,19 @@ import app.reseam.discord.phoenix.rest.AcknowledgeMessage
 import app.reseam.discord.phoenix.rest.AcknowledgePinnedMessages
 import app.reseam.discord.phoenix.rest.AcknowledgeUserFeature
 import app.reseam.discord.phoenix.rest.BulkUpdateReadStates
+import app.reseam.discord.phoenix.rest.CreateMessage
 import app.reseam.discord.phoenix.rest.Rest
 import app.reseam.discord.phoenix.rest.TriggerTypingIndicator
 import java.net.URI
+import org.json.JSONObject
 
 // Must stay in sync with the `blockCrashReports` SwitchedFeature key and default in PrivacyPatch.kt.
 private const val BLOCK_CRASH_REPORTS_KEY = "blockCrashReports"
 private const val BLOCK_CRASH_REPORTS_DEFAULT = true
+private const val PRESENCE_UPDATE = 3
+
+@Volatile
+private var pickedStatus = StatusType.ONLINE
 
 fun blockAnalytics(switch: Switch) = switch.gated {
     // Discord's docs leave the analytics and client metrics routes out.
@@ -42,6 +52,36 @@ fun filterCrashDsn(dsn: String?): String? =
     filterCrashDsn(dsn, enabledAtLaunch(BLOCK_CRASH_REPORTS_KEY, default = BLOCK_CRASH_REPORTS_DEFAULT))
 
 internal fun filterCrashDsn(dsn: String?, blocked: Boolean): String? = if (blocked) "" else dsn
+
+fun cleanOutgoingLinks(switch: Switch) = switch.gated {
+    Rest.edit(CreateMessage) { it.body.content = it.body.content?.let(::cleanLinks) }
+}
+
+// Keeps the status the user picked, which may be Idle itself, when Discord turns idle in the background. The
+// presence's `afk` stays, as the server sends push notifications only while it is set. The picked status is tracked
+// while the switch is off too, so turning it on mid-session keeps it.
+fun disableIdleStatus(switch: Switch) {
+    Gateway.on(Ready) { ready ->
+        // Not every Ready lists the sessions, and one without them keeps the last known status.
+        if (ready.json.has("sessions")) ready.sessions.find { it.sessionId == ready.sessionId }?.let { pickedStatus = it.status }
+        true
+    }
+    Host.edit(WebSocket.SendText) { message ->
+        val text = message.payload.decodeToString()
+        if ("\"status\"" !in text) return@edit
+        val frame = JSONObject(text)
+        // Voice sockets send their heartbeat as op 3 too, without a status.
+        val presence = frame.optJSONObject("d")?.takeIf { frame.optInt("op") == PRESENCE_UPDATE && it.has("status") }
+            ?: return@edit
+        val status = StatusType(presence.getString("status"))
+        if (status != StatusType.IDLE || presence.optLong("since") == 0L) {
+            pickedStatus = status
+        } else if (switch.enabled) {
+            presence.put("status", pickedStatus.value).put("since", 0)
+            message.payload = frame.toString().toByteArray()
+        }
+    }
+}
 
 fun hideTypingIndicator(switch: Switch) = switch.gated {
     Rest.answer(TriggerTypingIndicator) { it.request.respond(204) }

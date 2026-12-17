@@ -58,8 +58,8 @@ internal fun filterCrashDsnCall(register: Int): String {
 
 val privacyPatch = phoenixFeaturePatch(
     name = "Privacy",
-    description = "Blocks analytics and crash reports, and adds switches in the Bliola menu to hide your " +
-            "typing indicator and keep read state local.",
+    description = "Blocks analytics, crash reports and tracking in links you send, and adds switches in the Bliola " +
+            "menu to keep your status from going idle, hide your typing indicator and keep read state local.",
     group = "Privacy",
     features = listOf(
         SwitchedFeature(
@@ -74,6 +74,19 @@ val privacyPatch = phoenixFeaturePatch(
             description = "Stops Discord from sending crash reports.",
             feature = "privacy/Privacy;->blockCrashReports",
             applies = Applies.AFTER_RESTART
+        ),
+        SwitchedFeature(
+            label = "Clean sent links",
+            description = "Removes tracking from links when you send them.",
+            feature = "privacy/Privacy;->cleanOutgoingLinks",
+            applies = Applies.AT_ONCE
+        ),
+        SwitchedFeature(
+            label = "Disable idle status",
+            description = "Keeps your status from turning idle while Discord is in the background.",
+            feature = "privacy/Privacy;->disableIdleStatus",
+            default = false,
+            applies = Applies.AT_ONCE
         ),
         SwitchedFeature(
             label = "Hide typing indicator",
