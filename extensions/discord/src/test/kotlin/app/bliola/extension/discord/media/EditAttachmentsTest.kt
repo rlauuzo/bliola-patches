@@ -67,9 +67,7 @@ class EditAttachmentsTest {
 
     @Test
     fun `sends the files waiting after an edit and adds them to the edited message`() {
-        startEditing("2001")
-        messageBox(editing = true, waitingFiles = 1)
-        fire(send(), "press")
+        save()
 
         runNextTask()
         val presses = pressesSent()
@@ -146,9 +144,7 @@ class EditAttachmentsTest {
 
     @Test
     fun `leaves the files waiting when a draft comes back into the message box`() {
-        startEditing("2001")
-        messageBox(editing = true, waitingFiles = 1)
-        fire(send(), "press")
+        save()
 
         val presses = pressesSent()
         messageBox(editing = false, waitingFiles = 1, text = "draft")
@@ -180,9 +176,7 @@ class EditAttachmentsTest {
 
         assertTrue(sendFiles(content = "a caption").first)
 
-        startEditing("2001")
-        messageBox(editing = true, waitingFiles = 1)
-        fire(send(), "press")
+        save()
         now += 121_000L
         assertTrue(sendFiles(content = "").first)
         assertEquals(emptyList(), requests)
@@ -190,9 +184,7 @@ class EditAttachmentsTest {
 
     @Test
     fun `fails the send instead of posting the files when the message is gone`() {
-        startEditing("2001")
-        messageBox(editing = true, waitingFiles = 1)
-        fire(send(), "press")
+        save()
         messageOnServer = """{"id":"2002","attachments":[]}"""
 
         val (forwarded, reply) = sendFiles(content = "")
@@ -204,9 +196,7 @@ class EditAttachmentsTest {
 
     @Test
     fun `fails the send instead of posting the files when Discord rejects the edit`() {
-        startEditing("2001")
-        messageBox(editing = true, waitingFiles = 1)
-        fire(send(), "press")
+        save()
         patchStatus = 400
 
         val (forwarded, reply) = sendFiles(content = "")
@@ -218,9 +208,7 @@ class EditAttachmentsTest {
 
     @Test
     fun `sends nothing for an edit that was cancelled after Save`() {
-        startEditing("2001")
-        messageBox(editing = true, waitingFiles = 1)
-        fire(send(), "press")
+        save()
         fire(Views.all(view { accessibilityId("composer.context.cancel") }).single(), "press")
 
         val presses = pressesSent()
@@ -233,9 +221,7 @@ class EditAttachmentsTest {
 
     @Test
     fun `presses Send once when Save is tapped twice`() {
-        startEditing("2001")
-        messageBox(editing = true, waitingFiles = 1)
-        fire(send(), "press")
+        save()
         fire(send(), "press")
 
         assertEquals(1, tasks.size)
@@ -261,9 +247,7 @@ class EditAttachmentsTest {
     @Test
     fun `leaves sends alone while the switch is off`() {
         board.set(attachSwitch, false)
-        startEditing("2001")
-        messageBox(editing = true, waitingFiles = 1)
-        fire(send(), "press")
+        save()
 
         assertTrue(tasks.isEmpty())
         assertTrue(sendFiles(content = "").first)
@@ -272,7 +256,7 @@ class EditAttachmentsTest {
     @Test
     fun `adds the files when they fill the edited message up to ten`() {
         messageOnServer = messageWithFiles(id = "2001", count = 9).toString()
-        saveEdit()
+        saveAndLetPatchSend()
 
         assertFalse(sendFiles(content = "").first)
         assertEquals(listOf("GET", "PATCH"), requests.map { it.method })
@@ -282,7 +266,7 @@ class EditAttachmentsTest {
 
     @Test
     fun `leaves a later send of the user's alone when the patch's own send never came`() {
-        saveEdit()
+        saveAndLetPatchSend()
         // The user cancels the upload, so the send the patch pressed never comes. Then they send a new file.
         messageBox(editing = false, waitingFiles = 1)
         fire(send(), "press")
@@ -293,7 +277,7 @@ class EditAttachmentsTest {
 
     @Test
     fun `leaves a later send from the photo grid alone when the patch's own send never came`() {
-        saveEdit()
+        saveAndLetPatchSend()
         messageBox(editing = false, waitingFiles = 1, photoGrid = true)
         fire(Views.all(view { accessibilityId("mk-send-fab") }).single(), "press")
 
@@ -303,7 +287,7 @@ class EditAttachmentsTest {
 
     @Test
     fun `takes over only a send in the edited message's channel`() {
-        saveEdit()
+        saveAndLetPatchSend()
 
         assertTrue(sendFiles(content = "", channel = "600").first)
         assertEquals(emptyList(), requests)
@@ -314,7 +298,7 @@ class EditAttachmentsTest {
     @Test
     fun `posts the files as a new message when they would take the edited message past ten`() {
         messageOnServer = messageWithFiles(id = "2001", count = 10).toString()
-        saveEdit()
+        saveAndLetPatchSend()
 
         val (forwarded, reply) = sendFiles(content = "")
         assertFalse(forwarded)
@@ -325,11 +309,16 @@ class EditAttachmentsTest {
         assertEquals("nonce-1", JSONObject(reply.payload.decodeToString()).getString("nonce"))
     }
 
-    /** Saves an edit of 2001 with a file waiting, and lets the patch press Send once edit mode closes. */
-    private fun saveEdit() {
+    /** Taps Edit Message for 2001, then Save with a file waiting in the message box. */
+    private fun save() {
         startEditing("2001")
         messageBox(editing = true, waitingFiles = 1)
         fire(send(), "press")
+    }
+
+    /** Saves an edit of 2001 with a file waiting, and lets the patch press Send once edit mode closes. */
+    private fun saveAndLetPatchSend() {
+        save()
         val presses = pressesSent()
         messageBox(editing = false, waitingFiles = 1)
         runNextTask()

@@ -168,9 +168,9 @@ internal object EditedMessage {
     /** Arms the edited message when Send saves an edit while files wait in the message box. */
     fun onSend() {
         val edit = editing
-        // Send without the banner, or Save itself, ends any edit, so a later reply's banner finds none.
+        // Save ends the edit, so a later reply's banner finds none. Send without the banner posts a new message of the
+        // user's, which ends any edit too and which no earlier edit may take over.
         editing = null
-        // Without the banner, Send posts a new message of the user's, which no earlier edit may take over.
         if (!bannerShown()) {
             armed = null
             return
