@@ -29,7 +29,7 @@ private val COPY_LINK_ROW = view { accessibilityId("message.actions.copy_link") 
 
 // Discord confirms a copied link with a banner, also when the copy never reached the clipboard. It draws a banner in
 // an overlay that ignores `hidden`, so the patch hides what the banner holds.
-private val BANNER_CONTENT = view { within(view { kind("banner") }) }
+private val BANNER_CONTENT = view { has({ node: View -> node.parent?.kind }, "banner") }
 
 // Copy Message Link copies https://discord.com/channels/<server or @me>/<channel>/<message>.
 private val MESSAGE_LINK = Regex("""/channels/[^/]+/(\d+)/(\d+)$""")
@@ -69,7 +69,7 @@ fun addAttachmentsWhenEditing(switch: Switch) {
             true
         }
         Host.on(Clipboard.SetString) { copy -> EditedMessage.onCopied(copy.payload.decodeToString()) }
-        Views.edit(BANNER_CONTENT) { if (parent?.let { it.kind == "banner" && EditedMessage.hidesBanner(it.id) } == true) hidden = true }
+        Views.edit(BANNER_CONTENT) { if (EditedMessage.hidesBanner(parent!!.id)) hidden = true }
         Views.on(BANNER_CANCEL, "press") { _, _ ->
             EditedMessage.onCancel()
             true
