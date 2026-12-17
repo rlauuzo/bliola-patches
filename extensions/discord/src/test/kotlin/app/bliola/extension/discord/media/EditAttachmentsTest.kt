@@ -3,6 +3,7 @@
 package app.bliola.extension.discord.media
 
 import app.bliola.extension.discord.phoenix.FakeDiscord
+import app.bliola.extension.discord.phoenix.OwnCalls
 import app.bliola.extension.discord.phoenix.ViewBatch
 import app.bliola.extension.discord.settings.Applies
 import app.bliola.extension.discord.settings.Switch
@@ -287,25 +288,15 @@ class EditAttachmentsTest {
      */
     private fun sendFiles(content: String, replyTo: String? = null): Pair<Boolean, Http?> {
         val frames = ArrayDeque<ByteArray>()
-        var forwarded: Boolean? = null
-        var depth = 0
-        // The patch's own requests go out while Discord's send is still being handled, so only the outer call counts.
-        Phoenix.connect(enqueue = { frames += it }, call = { frame ->
-            depth++
-            Host.invoke(frame).also {
-                depth--
-                if (depth == 0 && forwarded == null) forwarded = it != null
-            }
-        })
         val body = JSONObject()
             .put("content", content)
             .put("nonce", "nonce-1")
             .put("attachments", JSONArray().put(JSONObject("""{"id":"0","filename":"new.jpg","uploaded_filename":"up/new.jpg"}""")))
         if (replyTo != null) body.put("message_reference", JSONObject().put("message_id", replyTo))
-        Host.call(
-            Networking.Request,
-            Networking.Request(SEND_ID, "POST", MESSAGES, listOf("Authorization" to "token"), payload = body.toString().toByteArray())
-        )
+        val send = Networking.Request(SEND_ID, "POST", MESSAGES, listOf("Authorization" to "token"), payload = body.toString().toByteArray())
+        val call = FakeDiscord.phoenixCall(Networking.Request, send)
+        Phoenix.connect(enqueue = { frames += it }, call = { frame -> requests += OwnCalls.request(frame) })
+        val forwarded = Host.invoke(call) != null
         var answered = 0
         while (true) {
             val frame = frames.removeFirstOrNull()
@@ -318,7 +309,7 @@ class EditAttachmentsTest {
             val status = if (request.method == "PATCH") patchStatus else 200
             Host.send(Http(id = request.id, status = status, payload = answer.toByteArray()))
         }
-        return (forwarded ?: false) to answers.lastOrNull { it.id == SEND_ID }
+        return forwarded to answers.lastOrNull { it.id == SEND_ID }
     }
 
     private fun runNextTask() = tasks.removeFirst().invoke()
@@ -355,13 +346,7 @@ class EditAttachmentsTest {
             FakeDiscord.install()
             attachSwitch = board.add("addAttachmentsWhenEditing", "Media", "Attach files when editing", "", default = true, Applies.AT_ONCE)
                 .also(::addAttachmentsWhenEditing)
-            Phoenix.ungated {
-                Host.on(Networking.Request) { request ->
-                    if (Host.isOwn(request.id)) current?.requests?.add(request)
-                    true
-                }
-                Host.onEvent(Http) { http -> current?.answers?.add(http) }
-            }
+            Phoenix.ungated { Host.onEvent(Http) { http -> current?.answers?.add(http) } }
         }
     }
 }
