@@ -28,7 +28,7 @@ fun shareMediaAsFile(switch: Switch) = switch.gated {
 }
 
 /** Gives each unit [variant] of [experiment], also a unit Discord left out of the experiment. */
-private fun ApexExperiments.assign(experiment: Long, variant: Int) {
+internal fun ApexExperiments.assign(experiment: Long, variant: Int) {
     assignments.values.flatMap { it.values }.forEach { unit ->
         val row = unit.assignments.filterIsInstance<JSONArray>().firstOrNull { it.getLong(HASH) == experiment }
         if (row == null) {

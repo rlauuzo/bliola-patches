@@ -9,12 +9,15 @@ import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
 import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.host.Host
+import app.reseam.discord.phoenix.host.MediaPicker
 import app.reseam.discord.phoenix.host.MediaTranscoder
+import app.reseam.discord.phoenix.host.event.Described
 import app.reseam.discord.phoenix.host.event.Transcode
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import org.junit.BeforeClass
 
 class MediaTest {
@@ -42,19 +45,47 @@ class MediaTest {
         return assertNotNull(observedTranscode)
     }
 
+    private fun videoTranscode(id: Int): MediaTranscoder.TranscodeVideo {
+        val config = MediaTranscoder.TranscodeVideo.Config(1280, 720, 30.0, 0, "low", 1_000_000L, 2, false, false, false, 1)
+        val metadata = MediaTranscoder.TranscodeVideo.Metadata(1280.0, 720.0, 5000L, 1_000_000.0, "mp4", 30.0, false, 0)
+        return MediaTranscoder.TranscodeVideo(id, VIDEO, "video/mp4", config, metadata)
+    }
+
+    /** The quality Java gets for [frame], a transcode call it was sent. */
+    private fun transcodeQuality(frame: ByteArray): String {
+        observedTranscodeQuality = null
+        Host.invoke(frame.copyOf().also { it[8] = 1 })
+        return assertNotNull(observedTranscodeQuality)
+    }
+
+    /**
+     * Uploads a video of [size] bytes with original videos on, with Java telling its size. Returns the transcode
+     * Phoenix gets back without Java, or null, and the transcode call Java gets, or null.
+     */
+    private fun uploadVideo(id: Int, size: Long): Pair<Transcode?, ByteArray?> {
+        val toPhoenix = mutableListOf<ByteArray>()
+        val toJava = mutableListOf<ByteArray>()
+        val call = FakeDiscord.phoenixCall(MediaTranscoder.TranscodeVideo, videoTranscode(id))
+        Phoenix.connect(enqueue = { toPhoenix += it }, call = { toJava += it })
+        assertNull(Host.invoke(call))
+
+        observedDescribe = null
+        Host.invoke(toJava.removeAt(0).also { it[8] = 1 })
+        val describe = assertNotNull(observedDescribe)
+        assertEquals(listOf(VIDEO), describe.handles)
+        Host.send(Described(describe.id, listOf(Described.File(VIDEO, "a.mp4", "video/mp4", size, null, null, null, null))))
+        assertNull(FakeDiscord.deliver(toPhoenix.removeAt(0)), "Phoenix got Kotlin's own answer")
+
+        val transcode = toPhoenix.singleOrNull()?.let { frame ->
+            observedTranscode = null
+            FakeDiscord.deliver(frame)
+            assertNotNull(observedTranscode)
+        }
+        return transcode to toJava.singleOrNull()
+    }
+
     @Test
     fun `sets video transcoding quality to high only when better video quality is enabled`() {
-        fun transcodeQuality(): String {
-            observedTranscodeQuality = null
-            val config = MediaTranscoder.TranscodeVideo.Config(
-                1280, 720, 30.0, 0, "low", 1_000_000L, 2, false, false, false, 1
-            )
-            val metadata = MediaTranscoder.TranscodeVideo.Metadata(1280.0, 720.0, 5000L, 1_000_000.0, "mp4", 30.0, false, 0)
-            val transcode = MediaTranscoder.TranscodeVideo(1, "/tmp/a.mp4", "video/mp4", config, metadata)
-            Host.invoke(FakeDiscord.phoenixCall(MediaTranscoder.TranscodeVideo, transcode))
-            return assertNotNull(observedTranscodeQuality)
-        }
-
         fun supportQuality(): String {
             observedSupportQuality = null
             val config = MediaTranscoder.VideoEncodingSupport.Config(
@@ -64,15 +95,39 @@ class MediaTest {
             return assertNotNull(observedSupportQuality)
         }
 
-        assertEquals("low", transcodeQuality())
+        assertEquals("low", transcodeQuality(FakeDiscord.phoenixCall(MediaTranscoder.TranscodeVideo, videoTranscode(1))))
         assertEquals("low", supportQuality())
 
         board.set(videoQualitySwitch, true)
         try {
-            assertEquals("high", transcodeQuality())
+            assertEquals("high", transcodeQuality(FakeDiscord.phoenixCall(MediaTranscoder.TranscodeVideo, videoTranscode(1))))
             assertEquals("high", supportQuality())
         } finally {
             board.set(videoQualitySwitch, false)
+        }
+    }
+
+    @Test
+    fun `uploads a video within the upload limit as it is and transcodes a larger one at high quality`() {
+        board.set(originalVideosSwitch, true)
+        board.set(videoQualitySwitch, true)
+        try {
+            val limit = 20L * 1024 * 1024
+            val (original, unchanged) = uploadVideo(50, limit)
+            assertNull(unchanged)
+            assertEquals(50, assertNotNull(original).id)
+            assertEquals(VIDEO, original.handle)
+            assertEquals(limit, original.size)
+
+            val (none, transcode) = uploadVideo(51, limit + 1)
+            assertNull(none)
+            // With both off, Java's side sees the quality the forwarded call carries.
+            board.set(videoQualitySwitch, false)
+            board.set(originalVideosSwitch, false)
+            assertEquals("high", transcodeQuality(assertNotNull(transcode)))
+        } finally {
+            board.set(videoQualitySwitch, false)
+            board.set(originalVideosSwitch, false)
         }
     }
 
@@ -200,11 +255,14 @@ class MediaTest {
     companion object {
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private lateinit var videoQualitySwitch: Switch
+        private lateinit var originalVideosSwitch: Switch
         private lateinit var imageQualitySwitch: Switch
         private var observedTranscodeQuality: String? = null
         private var observedSupportQuality: String? = null
         private var observedEncodeQuality: Double? = null
         private var observedTranscode: Transcode? = null
+        private var observedDescribe: MediaPicker.Describe? = null
+        private const val VIDEO = "/tmp/a.mp4"
 
         @BeforeClass
         @JvmStatic
@@ -212,6 +270,8 @@ class MediaTest {
             FakeDiscord.install()
             videoQualitySwitch = board.add("betterVideoQuality", "Media", "Better video quality", "", default = false, Applies.AT_ONCE)
                 .also(::betterVideoQuality)
+            originalVideosSwitch = board.add("uploadOriginalVideos", "Media", "Upload original videos", "", default = false, Applies.AT_ONCE)
+                .also(::uploadOriginalVideos)
             imageQualitySwitch = board.add("betterImageQuality", "Media", "Better image quality", "", default = false, Applies.AT_ONCE)
                 .also(::betterImageQuality)
             Host.on(MediaTranscoder.TranscodeVideo) {
@@ -227,6 +287,10 @@ class MediaTest {
                 true
             }
             Host.onEvent(Transcode) { observedTranscode = it }
+            Host.on(MediaPicker.Describe) {
+                observedDescribe = it
+                true
+            }
         }
     }
 }

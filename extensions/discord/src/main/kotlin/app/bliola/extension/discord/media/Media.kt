@@ -9,7 +9,9 @@ import app.bliola.extension.discord.premium.LocalNitro
 import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.host.Host
+import app.reseam.discord.phoenix.host.MediaPicker
 import app.reseam.discord.phoenix.host.MediaTranscoder
+import app.reseam.discord.phoenix.host.event.Described
 import app.reseam.discord.phoenix.host.event.Transcode
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -27,6 +29,28 @@ private class Decoded(val original: ByteArray?, val size: Dimensions? = null)
 fun betterVideoQuality(switch: Switch) = switch.gated {
     Host.edit(MediaTranscoder.TranscodeVideo) { it.config.quality = HIGH_QUALITY }
     Host.edit(MediaTranscoder.VideoEncodingSupport) { it.config.quality = HIGH_QUALITY }
+}
+
+// Phoenix uploads what Java's transcode hands back. A video within the account's upload limit is handed back as it
+// is, and a larger one goes on to Java. The patch registers this after betterVideoQuality, so a video that goes on
+// keeps Nitro's preset when that switch is on.
+fun uploadOriginalVideos(switch: Switch) {
+    LocalNitro.ensureTracking()
+    switch.gated {
+        Host.take(MediaTranscoder.TranscodeVideo) { video ->
+            val describe = { id: Int -> MediaPicker.Describe(id, listOf(video.file)) }
+            Host.request(MediaPicker.Describe, Described, Described::id, describe) { described ->
+                // Discord leaves out a file whose size its provider doesn't tell.
+                val size = described.files.singleOrNull()?.size
+                if (size != null && size <= uploadLimit()) {
+                    Host.send(Transcode(id = video.id, handle = video.file, size = size))
+                } else {
+                    Host.call(MediaTranscoder.TranscodeVideo, video)
+                }
+            }
+            true
+        }
+    }
 }
 
 // Phoenix converts an image by decoding it, then asking Java to encode it as a JPEG at a size and
