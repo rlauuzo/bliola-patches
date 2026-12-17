@@ -1,3 +1,9 @@
+## [1.0.0-dev.22](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.21...v1.0.0-dev.22) (2026-12-17)
+
+### ✨ New Features
+
+* **Discord:** Add `Tweak chat` patch ([#35](https://github.com/rlauuzo/bliola-patches/issues/35)) ([94a8f21](https://github.com/rlauuzo/bliola-patches/commit/94a8f21c72db39e5c6e952d49a408a59e3c11300))
+
 ## [1.0.0-dev.21](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.20...v1.0.0-dev.21) (2026-12-17)
 
 ### ✨ New Features

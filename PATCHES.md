@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v1.0.0-dev.21** (`dev`) · **16 patches** across **1 app** · back to [README](README.md)
+> Generated from `patches-list.json` — **v1.0.0-dev.22** (`dev`) · **17 patches** across **1 app** · back to [README](README.md)
 
 ---
 
@@ -24,6 +24,7 @@
 | **Log Phoenix bridge** | Logs Phoenix's requests, gateway events and views to logcat, for finding what a patch can match after a Discord update. The log holds links, messages and other account data. |
 | **Privacy** | Blocks analytics, crash reports and tracking in links you send, and adds switches in the Bliola menu to keep your status from going idle, hide your typing indicator and keep read state local. |
 | **Share media as file** | Sends the picture or video itself, not its link, when you share from the full-screen viewer. Discord is still testing this feature. |
+| **Tweak chat** | Adds switches in the Bliola menu to copy profile text, delete messages and open masked links without asking, show seconds and full search dates, reveal spoilers, jump without scrolling and turn off message swipes. |
 | **Unlock Nitro perks** | Unlocks Nitro themes, app icons, stream quality, Freemoji, and sticker links locally, with switches in the Bliola menu. |
 | **Use Bliola icons** | Replaces Discord's app icon, splash screen, and notification icons with the Bliola dog. |
 
