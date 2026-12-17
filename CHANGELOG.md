@@ -1,3 +1,9 @@
+## [1.0.0-dev.17](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.16...v1.0.0-dev.17) (2026-12-17)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Let Discord shrink images over the upload limit with Better image quality ([#28](https://github.com/rlauuzo/bliola-patches/issues/28)) ([4679aff](https://github.com/rlauuzo/bliola-patches/commit/4679aff70dfd653f795296dddefacb8a02711902))
+
 ## [1.0.0-dev.16](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.15...v1.0.0-dev.16) (2026-12-17)
 
 ### ✨ New Features
