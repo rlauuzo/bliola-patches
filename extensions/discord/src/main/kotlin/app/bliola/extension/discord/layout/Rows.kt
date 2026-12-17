@@ -7,7 +7,13 @@ import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.ViewMatch
 import app.reseam.discord.phoenix.ui.Views
+import app.reseam.discord.phoenix.ui.borderColor
+import app.reseam.discord.phoenix.ui.borderSides
+import app.reseam.discord.phoenix.ui.borderWidth
 import app.reseam.discord.phoenix.ui.hidden
+import app.reseam.discord.phoenix.ui.radius
+import app.reseam.discord.phoenix.ui.radiusBottomLeft
+import app.reseam.discord.phoenix.ui.radiusBottomRight
 import app.reseam.discord.phoenix.ui.role
 import app.reseam.discord.phoenix.ui.uri
 import app.reseam.discord.phoenix.ui.view
@@ -50,4 +56,21 @@ internal fun hideRow(row: ViewMatch, switch: Switch? = null) {
         }
     }
     if (switch != null) switch.gated(register) else register()
+}
+
+/** Styles this row as its list's last: no separator, and the list's rounded bottom corners. */
+internal fun View.lastRow() {
+    val corner = ancestors.firstNotNullOfOrNull { it.radius } ?: return
+    borderWidth = 0f
+    radiusBottomLeft = corner
+    radiusBottomRight = corner
+}
+
+/** Styles this row as one with another after it: [like]'s separator, and square bottom corners. */
+internal fun View.innerRow(like: View) {
+    borderSides = like.borderSides
+    borderColor = like.borderColor
+    borderWidth = like.borderWidth
+    radiusBottomLeft = 0f
+    radiusBottomRight = 0f
 }

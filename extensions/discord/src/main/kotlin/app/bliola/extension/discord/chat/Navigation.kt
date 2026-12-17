@@ -31,7 +31,10 @@ internal class Selected(private val items: KeyedIds, private val none: ViewMatch
     }
 }
 
+/** A server in Discord's server rail, keyed by its id. */
+internal val ServerItem = KeyedIds("navigation.server:")
+
 /** The open server, or null in direct messages. */
-internal val OpenServer = Selected(KeyedIds("navigation.server:"), none = view { accessibilityId("navigation.messages") })
+internal val OpenServer = Selected(ServerItem, none = view { accessibilityId("navigation.messages") })
 
 internal val OpenChannel = Selected(KeyedIds("navigation.channel:"))
