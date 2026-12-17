@@ -1,12 +1,12 @@
 # Patches
 
-> Generated from `patches-list.json` — **v1.0.0-dev.15** (`dev`) · **10 patches** across **1 app** · back to [README](README.md)
+> Generated from `patches-list.json` — **v1.0.0-dev.16** (`dev`) · **10 patches** across **1 app** · back to [README](README.md)
 
 ---
 
 ## Discord (com.discord)
 
-**Supported versions:** `357.17 - Stable`
+**Supported versions:** `358.15 - Stable`
 
 | Patch | Details |
 |---|---|
