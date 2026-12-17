@@ -5,12 +5,17 @@ package app.bliola.extension.discord.chat
 
 import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.ui.KeyedIds
+import app.reseam.discord.phoenix.ui.ViewMatch
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.accessibilitySelected
+import app.reseam.discord.phoenix.ui.view
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** The item of [items] Discord's navigation shows selected. Call [follow] when a feature registers, then read [id]. */
-internal class Selected(private val items: KeyedIds) {
+/**
+ * The item of [items] Discord's navigation shows selected, or null once [none] shows selected. Call [follow] when a
+ * feature registers, then read [id].
+ */
+internal class Selected(private val items: KeyedIds, private val none: ViewMatch? = null) {
     @Volatile
     private var selected: String? = null
     private val following = AtomicBoolean()
@@ -21,11 +26,12 @@ internal class Selected(private val items: KeyedIds) {
         if (!following.compareAndSet(false, true)) return
         Phoenix.ungated {
             Views.edit(items) { shown -> if (accessibilitySelected == true) selected = shown else if (selected == shown) selected = null }
+            none?.let { Views.edit(it) { if (accessibilitySelected == true) selected = null } }
         }
     }
 }
 
 /** The open server, or null in direct messages. */
-internal val OpenServer = Selected(KeyedIds("navigation.server:"))
+internal val OpenServer = Selected(KeyedIds("navigation.server:"), none = view { accessibilityId("navigation.messages") })
 
 internal val OpenChannel = Selected(KeyedIds("navigation.channel:"))

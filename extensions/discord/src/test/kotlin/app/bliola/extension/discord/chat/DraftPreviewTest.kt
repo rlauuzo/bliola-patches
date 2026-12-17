@@ -9,6 +9,8 @@ import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
 import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.WireValue
+import app.reseam.discord.phoenix.gateway.Gateway
+import app.reseam.discord.phoenix.gateway.Ready
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.Networking
 import app.reseam.discord.phoenix.ui.Views
@@ -16,6 +18,7 @@ import app.reseam.discord.phoenix.ui.view
 import app.reseam.discord.phoenix.wire
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import org.json.JSONObject
@@ -25,14 +28,18 @@ class DraftPreviewTest {
     private fun props(vararg entries: Pair<String, WireValue>): Map<Int, WireValue> =
         entries.associate { (name, value) -> FakeDiscord.VIEW_PROPS.indexOf(name) to value }
 
-    /** Signs in and opens [channel] with a composer, and types [draft] into it unless it is null. */
-    private fun openChannel(draft: String?, channel: String = "5") {
+    /**
+     * Signs in and opens [channel] of [server], or of direct messages when it is null, with a composer, and types
+     * [draft] into it unless it is null.
+     */
+    private fun openChannel(draft: String?, channel: String = "5", server: String? = null) {
         FakeDiscord.received("READY", """{"user":{"id":"$USER","username":"me","discriminator":"0"}}""")
         Views.reset()
         val bytes = ViewBatch()
-            .create(1, "view", props("accessibilityId" to wire("navigation.channel:$channel"), "accessibilitySelected" to wire(true)))
-            .create(2, "view", props("accessibilityId" to wire("composer"), "on" to WireValue.Array(listOf(wire("changeText")))))
-            .create(3, "view", props("accessibilityId" to wire("send"), "on" to WireValue.Array(listOf(wire("press")))))
+            .create(1, "view", props("accessibilityId" to wire(server?.let { "navigation.server:$it" } ?: "navigation.messages"), "accessibilitySelected" to wire(true)))
+            .create(2, "view", props("accessibilityId" to wire("navigation.channel:$channel"), "accessibilitySelected" to wire(true)))
+            .create(3, "view", props("accessibilityId" to wire("composer"), "on" to WireValue.Array(listOf(wire("changeText")))))
+            .create(4, "view", props("accessibilityId" to wire("send"), "on" to WireValue.Array(listOf(wire("press")))))
             .bytes()
         Views.render(bytes, bytes.size)
         if (draft == null) return
@@ -51,6 +58,8 @@ class DraftPreviewTest {
     }
 
     private fun longPressSend() = viewEvent("send", "longPress").second
+
+    private fun sendEvents() = Views.all(view { accessibilityId("send") }).single().props["on"]
 
     /** Whether Phoenix's request of [url] is answered as an unknown message without reaching Discord. */
     private fun answeredLocally(method: String, url: String, body: String = ""): Boolean {
@@ -89,6 +98,46 @@ class DraftPreviewTest {
         assertEquals("5", created.getString("channel_id"))
         assertEquals(USER, created.getJSONObject("author").getString("id"))
         assertEquals(EPHEMERAL, created.getLong("flags") and EPHEMERAL)
+    }
+
+    @Test
+    fun `asks Discord for long presses of Send`() = withSwitch {
+        openChannel("hello")
+        assertEquals(WireValue.Array(listOf(wire("press"), wire("longPress"))), sendEvents())
+    }
+
+    @Test
+    fun `puts the preview in the open server, as Discord's own messages there are`() = withSwitch {
+        openChannel("hello", server = "7")
+        assertEquals("7", longPressSend().of("MESSAGE_CREATE").single().getString("guild_id"))
+        assertEquals(listOf("7"), sendMessage().of("MESSAGE_DELETE").map { it.getString("guild_id") })
+        openChannel("hello")
+        assertFalse(longPressSend().of("MESSAGE_CREATE").single().has("guild_id"))
+    }
+
+    @Test
+    fun `keeps the user through a Ready without one`() = withSwitch {
+        openChannel("hello")
+        FakeDiscord.received("READY", "{}")
+        assertEquals(USER, longPressSend().of("MESSAGE_CREATE").single().getJSONObject("author").getString("id"))
+    }
+
+    @Test
+    fun `shows the user as their last update left them`() = withSwitch {
+        openChannel("hello")
+        FakeDiscord.received("USER_UPDATE", """{"id":"$USER","username":"renamed","discriminator":"0"}""")
+        assertEquals("renamed", longPressSend().of("MESSAGE_CREATE").single().getJSONObject("author").getString("username"))
+    }
+
+    @Test
+    fun `shows the user as Discord sent it when a later feature edits it in place`() = withSwitch {
+        renameInReady = true
+        try {
+            openChannel("hello")
+        } finally {
+            renameInReady = false
+        }
+        assertEquals("me", longPressSend().of("MESSAGE_CREATE").single().getJSONObject("author").getString("username"))
     }
 
     @Test
@@ -133,6 +182,7 @@ class DraftPreviewTest {
         val (delivered, events) = viewEvent("send", "longPress")
         assertTrue(delivered)
         assertTrue(events.isEmpty())
+        assertEquals(WireValue.Array(listOf(wire("press"))), sendEvents())
     }
 
     companion object {
@@ -142,12 +192,16 @@ class DraftPreviewTest {
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private lateinit var previewSwitch: Switch
 
+        @Volatile
+        private var renameInReady = false
+
         @BeforeClass
         @JvmStatic
         fun install() {
             FakeDiscord.install()
             previewSwitch = board.add("draftPreview", "Chat", "Draft preview", "", default = false, Applies.AT_ONCE)
                 .also(::draftPreview)
+            Gateway.edit(Ready) { if (renameInReady) it.json.optJSONObject("user")?.put("username", "renamed") }
         }
     }
 }

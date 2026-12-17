@@ -15,6 +15,7 @@ import app.reseam.discord.phoenix.gateway.Gateway
 import app.reseam.discord.phoenix.gateway.MessageCreate
 import app.reseam.discord.phoenix.gateway.MessageDelete
 import app.reseam.discord.phoenix.gateway.Ready
+import app.reseam.discord.phoenix.gateway.UserUpdate
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.Networking
 import app.reseam.discord.phoenix.host.respond
@@ -36,7 +37,7 @@ private val UNKNOWN_MESSAGE = """{"message":"Unknown Message","code":10008}""".t
 
 private class Draft(val channel: String, val text: String)
 
-private class Preview(val id: String, val channel: String)
+private class Preview(val id: String, val channel: String, val server: String?)
 
 @Volatile
 private var me: JSONObject? = null
@@ -52,9 +53,11 @@ private var shown: Preview? = null
 // message it does not know, and it goes when a message is sent or another preview takes its place. The user and the
 // draft are followed and a shown preview stays guarded with the switch off too, so it can turn on and off mid-session.
 fun draftPreview(switch: Switch) {
+    OpenServer.follow()
     OpenChannel.follow()
-    // A throw here would undo the other features' Ready edits.
-    Gateway.edit(Ready) { me = it.json.optJSONObject("user") }
+    // A throw here would undo the other features' Ready edits. The user is copied, since later edits change it in place.
+    Gateway.edit(Ready) { ready -> ready.json.optJSONObject("user")?.let { me = JSONObject(it.toString()) } }
+    Gateway.edit(UserUpdate) { me = JSONObject(it.json.toString()) }
     Views.on(COMPOSER, "changeText") { _, change ->
         val text = ((change as? WireValue.Record)?.field("text") as? WireValue.Bytes)?.text
         draft = OpenChannel.id?.let { channel -> text?.let { Draft(channel, it) } }
@@ -62,7 +65,7 @@ fun draftPreview(switch: Switch) {
     }
     Host.on(Networking.Request) { request ->
         val preview = shown
-        if (preview != null && (preview.id in request.url || preview.id in request.payload.decodeToString())) {
+        if (preview != null && (preview.id in request.url || request.payload.contains(preview.id.toByteArray()))) {
             request.respond(404, UNKNOWN_MESSAGE)
             return@on false
         }
@@ -85,6 +88,7 @@ private fun preview() {
     val channel = OpenChannel.id ?: return
     val author = me ?: return
     val text = draft?.takeIf { it.channel == channel && it.text.isNotBlank() }?.text ?: return
+    val server = OpenServer.id
     shown?.let(::remove)
     val now = System.currentTimeMillis()
     val message = Message().apply {
@@ -105,14 +109,17 @@ private fun preview() {
         type = MessageType.DEFAULT
         flags = MessageFlags.EPHEMERAL
     }
-    shown = Preview(message.id, channel)
-    Gateway.dispatch(MessageCreate, MessageCreate(message.json))
+    shown = Preview(message.id, channel, server)
+    Gateway.dispatch(MessageCreate, MessageCreate(message.json.putOpt("guild_id", server)))
 }
 
 private fun remove(preview: Preview) {
     shown = null
-    Gateway.dispatch(MessageDelete, MessageDelete(JSONObject().put("id", preview.id).put("channel_id", preview.channel)))
+    Gateway.dispatch(MessageDelete, MessageDelete(JSONObject().put("id", preview.id).put("channel_id", preview.channel).putOpt("guild_id", preview.server)))
 }
+
+// The id is ASCII digits, so a JSON or form body holds its bytes as they are, and an upload is never decoded.
+private fun ByteArray.contains(part: ByteArray) = (0..size - part.size).any { at -> part.indices.all { this[at + it] == part[it] } }
 
 private fun isoTime(time: Long): String =
     SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(time))
