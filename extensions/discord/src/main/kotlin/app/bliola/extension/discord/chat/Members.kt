@@ -4,7 +4,6 @@
 package app.bliola.extension.discord.chat
 
 import app.bliola.extension.discord.servers.GuildData
-import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.Messages
 import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.discord.BitwisePermissionFlags
@@ -19,7 +18,6 @@ import app.reseam.discord.phoenix.gateway.VoiceStateUpdate
 import app.reseam.discord.phoenix.json.RawObject
 import app.reseam.discord.phoenix.ui.Views
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONArray
 import org.json.JSONObject
@@ -32,29 +30,36 @@ private const val REFETCH_NS = 30_000_000_000L
 private val GuildMemberListUpdate = GatewayEvent("GUILD_MEMBER_LIST_UPDATE", ::RawObject)
 
 /** A member's role ids and server nickname. */
-internal class Member(val roles: List<String>, val nick: String?)
+internal data class Member(val roles: List<String>, val nick: String?)
 
 /** A user a message mentions. */
-internal class Mention(val id: String, val globalName: String?, val username: String?)
+internal data class Mention(val id: String, val globalName: String?, val username: String?)
 
 /** The author of a message, null for a bot or webhook, and the users it mentions. */
-internal class MessageUsers(val author: String?, val mentions: List<Mention>)
+internal data class MessageUsers(val author: String?, val mentions: List<Mention>)
 
 /**
  * Server members as Discord's gateway sends them, the users of messages, and each server's roles, for the features
- * that mark members by role. Call [follow] when a feature registers. Reads return null until their data is in, and
- * views are drawn again once it comes.
+ * that mark members by role. Call [follow] when a feature registers its hooks. Reads return null until their data is
+ * in, and views are drawn again once it comes or changes.
  */
 internal object Members {
+    // A session's server roles and when each was last fetched. A new session replaces them, so a fetch the last one
+    // started keeps its roles to itself.
+    private class Session {
+        val roles = ConcurrentHashMap<String, ServerRoles>()
+        val fetchedAt = ConcurrentHashMap<String, Long>()
+    }
+
     private val members = Recent<Pair<String, String>, Member>(MAX_MEMBERS)
     private val messages = Recent<String, MessageUsers>(MAX_MESSAGES)
-    private val servers = ConcurrentHashMap<String, ServerRoles>()
-    private val fetchedAt = ConcurrentHashMap<String, Long>()
     private val following = AtomicBoolean()
 
-    /** The open server's roles and [user]'s membership of it. */
-    fun inOpenServer(user: String): Pair<ServerRoles, Member>? {
-        val server = OpenServer.id ?: return null
+    @Volatile
+    private var session = Session()
+
+    /** [server]'s roles and [user]'s membership of it. */
+    fun inServer(server: String, user: String): Pair<ServerRoles, Member>? {
         val member = memberOf(server, user) ?: return null
         return rolesOf(server)?.let { it to member }
     }
@@ -63,28 +68,25 @@ internal object Members {
 
     fun usersOf(message: String): MessageUsers? = messages[message]
 
-    // The switches that use members. Members are followed only while one of them is on, so Tweak chat costs nothing
-    // more for someone who uses neither.
-    private val users = CopyOnWriteArrayList<Switch>()
-
-    // A throw in a gateway handler would undo the other features' edits of the event, so every field is read as optional.
-    fun follow(switch: Switch) {
-        users += switch
+    /**
+     * Follows members until Discord restarts. Call it inside a feature's `switch.gated` of a switch that applies
+     * after a restart, so Discord's gateway events are parsed for members only in a session such a switch launched on.
+     */
+    fun follow() {
         if (!following.compareAndSet(false, true)) return
         OpenServer.follow()
+        // A throw in a gateway handler would undo the other features' edits of the event, so every field is read as
+        // optional.
         Phoenix.ungated {
-            Gateway.on(Ready) {
+            Messages.edit { message -> read(message.json) }
+            Gateway.on(Ready) { ready ->
                 // A new session may be another account's, and the servers' roles may have changed meanwhile.
                 members.clear()
-                servers.clear()
-                fetchedAt.clear()
+                session = Session()
                 GuildData.clear()
+                mergedMembers(ready.json)
                 true
             }
-        }
-        Phoenix.gated({ users.any { it.enabled } }) {
-            Messages.edit { message -> read(message.json) }
-            Gateway.on(Ready) { mergedMembers(it.json); true }
             Gateway.on(ReadySupplemental) { mergedMembers(it.json); true }
             Gateway.on(GuildMembersChunk) { stored(it.json.opt("guild_id"), it.json.optJSONArray("members").objects()); true }
             Gateway.on(PassiveUpdateV2) { stored(it.json.opt("guild_id"), it.json.optJSONArray("updated_members").objects()); true }
@@ -105,13 +107,14 @@ internal object Members {
     // Null until the server's roles are in, which draws the views again. A failed fetch is tried again after a while,
     // not at every draw.
     private fun rolesOf(server: String): ServerRoles? {
-        servers[server]?.let { return it }
+        val session = session
+        session.roles[server]?.let { return it }
         val now = System.nanoTime()
         var due = false
-        fetchedAt.compute(server) { _, at -> if (at == null || now - at > REFETCH_NS) now.also { due = true } else at }
+        session.fetchedAt.compute(server) { _, at -> if (at == null || now - at > REFETCH_NS) now.also { due = true } else at }
         if (due) {
             GuildData.guild(server).thenAccept { guild ->
-                servers[server] = ServerRoles(guild.json)
+                session.roles[server] = ServerRoles(guild.json)
                 Views.refresh()
             }
         }
@@ -124,7 +127,7 @@ internal object Members {
         val id = message.opt("id") as? String ?: return
         val user = message.optJSONObject("author") ?: return
         val author = user.opt("id") as? String ?: return
-        val person = user.opt("bot") != true && message.opt("webhook_id") == null
+        val person = user.opt("bot") != true && message.opt("webhook_id") !is String
         val mentions = message.optJSONArray("mentions").objects()
         val users = MessageUsers(
             author.takeIf { person },
@@ -132,7 +135,7 @@ internal object Members {
                 (user.opt("id") as? String)?.let { Mention(it, user.opt("global_name") as? String, user.opt("username") as? String) }
             }
         )
-        var awaited = messages.put(id, users)
+        var awaited = messages.update(id) { users }
         val server = message.opt("guild_id")
         if (person) awaited = store(server, message.optJSONObject("member"), author) || awaited
         mentions.forEach { user -> awaited = store(server, user.optJSONObject("member"), user.opt("id")) || awaited }
@@ -159,13 +162,16 @@ internal object Members {
 
     /**
      * Keeps [member] of [server], whose user is [user] or the one it names, and tells whether a view waits for it. A
-     * member names its user in `user`, or in `user_id` in Ready's merged members.
+     * member names its user in `user`, or in `user_id` in Ready's merged members. A field the member leaves out keeps
+     * its known value.
      */
     private fun store(server: Any?, member: JSONObject?, user: Any? = null): Boolean {
         if (server !is String || member == null) return false
         val id = user as? String ?: member.optJSONObject("user")?.opt("id") as? String ?: member.opt("user_id") as? String ?: return false
-        val roles = member.optJSONArray("roles")?.let { array -> (0 until array.length()).mapNotNull { array.opt(it) as? String } } ?: return false
-        return members.put(server to id, Member(roles, member.opt("nick") as? String))
+        val roles = member.optJSONArray("roles")?.let { array -> (0 until array.length()).mapNotNull { array.opt(it) as? String } }
+        return members.update(server to id) { known ->
+            Member(roles ?: known?.roles ?: return@update null, if (member.has("nick")) member.opt("nick") as? String else known?.nick)
+        }
     }
 
     private fun refreshIf(awaited: Boolean) {
@@ -194,25 +200,36 @@ internal class ServerRoles(guild: JSONObject) {
         BitwisePermissionFlags((member + listOfNotNull(everyone)).mapNotNull(roles::get).fold(0L) { bits, role -> bits or role.permissions })
 }
 
-/** The latest [max] values by key. Reading a missing key marks it awaited, and [put] tells whether it was. */
-private class Recent<K : Any, V : Any>(private val max: Int) {
+/**
+ * The latest [max] values by key. Reading a missing key marks it awaited, and [update] tells whether a view waits
+ * for the new value: one read the key missing, or may show its old value.
+ */
+private class Recent<K : Any, V : Any>(max: Int) {
     // Access order keeps what is on screen, since every draw reads it.
-    private val values = object : LinkedHashMap<K, V>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, V>) = size > max
+    private val values = latest<K, V>(max)
+    private val awaited = latest<K, Unit>(max)
+
+    @Synchronized
+    operator fun get(key: K): V? = values[key] ?: null.also { awaited[key] = Unit }
+
+    /** Sets [key] to what [change] makes of its value, or leaves it when that is null. */
+    @Synchronized
+    fun update(key: K, change: (V?) -> V?): Boolean {
+        val old = values[key]
+        val new = change(old) ?: return false
+        values[key] = new
+        return awaited.remove(key) != null || old != null && old != new
     }
-    private val awaited = ConcurrentHashMap.newKeySet<K>()
 
-    operator fun get(key: K): V? = synchronized(values) { values[key] } ?: null.also { awaited += key }
-
-    fun put(key: K, value: V): Boolean {
-        synchronized(values) { values[key] = value }
-        return awaited.remove(key)
-    }
-
+    @Synchronized
     fun clear() {
-        synchronized(values) { values.clear() }
+        values.clear()
         awaited.clear()
     }
+}
+
+private fun <K, V> latest(max: Int) = object : LinkedHashMap<K, V>(16, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, V>) = size > max
 }
 
 private fun JSONArray?.objects(): List<JSONObject> = this?.let { array -> (0 until array.length()).mapNotNull(array::optJSONObject) }.orEmpty()

@@ -3,9 +3,6 @@
 package app.bliola.extension.discord.chat
 
 import app.bliola.extension.discord.phoenix.FakeDiscord
-import app.bliola.extension.discord.settings.Applies
-import app.bliola.extension.discord.settings.Switch
-import app.bliola.extension.discord.settings.SwitchBoard
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -85,27 +82,47 @@ class MembersTest {
     }
 
     @Test
-    fun `follows no members while no switch that uses them is on`() {
-        board.set(user, false)
-        try {
-            FakeDiscord.received("MESSAGE_CREATE", """{"id":"91","channel_id":"1","guild_id":"22","author":{"id":"95"},"member":{"roles":["7"]}}""")
-            assertNull(Members.usersOf("91"))
-        } finally {
-            board.set(user, true)
-        }
+    fun `reads members from every event that carries them`() {
+        FakeDiscord.received("READY", """{"guilds":[{"id":"40"}],"merged_members":[[{"user_id":"7","roles":["1"]}]]}""")
+        FakeDiscord.received("GUILD_MEMBERS_CHUNK", """{"guild_id":"41","members":[{"user":{"id":"7"},"roles":["2"]}]}""")
+        FakeDiscord.received("PASSIVE_UPDATE_V2", """{"guild_id":"42","updated_members":[{"user":{"id":"7"},"roles":["3"]}]}""")
+        FakeDiscord.received("GUILD_MEMBER_UPDATE", """{"guild_id":"43","user":{"id":"7"},"roles":["4"],"nick":null}""")
+        FakeDiscord.received("VOICE_STATE_UPDATE", """{"guild_id":"44","user_id":"7","member":{"user":{"id":"7"},"roles":["5"]}}""")
+        FakeDiscord.received(
+            "GUILD_MEMBER_LIST_UPDATE",
+            """{"guild_id":"45","ops":[{"op":"SYNC","items":[{"group":{"id":"online"}},{"member":{"user":{"id":"7"},"roles":["6"]}}]},
+            {"op":"UPDATE","item":{"member":{"user":{"id":"8"},"roles":["7"]}}}]}"""
+        )
+        assertEquals(
+            listOf(listOf("1"), listOf("2"), listOf("3"), listOf("4"), listOf("5"), listOf("6")),
+            (40..45).map { Members.memberOf("$it", "7")?.roles }
+        )
+        assertEquals(listOf("7"), Members.memberOf("45", "8")?.roles)
+    }
+
+    @Test
+    fun `keeps what an update leaves out and clears what it sets to null`() {
+        FakeDiscord.received("GUILD_MEMBERS_CHUNK", """{"guild_id":"46","members":[{"user":{"id":"7"},"roles":["1"],"nick":"Seven"}]}""")
+        FakeDiscord.received("PASSIVE_UPDATE_V2", """{"guild_id":"46","updated_members":[{"user":{"id":"7"},"roles":["2"]}]}""")
+        assertEquals(Member(listOf("2"), "Seven"), Members.memberOf("46", "7"))
+        FakeDiscord.received("GUILD_MEMBER_UPDATE", """{"guild_id":"46","user":{"id":"7"},"nick":null}""")
+        assertEquals(Member(listOf("2"), null), Members.memberOf("46", "7"))
+    }
+
+    @Test
+    fun `gives a webhook's message no author, and a message whose webhook is null its author`() {
+        FakeDiscord.received("MESSAGE_CREATE", """{"id":"32","channel_id":"9","guild_id":"22","author":{"id":"5"},"webhook_id":"6"}""")
+        FakeDiscord.received("MESSAGE_CREATE", """{"id":"33","channel_id":"9","guild_id":"22","author":{"id":"7"},"webhook_id":null}""")
+        assertNull(Members.usersOf("32")?.author)
+        assertEquals("7", Members.usersOf("33")?.author)
     }
 
     companion object {
-        private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
-        private lateinit var user: Switch
-
         @JvmStatic
         @BeforeClass
         fun install() {
             FakeDiscord.install()
-            // On for every test but the one that turns it off, as a switch that uses members is.
-            user = board.add("coloredNames", "Chat", "Colored names", "", default = true, Applies.AT_ONCE)
-            Members.follow(user)
+            Members.follow()
         }
     }
 }

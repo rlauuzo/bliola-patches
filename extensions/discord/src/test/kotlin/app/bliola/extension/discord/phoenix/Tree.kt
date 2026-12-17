@@ -11,8 +11,11 @@ internal class Node(val kind: String, val props: Map<String, WireValue>, val chi
 internal fun node(kind: String, vararg props: Pair<String, WireValue>, children: List<Node> = emptyList()) =
     Node(kind, props.toMap(), children)
 
-/** Renders [root] as Discord's first batch after Phoenix forgot its views. Read the result through [Views.all]. */
-internal fun render(root: Node) {
+/**
+ * Renders [root] as Discord's first batch after Phoenix forgot its views, numbering its views from 1 in depth-first
+ * order. Read Discord's views through [Views.all], and the batch Discord gets back, with every edit, in the result.
+ */
+internal fun render(root: Node): ByteArray {
     val batch = ViewBatch()
     var last = 0
     fun add(node: Node): Int {
@@ -25,5 +28,5 @@ internal fun render(root: Node) {
     add(root)
     val bytes = batch.bytes()
     Views.reset()
-    Views.render(bytes, bytes.size)
+    return Views.render(bytes, bytes.size)
 }
