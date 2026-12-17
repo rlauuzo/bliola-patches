@@ -14,7 +14,7 @@ private val SHARE_PARAMETERS: Map<String, Set<String>> = listOf(
 
 private val AD_PARAMETERS = setOf("gclid", "fbclid")
 private val LINK = Regex("^(https?://)([^/?#]+)([^?#]*)(?:\\?([^#]*))?(#.*)?$", RegexOption.IGNORE_CASE)
-private val URL = Regex("https?://[^\\s<>`\"']+", RegexOption.IGNORE_CASE)
+private val URL = Regex("https?://[^\\s<>`\"'|]+", RegexOption.IGNORE_CASE)
 private val TRAILING = Regex("[.,!?;]$")
 
 /** Returns [content] with the share and ad tracking parameters taken out of each link to a known site. */

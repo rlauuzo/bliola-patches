@@ -54,26 +54,31 @@ fun filterCrashDsn(dsn: String?): String? =
 internal fun filterCrashDsn(dsn: String?, blocked: Boolean): String? = if (blocked) "" else dsn
 
 fun cleanOutgoingLinks(switch: Switch) = switch.gated {
-    Rest.edit(CreateMessage) { it.body.content = it.body.content?.let(::cleanLinks) }
+    Rest.edit(CreateMessage) { request -> request.body.content?.let { request.body.content = cleanLinks(it) } }
 }
 
 // Keeps the status the user picked, which may be Idle itself, when Discord turns idle in the background. The
 // presence's `afk` stays, as the server sends push notifications only while it is set. The picked status is tracked
 // while the switch is off too, so turning it on mid-session keeps it.
 fun disableIdleStatus(switch: Switch) {
+    // A throw here would undo the other features' Ready edits, so every field is read as optional. Not every Ready
+    // lists the sessions, and one without them keeps the last known status.
     Gateway.on(Ready) { ready ->
-        // Not every Ready lists the sessions, and one without them keeps the last known status.
-        if (ready.json.has("sessions")) ready.sessions.find { it.sessionId == ready.sessionId }?.let { pickedStatus = it.status }
+        val id = ready.json.opt("session_id") as? String
+        val sessions = ready.json.optJSONArray("sessions")
+        if (id != null && sessions != null) {
+            val session = (0 until sessions.length()).mapNotNull(sessions::optJSONObject).find { it.opt("session_id") == id }
+            (session?.opt("status") as? String)?.let { pickedStatus = StatusType(it) }
+        }
         true
     }
     Host.edit(WebSocket.SendText) { message ->
         val text = message.payload.decodeToString()
-        if ("\"status\"" !in text) return@edit
+        if (!text.startsWith("{") || "\"status\"" !in text) return@edit
         val frame = JSONObject(text)
         // Voice sockets send their heartbeat as op 3 too, without a status.
-        val presence = frame.optJSONObject("d")?.takeIf { frame.optInt("op") == PRESENCE_UPDATE && it.has("status") }
-            ?: return@edit
-        val status = StatusType(presence.getString("status"))
+        val presence = frame.optJSONObject("d")?.takeIf { frame.optInt("op") == PRESENCE_UPDATE } ?: return@edit
+        val status = StatusType(presence.opt("status") as? String ?: return@edit)
         if (status != StatusType.IDLE || presence.optLong("since") == 0L) {
             pickedStatus = status
         } else if (switch.enabled) {

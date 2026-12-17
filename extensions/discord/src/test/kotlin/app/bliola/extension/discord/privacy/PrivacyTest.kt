@@ -3,10 +3,14 @@
 package app.bliola.extension.discord.privacy
 
 import app.bliola.extension.discord.phoenix.FakeDiscord
+import app.bliola.extension.discord.phoenix.OwnCalls
 import app.bliola.extension.discord.settings.Applies
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
+import app.reseam.discord.phoenix.gateway.Gateway
+import app.reseam.discord.phoenix.gateway.Ready
 import app.reseam.discord.phoenix.host.Host
+import app.reseam.discord.phoenix.host.Networking
 import app.reseam.discord.phoenix.host.WebSocket
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -135,6 +139,23 @@ class PrivacyTest {
             "https://youtu.be/a https://www.instagram.com/p/b/",
             cleanLinks("https://youtu.be/a?feature=shared https://www.instagram.com/p/b/?igsh=c")
         )
+        assertEquals("||https://youtu.be/abc||", cleanLinks("||https://youtu.be/abc?si=XYZ||"))
+    }
+
+    @Test
+    fun `cleans the links in a message as it is sent while its switch is on`() {
+        val tracked = """{"content":"see https://youtu.be/a?si=1","nonce":"1"}"""
+        assertEquals("see https://youtu.be/a", sentMessage(tracked).getString("content"))
+        // A message without text, such as a sticker, keeps its body as Phoenix wrote it.
+        val noText = """{"content":null,"sticker_ids":["1"]}"""
+        assertEquals(JSONObject(noText).toString(), sentMessage(noText).toString())
+
+        board.set(linksSwitch, false)
+        try {
+            assertEquals("see https://youtu.be/a?si=1", sentMessage(tracked).getString("content"))
+        } finally {
+            board.set(linksSwitch, true)
+        }
     }
 
     @Test
@@ -180,6 +201,23 @@ class PrivacyTest {
     }
 
     @Test
+    fun `keeps the other Ready edits when a Ready has no usable session`() {
+        listOf(
+            """{"sessions":null}""",
+            """{"sessions":[{"session_id":"a","status":"dnd"}]}""",
+            """{"session_id":"a","sessions":[{"session_id":"a","status":null}]}"""
+        ).forEach { assertTrue(FakeDiscord.received("READY", it).has(READY_EDIT), "Expected $it edited") }
+    }
+
+    @Test
+    fun `sends frames without a status string unchanged`() {
+        listOf("""{"op":3,"d":{"status":null,"since":0}}""", "\"status\"").forEach { frame ->
+            val call = FakeDiscord.phoenixCall(WebSocket.SendText, WebSocket.SendText(1, frame.toByteArray()))
+            assertTrue(assertNotNull(Host.invoke(call)).decodeToString().endsWith(frame), "Expected $frame unchanged")
+        }
+    }
+
+    @Test
     fun `keeps a status picked while the switch was off`() {
         sent("""{"op":3,"d":{"status":"dnd","since":0,"activities":[],"afk":false}}""")
         board.set(idleSwitch, true)
@@ -197,6 +235,13 @@ class PrivacyTest {
         return text.substring(text.indexOf('{'))
     }
 
+    /** The body Discord's server gets when Phoenix sends a message with [body]. */
+    private fun sentMessage(body: String): JSONObject {
+        val send = Networking.Request(7, "POST", "https://discord.com/api/v9/channels/1/messages", emptyList(), payload = body.toByteArray())
+        val forwarded = assertNotNull(Host.invoke(FakeDiscord.phoenixCall(Networking.Request, send)))
+        return JSONObject(OwnCalls.request(forwarded).payload.decodeToString())
+    }
+
     private fun assertPresence(status: String, afk: Boolean, frame: String) {
         val presence = JSONObject(frame).getJSONObject("d")
         assertEquals(status, presence.getString("status"))
@@ -205,11 +250,14 @@ class PrivacyTest {
     }
 
     companion object {
+        // Another feature's edit, which a throw in any Ready handler would undo.
+        private const val READY_EDIT = "privacyTestEdit"
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private lateinit var analyticsSwitch: Switch
         private lateinit var typingSwitch: Switch
         private lateinit var readStateSwitch: Switch
         private lateinit var idleSwitch: Switch
+        private lateinit var linksSwitch: Switch
 
         @BeforeClass
         @JvmStatic
@@ -223,6 +271,9 @@ class PrivacyTest {
                 .also(::localReadState)
             idleSwitch = board.add("disableIdleStatus", "Privacy", "Disable idle status", "", default = false, Applies.AT_ONCE)
                 .also(::disableIdleStatus)
+            linksSwitch = board.add("cleanOutgoingLinks", "Privacy", "Clean sent links", "", default = true, Applies.AT_ONCE)
+                .also(::cleanOutgoingLinks)
+            Gateway.edit(Ready) { it.json.put(READY_EDIT, true) }
         }
     }
 }
