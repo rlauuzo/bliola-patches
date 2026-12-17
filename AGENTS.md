@@ -6,6 +6,11 @@
 - Create a standalone patch only when a feature needs a patch-time choice: distinct privacy or ABI tradeoffs (e.g., `Fix sharing with Phoenix`), no runtime switch, or an opt-in experimental feature (`default = false` on the patch, `default = true` on its switch).
 - Keep existing `SharedPreferences` switch keys (the extension method name after `->`) stable so users keep their saved settings across updates.
 
+## Upgrading Discord
+
+- Put the new version's APKM in `local/` and run `./gradlew :patches:checkApk` until every patch applies. The bridge patch also fails when Discord's bridge lacks a name that phoenix-runtime uses.
+- Once it passes, test the patched app signed in on a device before you release.
+
 ## Releases and PRs
 
 - Target `dev` for feature and fix PRs; `main` is updated via the automated `dev` → `main` PR.

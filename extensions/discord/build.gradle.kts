@@ -22,7 +22,7 @@ android {
 
 dependencies {
     compileOnly(project(":extensions:discord:stub"))
-    implementation("app.reseam:phoenix-runtime:0.1.4")
+    implementation(libs.phoenix.runtime)
 
     testImplementation(project(":extensions:discord:stub"))
     testImplementation(kotlin("test-junit"))
