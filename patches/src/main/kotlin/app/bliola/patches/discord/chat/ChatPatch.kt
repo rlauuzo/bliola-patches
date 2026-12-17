@@ -12,9 +12,17 @@ val tweakChatPatch = phoenixFeaturePatch(
     name = "Tweak chat",
     description = "Adds switches in the Bliola menu to copy profile text, delete messages and open masked links " +
             "without asking, hide or show blocked messages, show seconds and full search dates, reveal " +
-            "spoilers, jump without scrolling or to the first message, preview drafts and turn off message swipes.",
+            "spoilers, jump without scrolling or to the first message, preview drafts, color mentions and voice names " +
+            "by role, mark server staff and turn off message swipes.",
     group = "Chat",
     features = listOf(
+        SwitchedFeature(
+            label = "Colored names",
+            description = "Colors mentions and names in voice channels with the member's role color.",
+            feature = "chat/ColoredNames;->coloredNames",
+            default = false,
+            applies = Applies.AT_ONCE
+        ),
         SwitchedFeature(
             label = "Copy profile text",
             description = "Lets you select and copy the bio and custom status on profiles.",
@@ -67,6 +75,13 @@ val tweakChatPatch = phoenixFeaturePatch(
             label = "Jump to first message",
             description = "Adds a button above Jump To Present that jumps to the first message of a chat.",
             feature = "chat/JumpToFirstMessage;->jumpToFirstMessage",
+            default = false,
+            applies = Applies.AT_ONCE
+        ),
+        SwitchedFeature(
+            label = "Moderator badges",
+            description = "Marks the owner, admins and moderators next to their names in chat.",
+            feature = "chat/ModeratorBadges;->moderatorBadges",
             default = false,
             applies = Applies.AT_ONCE
         ),
