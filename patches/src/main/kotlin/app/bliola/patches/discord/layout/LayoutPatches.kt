@@ -61,8 +61,8 @@ val hidePromotionsPatch = phoenixFeaturePatch(
 
 val hideChatComponentsPatch = phoenixFeaturePatch(
     name = "Hide chat components",
-    description = "Adds switches in the Bliola menu to hide activity invites, gift cards, link cards, " +
-            "reactions, and reply previews in chat, and a server's top emoji in the emoji picker.",
+    description = "Adds switches in the Bliola menu to hide activity invites, gift cards, link cards, reactions " +
+            "and reply previews in chat, and a server's top emoji in the emoji picker.",
     group = "Chat",
     features = listOf(
         SwitchedFeature(

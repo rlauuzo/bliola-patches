@@ -9,8 +9,10 @@ import app.bliola.extension.discord.settings.SwitchBoard
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import org.json.JSONObject
 import org.junit.BeforeClass
 
 class LayoutTest {
@@ -105,6 +107,13 @@ class LayoutTest {
     }
 
     @Test
+    fun `answers a server's top emoji with an empty list without asking Discord`() {
+        val (forwarded, reply) = FakeDiscord.request("GET", "https://discord.com/api/v9/guilds/1/top-emojis")
+        assertFalse(forwarded)
+        assertEquals(0, JSONObject(assertNotNull(reply).payload.decodeToString()).getJSONArray("items").length())
+    }
+
+    @Test
     fun `passes on other events and frames Discord left compressed`() {
         val typing = FakeDiscord.gatewayFrame("""{"t":"TYPING_START","s":4,"op":0,"d":{}}""")
         assertContentEquals(typing, FakeDiscord.deliver(typing))
@@ -129,6 +138,7 @@ class LayoutTest {
             hideReplyPreviews(switch("hideReplyPreviews", Applies.AFTER_RESTART))
             hideActivityInvites(switch("hideActivityInvites", Applies.AFTER_RESTART))
             questsSwitch = switch("hideQuests", Applies.AFTER_RESTART).also(::hideQuests)
+            hideTopServerEmoji(switch("hideTopServerEmoji", Applies.AFTER_RESTART))
         }
     }
 }
