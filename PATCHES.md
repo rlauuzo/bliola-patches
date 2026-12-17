@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v1.0.0-dev.23** (`dev`) · **17 patches** across **1 app** · back to [README](README.md)
+> Generated from `patches-list.json` — **v1.0.0-dev.24** (`dev`) · **18 patches** across **1 app** · back to [README](README.md)
 
 ---
 
@@ -23,6 +23,7 @@
 | **Hide upload menu items** | Adds switches in the Bliola menu to hide items in the upload menus of the message box. |
 | **Log Phoenix bridge** | Logs Phoenix's requests, gateway events and views to logcat, for finding what a patch can match after a Discord update. The log holds links, messages and other account data. |
 | **Privacy** | Blocks analytics, crash reports and tracking in links you send, and adds switches in the Bliola menu to keep your status from going idle, hide your typing indicator and keep read state local. |
+| **Servers** | Adds switches in the Bliola menu to mark every server as read from a server's menu and to show a server's creation date, members, roles and boosts in its options. |
 | **Share media as file** | Sends the picture or video itself, not its link, when you share from the full-screen viewer. Discord is still testing this feature. |
 | **Tweak chat** | Adds switches in the Bliola menu to copy profile text, delete messages and open masked links without asking, hide or show blocked messages, show seconds and full search dates, reveal spoilers, jump without scrolling or to the first message, preview drafts and turn off message swipes. |
 | **Unlock Nitro perks** | Unlocks Nitro themes, app icons, stream quality, Freemoji, and sticker links locally, with switches in the Bliola menu. |

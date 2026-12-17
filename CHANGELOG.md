@@ -1,3 +1,9 @@
+## [1.0.0-dev.24](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.23...v1.0.0-dev.24) (2026-12-17)
+
+### ✨ New Features
+
+* **Discord:** Add `Servers` patch ([#38](https://github.com/rlauuzo/bliola-patches/issues/38)) ([b58a331](https://github.com/rlauuzo/bliola-patches/commit/b58a3318b92984d1f50f86e9bdc00d19ec334dcb))
+
 ## [1.0.0-dev.23](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.22...v1.0.0-dev.23) (2026-12-17)
 
 ### ✨ New Features
