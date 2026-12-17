@@ -11,8 +11,8 @@ import app.bliola.patches.discord.misc.phoenix.phoenixFeaturePatch
 val tweakChatPatch = phoenixFeaturePatch(
     name = "Tweak chat",
     description = "Adds switches in the Bliola menu to copy profile text, delete messages and open masked links " +
-            "without asking, hide or show blocked messages, show seconds and full search dates, reveal spoilers, " +
-            "jump without scrolling and turn off message swipes.",
+            "without asking, hide or show blocked messages, show seconds and full search dates, reveal " +
+            "spoilers, jump without scrolling or to the first message, preview drafts and turn off message swipes.",
     group = "Chat",
     features = listOf(
         SwitchedFeature(
@@ -37,6 +37,13 @@ val tweakChatPatch = phoenixFeaturePatch(
             applies = Applies.AT_ONCE
         ),
         SwitchedFeature(
+            label = "Draft preview",
+            description = "Shows your draft as a message only you can see when you long-press Send.",
+            feature = "chat/DraftPreview;->draftPreview",
+            default = false,
+            applies = Applies.AT_ONCE
+        ),
+        SwitchedFeature(
             label = "Full search dates",
             description = "Shows the date and time of each search result.",
             feature = "chat/Chat;->fullSearchDates",
@@ -53,6 +60,13 @@ val tweakChatPatch = phoenixFeaturePatch(
             label = "Instant chat jumps",
             description = "Jumps to messages without scrolling there.",
             feature = "chat/Chat;->instantChatJumps",
+            default = false,
+            applies = Applies.AT_ONCE
+        ),
+        SwitchedFeature(
+            label = "Jump to first message",
+            description = "Adds a button above Jump To Present that jumps to the first message of a chat.",
+            feature = "chat/JumpToFirstMessage;->jumpToFirstMessage",
             default = false,
             applies = Applies.AT_ONCE
         ),
