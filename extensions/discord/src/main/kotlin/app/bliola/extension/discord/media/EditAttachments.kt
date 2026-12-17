@@ -97,6 +97,9 @@ internal object EditedMessage {
     // Discord copies the link and shows its banner within milliseconds of the press.
     private const val COPY_WITHIN_MS = 1_000L
 
+    // Discord shows the banner for about 3 s, then redraws it once to dismiss it.
+    private const val BANNER_SHOWS_MS = 10_000L
+
     // The message a copied link names.
     private data class Edited(val channelId: String, val messageId: String)
 
@@ -116,6 +119,10 @@ internal object EditedMessage {
 
     @Volatile
     private var copiedBanner: Int? = null
+
+    // Node ids start over when Discord re-creates its guest, so the copied banner's id is only its own this long.
+    @Volatile
+    private var copiedBannerUntil = 0L
 
     // Until when the banner for the patch's copy is due, or null when no copy is waiting for one.
     @Volatile
@@ -152,10 +159,11 @@ internal object EditedMessage {
 
     /** Whether the banner [node] is the one Discord shows for the link the patch copied. */
     fun hidesBanner(node: Int): Boolean {
-        if (node == copiedBanner) return true
+        if (node == copiedBanner && clock() <= copiedBannerUntil) return true
         val due = bannerDueUntil ?: return false
         if (clock() > due) return false
         copiedBanner = node
+        copiedBannerUntil = clock() + BANNER_SHOWS_MS
         bannerDueUntil = null
         return true
     }

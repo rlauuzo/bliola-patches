@@ -143,6 +143,22 @@ class EditAttachmentsTest {
     }
 
     @Test
+    fun `keeps the copied link's banner hidden while it shows, and no longer`() {
+        var now = 0L
+        EditedMessage.clock = { now }
+        startEditing("2001")
+        assertTrue(bannerHidden(51))
+        // Discord redraws the banner about 3 s later to dismiss it.
+        now += 3_000
+        Views.reset()
+        assertTrue(bannerHidden(51))
+        // After Discord re-creates its guest, node ids start over and a later banner can get the same one.
+        now += 600_000
+        Views.reset()
+        assertFalse(bannerHidden(51))
+    }
+
+    @Test
     fun `leaves the files waiting when a draft comes back into the message box`() {
         save()
 
