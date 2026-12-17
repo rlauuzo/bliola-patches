@@ -39,19 +39,17 @@ object GuestRuntime {
         }
         Views.reset()
         val handler = Handler(Looper.myLooper()!!)
+        val edited = EditedBridge(bridge)
         val created = GuestPoster(
             post = { task -> handler.post(task) },
             nativeDispatch = { handle, frame -> WasmRuntime.nativeDispatch(handle, frame) },
             invoke = { frame -> bridge.invoke(frame) },
-            applyOps = { ops ->
-                val edited = Views.render(ops, ops.size)
-                bridge.applyOps(edited, edited.size)
-            }
+            applyOps = { ops -> edited.applyOps(ops, ops.size) }
         )
         Phoenix.connect(enqueue = created::dispatch, call = created::call)
         Views.connect(created::dispatch)
         Views.connectRenderer(created::render)
-        return WasmRuntime.nativeCreateLinked(EditedBridge(bridge)).also { handle -> posters.register(handle, created) }
+        return WasmRuntime.nativeCreateLinked(edited).also { handle -> posters.register(handle, created) }
     }
 
     @JvmStatic

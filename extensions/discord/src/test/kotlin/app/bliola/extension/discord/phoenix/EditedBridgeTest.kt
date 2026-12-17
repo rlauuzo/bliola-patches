@@ -2,7 +2,6 @@
 
 package app.bliola.extension.discord.phoenix
 
-import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.MediaTranscoder
 import com.discord.nativeapp.leyline.bridge.WasmRuntime
@@ -29,12 +28,10 @@ class EditedBridgeTest {
 
     @Test
     fun `answers a call a feature takes and keeps it from Discord`() {
-        var call: ByteArray? = null
-        Phoenix.connect(enqueue = { }, call = { call = it })
-        Host.call(MediaTranscoder.TempFiles, MediaTranscoder.TempFiles())
+        val call = FakeDiscord.phoenixCall(MediaTranscoder.TempFiles, MediaTranscoder.TempFiles())
         val discord = FakeBridge()
 
-        val reply = EditedBridge(discord).invoke(FakeDiscord.asPhoenixCall(assertNotNull(call)))
+        val reply = EditedBridge(discord).invoke(call)
 
         assertNotNull(reply)
         assertTrue(discord.invoked.isEmpty())
