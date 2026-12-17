@@ -1,3 +1,9 @@
+## [1.0.0-dev.25](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.24...v1.0.0-dev.25) (2026-12-17)
+
+### ✨ New Features
+
+* **Discord:** Add Colored names and Moderator badges to `Tweak chat` ([#39](https://github.com/rlauuzo/bliola-patches/issues/39)) ([00e9b3a](https://github.com/rlauuzo/bliola-patches/commit/00e9b3a255650a96f2def83a990791eb25815851))
+
 ## [1.0.0-dev.24](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.23...v1.0.0-dev.24) (2026-12-17)
 
 ### ✨ New Features

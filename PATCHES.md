@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v1.0.0-dev.24** (`dev`) · **18 patches** across **1 app** · back to [README](README.md)
+> Generated from `patches-list.json` — **v1.0.0-dev.25** (`dev`) · **18 patches** across **1 app** · back to [README](README.md)
 
 ---
 
@@ -25,7 +25,7 @@
 | **Privacy** | Blocks analytics, crash reports and tracking in links you send, and adds switches in the Bliola menu to keep your status from going idle, hide your typing indicator and keep read state local. |
 | **Servers** | Adds switches in the Bliola menu to mark every server as read from a server's menu and to show a server's creation date, members, roles and boosts in its options. |
 | **Share media as file** | Sends the picture or video itself, not its link, when you share from the full-screen viewer. Discord is still testing this feature. |
-| **Tweak chat** | Adds switches in the Bliola menu to copy profile text, delete messages and open masked links without asking, hide or show blocked messages, show seconds and full search dates, reveal spoilers, jump without scrolling or to the first message, preview drafts and turn off message swipes. |
+| **Tweak chat** | Adds switches in the Bliola menu to copy profile text, delete messages and open masked links without asking, hide or show blocked messages, show seconds and full search dates, reveal spoilers, jump without scrolling or to the first message, preview drafts, color mentions by role, mark server staff and turn off message swipes. |
 | **Unlock Nitro perks** | Unlocks Nitro themes, app icons, stream quality, Freemoji, and sticker links locally, with switches in the Bliola menu. |
 | **Use Bliola icons** | Replaces Discord's app icon, splash screen, and notification icons with the Bliola dog. |
 
