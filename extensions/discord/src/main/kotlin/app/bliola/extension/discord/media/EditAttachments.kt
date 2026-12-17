@@ -21,6 +21,7 @@ import app.reseam.discord.phoenix.ui.hidden
 import app.reseam.discord.phoenix.ui.view
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -128,8 +129,8 @@ internal object EditedMessage {
     @Volatile
     private var bannerDueUntil: Long? = null
 
-    @Volatile
-    private var armed: Armed? = null
+    // The timer thread clears it while Discord's thread may arm a newer edit.
+    private val armed = AtomicReference<Armed?>()
 
     internal var clock: () -> Long = System::currentTimeMillis
 
@@ -138,7 +139,7 @@ internal object EditedMessage {
     /** Presses Copy Message Link along with [edit], the Edit Message row, in the same frame so the sheet is still open. */
     fun onEditStart(edit: View) {
         editing = null
-        armed = null
+        armed.set(null)
         val copyLink = Views.all(COPY_LINK_ROW).firstOrNull() ?: return
         SameFrame.alsoSend(edit, copyLink)
         copyPressedAt = clock()
@@ -170,7 +171,7 @@ internal object EditedMessage {
 
     fun onCancel() {
         editing = null
-        armed = null
+        armed.set(null)
     }
 
     /** Arms the edited message when Send saves an edit while files wait in the message box. */
@@ -180,12 +181,12 @@ internal object EditedMessage {
         // user's, which ends any edit too and which no earlier edit may take over.
         editing = null
         if (!bannerShown()) {
-            armed = null
+            armed.set(null)
             return
         }
         if (edit == null || !hasWaitingFiles()) return
         val token = Armed(edit, clock())
-        armed = token
+        armed.set(token)
         sendFilesOnceEditEnds(token, EDIT_END_POLLS)
     }
 
@@ -196,7 +197,7 @@ internal object EditedMessage {
 
     /** Takes over the send of the waiting files, and returns false when it does so the send never reaches Discord. */
     fun passOn(request: CreateMessage): Boolean {
-        val target = armed ?: return true
+        val target = armed.get() ?: return true
         if (clock() - target.at > ARMED_FOR_MS) {
             disarm(target)
             return true
@@ -241,7 +242,7 @@ internal object EditedMessage {
 
     internal fun resetForTest() {
         editing = null
-        armed = null
+        armed.set(null)
         copyPressedAt = null
         copiedBanner = null
         bannerDueUntil = null
@@ -253,7 +254,7 @@ internal object EditedMessage {
         schedule(EDIT_END_POLL_MS) {
             when {
                 // A cancel, a new edit or another Save replaced this one.
-                armed !== token -> Unit
+                armed.get() !== token -> Unit
                 bannerShown() -> if (pollsLeft > 0) sendFilesOnceEditEnds(token, pollsLeft - 1) else disarm(token)
                 // A draft back in the box would go out with the files, so they wait for the user instead.
                 !hasWaitingFiles() || Views.all(DRAFT).isNotEmpty() -> disarm(token)
@@ -263,7 +264,7 @@ internal object EditedMessage {
     }
 
     private fun disarm(token: Armed) {
-        if (armed === token) armed = null
+        armed.compareAndSet(token, null)
     }
 
     private fun onTimer(delayMs: Long, task: () -> Unit) {
