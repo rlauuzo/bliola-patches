@@ -10,9 +10,16 @@ import app.bliola.patches.discord.misc.phoenix.phoenixFeaturePatch
 
 val hidePromotionsPatch = phoenixFeaturePatch(
     name = "Hide promotions",
-    description = "Hides Nitro, Shop and gift buttons, and quests. Each has a switch in the Bliola menu.",
+    description = "Hides Nitro, Shop and gift buttons, quests, the contact sync prompt, and Nitro promotions " +
+            "in group chats and emoji and sticker search. Each has a switch in the Bliola menu.",
     group = "Promotions",
     features = listOf(
+        SwitchedFeature(
+            label = "Hide contact sync prompt",
+            description = "Hides the contact sync prompt on the friends screen.",
+            feature = "layout/Layout;->hideContactSyncPrompt",
+            applies = Applies.AT_ONCE
+        ),
         SwitchedFeature(
             label = "Hide gift button",
             description = "Hides the gift button next to the message box.",
@@ -20,9 +27,21 @@ val hidePromotionsPatch = phoenixFeaturePatch(
             applies = Applies.AT_ONCE
         ),
         SwitchedFeature(
+            label = "Hide group chat promotion",
+            description = "Hides the Nitro promotion in group chats.",
+            feature = "layout/Layout;->hideGroupChatPromotion",
+            applies = Applies.AT_ONCE
+        ),
+        SwitchedFeature(
             label = "Hide Nitro buttons",
             description = "Hides the Nitro buttons in settings and on your profile.",
             feature = "layout/Layout;->hideNitroButtons",
+            applies = Applies.AT_ONCE
+        ),
+        SwitchedFeature(
+            label = "Hide picker promotions",
+            description = "Hides the Nitro promotions in emoji and sticker search.",
+            feature = "layout/Layout;->hidePickerPromotions",
             applies = Applies.AT_ONCE
         ),
         SwitchedFeature(
@@ -43,7 +62,7 @@ val hidePromotionsPatch = phoenixFeaturePatch(
 val hideChatComponentsPatch = phoenixFeaturePatch(
     name = "Hide chat components",
     description = "Adds switches in the Bliola menu to hide activity invites, gift cards, link cards, " +
-            "reactions, and reply previews in chat.",
+            "reactions, and reply previews in chat, and a server's top emoji in the emoji picker.",
     group = "Chat",
     features = listOf(
         SwitchedFeature(
@@ -78,6 +97,13 @@ val hideChatComponentsPatch = phoenixFeaturePatch(
             label = "Hide reply previews",
             description = "Shows replies as plain messages, without the message they reply to.",
             feature = "layout/Layout;->hideReplyPreviews",
+            default = false,
+            applies = Applies.AFTER_RESTART
+        ),
+        SwitchedFeature(
+            label = "Hide top server emoji",
+            description = "Hides a server's top emoji in the emoji picker, so Frequently Used comes first.",
+            feature = "layout/Layout;->hideTopServerEmoji",
             default = false,
             applies = Applies.AFTER_RESTART
         )
