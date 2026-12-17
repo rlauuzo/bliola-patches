@@ -55,7 +55,6 @@ class EditAttachmentsTest {
         current = this
         board.set(attachSwitch, true)
         EditedMessage.resetForTest()
-        AttachmentCounts.resetForTest()
         Views.reset()
         EditedMessage.schedule = { _, task -> tasks += task }
     }
@@ -272,30 +271,14 @@ class EditAttachmentsTest {
 
     @Test
     fun `adds the files when they fill the edited message up to ten`() {
-        AttachmentCounts.record(messageWithFiles(id = "2001", count = 8))
-        startEditing("2001")
-        messageBox(editing = true, waitingFiles = 2)
-        fire(send(), "press")
+        messageOnServer = messageWithFiles(id = "2001", count = 9).toString()
+        saveEdit()
 
         assertFalse(sendFiles(content = "").first)
         assertEquals(listOf("GET", "PATCH"), requests.map { it.method })
+        assertEquals(10, JSONObject(requests[1].payload.decodeToString()).getJSONArray("attachments").length())
     }
 
-    @Test
-    fun `sends the files as a new message when they would not fit on the edited message`() {
-        AttachmentCounts.record(messageWithFiles(id = "2001", count = 9))
-        startEditing("2001")
-        messageBox(editing = true, waitingFiles = 2)
-        fire(send(), "press")
-
-        val presses = pressesSent()
-        messageBox(editing = false, waitingFiles = 2)
-        runNextTask()
-        assertEquals(listOf(SEND_NODE), presses())
-
-        assertTrue(sendFiles(content = "").first)
-        assertEquals(emptyList(), requests)
-    }
 
     @Test
     fun `leaves a later send of the user's alone when the patch's own send never came`() {

@@ -32,12 +32,15 @@ private val COPY_LINK_ROW = view { accessibilityId("message.actions.copy_link") 
 private val BANNER_CONTENT = view { within(view { kind("banner") }) }
 
 // Copy Message Link copies https://discord.com/channels/<server or @me>/<channel>/<message>.
-private val MESSAGE_LINK = Regex("""/channels/[^/]+/\d+/(\d+)$""")
+private val MESSAGE_LINK = Regex("""/channels/[^/]+/(\d+)/(\d+)$""")
 private val MESSAGE_BOX = view { accessibilityId("chat-input-container") }
 
 // The message box's banner shows this cancel button both while editing and while replying.
 private val BANNER_CANCEL = view { accessibilityId("composer.context.cancel") }
 private val SEND = view { accessibilityId("send") }
+
+// While the photo grid is open, Discord draws the message box's Send as this view.
+private val GRID_SEND = view { accessibilityId("mk-send-fab") }
 private val WAITING_FILE = view {
     within(MESSAGE_BOX)
     offers("remove")
@@ -60,7 +63,6 @@ private val FAILED = """{"message":"Could not add the files to the edited messag
  * and the link Discord copies names the message. That link never reaches the clipboard.
  */
 fun addAttachmentsWhenEditing(switch: Switch) {
-    AttachmentCounts.ensureInstalled()
     switch.gated {
         Views.on(EDIT_MESSAGE_ROW, "press") { edit, _ ->
             EditedMessage.onEditStart(edit)
@@ -74,6 +76,10 @@ fun addAttachmentsWhenEditing(switch: Switch) {
         }
         Views.on(SEND, "press") { _, _ ->
             EditedMessage.onSend()
+            true
+        }
+        Views.on(GRID_SEND, "press") { _, _ ->
+            EditedMessage.onGridSend()
             true
         }
         Rest.on(CreateMessage) { request -> EditedMessage.passOn(request) }
@@ -91,8 +97,10 @@ internal object EditedMessage {
     // Discord copies the link and shows its banner within milliseconds of the press.
     private const val COPY_WITHIN_MS = 1_000L
 
-    // [addTo] is null when the files don't fit on the edited message, so their send stays a new message.
-    private class Armed(val addTo: String?, val at: Long)
+    // The message a copied link names.
+    private data class Edited(val channelId: String, val messageId: String)
+
+    private class Armed(val edit: Edited, val at: Long)
 
     private val timer = Executors.newSingleThreadScheduledExecutor { runnable ->
         Thread(runnable, "bliola-edit-attachments").apply { isDaemon = true }
@@ -100,7 +108,7 @@ internal object EditedMessage {
 
     // The message of the last Edit Message tap, from its copied link, until its edit is saved or cancelled.
     @Volatile
-    private var editing: String? = null
+    private var editing: Edited? = null
 
     // When the patch pressed Copy Message Link for an Edit Message tap, until Discord copies the link.
     @Volatile
@@ -133,9 +141,10 @@ internal object EditedMessage {
     fun onCopied(text: String): Boolean {
         val pressedAt = copyPressedAt ?: return true
         copyPressedAt = null
-        val messageId = MESSAGE_LINK.find(text)?.groupValues?.get(1)
-        if (messageId == null || clock() - pressedAt > COPY_WITHIN_MS) return true
-        editing = messageId
+        val link = MESSAGE_LINK.find(text)
+        if (link == null || clock() - pressedAt > COPY_WITHIN_MS) return true
+        val (channelId, messageId) = link.destructured
+        editing = Edited(channelId, messageId)
         copiedBanner = null
         bannerDueUntil = clock() + COPY_WITHIN_MS
         return false
@@ -158,15 +167,23 @@ internal object EditedMessage {
 
     /** Arms the edited message when Send saves an edit while files wait in the message box. */
     fun onSend() {
-        val messageId = editing
+        val edit = editing
         // Send without the banner, or Save itself, ends any edit, so a later reply's banner finds none.
         editing = null
-        val waiting = Views.all(WAITING_FILE).size
-        if (messageId == null || !bannerShown() || waiting == 0) return
-        val onMessage = AttachmentCounts.of(messageId) ?: 0
-        val token = Armed(messageId.takeIf { onMessage + waiting <= MAX_FILES }, clock())
+        // Without the banner, Send posts a new message of the user's, which no earlier edit may take over.
+        if (!bannerShown()) {
+            armed = null
+            return
+        }
+        if (edit == null || !hasWaitingFiles()) return
+        val token = Armed(edit, clock())
         armed = token
         sendFilesOnceEditEnds(token, EDIT_END_POLLS)
+    }
+
+    /** Takes a Send from the photo grid without the banner as a new message of the user's, as [onSend] does. */
+    fun onGridSend() {
+        if (!bannerShown()) onSend()
     }
 
     /** Takes over the send of the waiting files, and returns false when it does so the send never reaches Discord. */
@@ -176,6 +193,7 @@ internal object EditedMessage {
             disarm(target)
             return true
         }
+        if (request.channelId != target.edit.channelId) return true
         val send = request.request
         val body = runCatching { JSONObject(send.payload.decodeToString()) }.getOrNull() ?: return true
         val uploads = body.optJSONArray("attachments")
@@ -184,27 +202,29 @@ internal object EditedMessage {
             body.has("message_reference")
         ) return true
         disarm(target)
-        val messageId = target.addTo ?: return true
+        val (channelId, messageId) = target.edit
 
-        val channelId = request.channelId
         // Discord serves the single-message route to bots only, so the message is read with `around`.
         Rest.get(ListMessages, channelId, query = mapOf("around" to messageId, "limit" to "1"))
             .thenCompose { read ->
                 val message = read.body.first { it.id == messageId }
-                val attachments = JSONArray()
-                message.attachments.forEach { attachments.put(JSONObject().put("id", it.id)) }
-                for (i in 0 until uploads.length()) attachments.put(uploads.getJSONObject(i))
-                Rest.send(EditMessage, EditMessage.Body(JSONObject().put("attachments", attachments)), channelId, messageId)
+                if (message.attachments.size + uploads.length() > MAX_FILES) {
+                    // The files go out as a new message, as they would without the patch.
+                    Rest.send(CreateMessage, CreateMessage.Body(body), channelId)
+                } else {
+                    val attachments = JSONArray()
+                    message.attachments.forEach { attachments.put(JSONObject().put("id", it.id)) }
+                    for (i in 0 until uploads.length()) attachments.put(uploads.getJSONObject(i))
+                    Rest.send(EditMessage, EditMessage.Body(JSONObject().put("attachments", attachments)), channelId, messageId)
+                }
             }
-            .whenComplete { edited, error ->
+            .whenComplete { sent, error ->
                 if (error != null) {
                     send.respond(502, FAILED)
                 } else {
-                    // The send's nonce lets Discord swap its pending bubble for the edited message.
-                    val message = edited.body.json
+                    // The send's nonce lets Discord swap its pending bubble for the edited or new message.
+                    val message = sent.body.json
                     body.opt("nonce")?.let { message.put("nonce", it) }
-                    // Hooks see neither the patch's PATCH nor an answer to this send, so the new count is recorded here.
-                    AttachmentCounts.record(message)
                     send.respond(200, message.toString().toByteArray())
                 }
             }
