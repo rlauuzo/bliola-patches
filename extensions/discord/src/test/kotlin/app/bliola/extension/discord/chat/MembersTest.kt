@@ -3,6 +3,9 @@
 package app.bliola.extension.discord.chat
 
 import app.bliola.extension.discord.phoenix.FakeDiscord
+import app.bliola.extension.discord.settings.Applies
+import app.bliola.extension.discord.settings.Switch
+import app.bliola.extension.discord.settings.SwitchBoard
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -81,12 +84,28 @@ class MembersTest {
         assertNull(Members.memberOf("22", "5"))
     }
 
+    @Test
+    fun `follows no members while no switch that uses them is on`() {
+        board.set(user, false)
+        try {
+            FakeDiscord.received("MESSAGE_CREATE", """{"id":"91","channel_id":"1","guild_id":"22","author":{"id":"95"},"member":{"roles":["7"]}}""")
+            assertNull(Members.usersOf("91"))
+        } finally {
+            board.set(user, true)
+        }
+    }
+
     companion object {
+        private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
+        private lateinit var user: Switch
+
         @JvmStatic
         @BeforeClass
         fun install() {
             FakeDiscord.install()
-            Members.follow()
+            // On for every test but the one that turns it off, as a switch that uses members is.
+            user = board.add("coloredNames", "Chat", "Colored names", "", default = true, Applies.AT_ONCE)
+            Members.follow(user)
         }
     }
 }

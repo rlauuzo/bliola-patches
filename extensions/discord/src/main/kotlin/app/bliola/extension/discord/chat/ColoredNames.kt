@@ -20,9 +20,9 @@ private val MESSAGE_TEXT = KeyedIds("message.content:").part(TEXT)
 private val VOICE_USER_NAME = KeyedIds("voice-user-").firstPart(TEXT)
 
 // Mentions and names in voice channels take the member's role color in the open server, as Discord gives authors and
-// member lists. The members are followed while the switch is off too, so turning it on applies at once.
+// member lists. The members are followed while this or Moderator badges is on.
 fun coloredNames(switch: Switch) {
-    Members.follow()
+    Members.follow(switch)
     switch.gated {
         Views.edit(VOICE_USER_NAME) { user -> colorOf(user)?.let { color = opaque(it) } }
         Views.edit(MESSAGE_TEXT) { message ->

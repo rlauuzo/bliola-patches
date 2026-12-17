@@ -4,6 +4,7 @@
 package app.bliola.extension.discord.chat
 
 import app.bliola.extension.discord.servers.GuildData
+import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.Messages
 import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.discord.BitwisePermissionFlags
@@ -18,6 +19,7 @@ import app.reseam.discord.phoenix.gateway.VoiceStateUpdate
 import app.reseam.discord.phoenix.json.RawObject
 import app.reseam.discord.phoenix.ui.Views
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONArray
 import org.json.JSONObject
@@ -61,21 +63,28 @@ internal object Members {
 
     fun usersOf(message: String): MessageUsers? = messages[message]
 
+    // The switches that use members. Members are followed only while one of them is on, so Tweak chat costs nothing
+    // more for someone who uses neither.
+    private val users = CopyOnWriteArrayList<Switch>()
+
     // A throw in a gateway handler would undo the other features' edits of the event, so every field is read as optional.
-    fun follow() {
+    fun follow(switch: Switch) {
+        users += switch
         if (!following.compareAndSet(false, true)) return
         OpenServer.follow()
         Phoenix.ungated {
-            Messages.edit { message -> read(message.json) }
-            Gateway.on(Ready) { ready ->
+            Gateway.on(Ready) {
                 // A new session may be another account's, and the servers' roles may have changed meanwhile.
                 members.clear()
                 servers.clear()
                 fetchedAt.clear()
                 GuildData.clear()
-                mergedMembers(ready.json)
                 true
             }
+        }
+        Phoenix.gated({ users.any { it.enabled } }) {
+            Messages.edit { message -> read(message.json) }
+            Gateway.on(Ready) { mergedMembers(it.json); true }
             Gateway.on(ReadySupplemental) { mergedMembers(it.json); true }
             Gateway.on(GuildMembersChunk) { stored(it.json.opt("guild_id"), it.json.optJSONArray("members").objects()); true }
             Gateway.on(PassiveUpdateV2) { stored(it.json.opt("guild_id"), it.json.optJSONArray("updated_members").objects()); true }
