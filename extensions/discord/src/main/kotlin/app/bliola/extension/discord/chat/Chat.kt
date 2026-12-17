@@ -32,7 +32,7 @@ private const val REVEAL_SPOILERS = "reveal_spoilers"
 // A Delete row opens its confirmation at once, so one that opens later was asked for by something else.
 private const val CONFIRMATION_DELAY_NS = 3_000_000_000L
 
-private val MESSAGE_LIST = view { kind("list"); contains(MESSAGE_ROW) }
+internal val MESSAGE_LIST = view { kind("list"); contains(MESSAGE_ROW) }
 private val DELETE = view { accessibilityId("message.actions.delete") }
 private val MASKED_LINK_WARNING = view { matching(ALERT); contains(view { accessibilityId("masked-link-url") }) }
 private val SEARCH_RESULT_HEADER = view { precedes(view { accessibilityId("message-row-chat-item") }) }
