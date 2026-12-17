@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-17T18:43:20",
-  "description": "## [1.0.0-dev.24](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.23...v1.0.0-dev.24) (2026-12-17)\n\n### ✨ New Features\n\n* **Discord:** Add `Servers` patch ([#38](https://github.com/rlauuzo/bliola-patches/issues/38)) ([b58a331](https://github.com/rlauuzo/bliola-patches/commit/b58a3318b92984d1f50f86e9bdc00d19ec334dcb))",
-  "download_url": "https://github.com/rlauuzo/bliola-patches/releases/download/v1.0.0-dev.24/patches-1.0.0-dev.24.mpp",
+  "created_at": "2026-12-17T19:34:59",
+  "description": "## [1.0.0-dev.25](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.24...v1.0.0-dev.25) (2026-12-17)\n\n### ✨ New Features\n\n* **Discord:** Add Colored names and Moderator badges to `Tweak chat` ([#39](https://github.com/rlauuzo/bliola-patches/issues/39)) ([00e9b3a](https://github.com/rlauuzo/bliola-patches/commit/00e9b3a255650a96f2def83a990791eb25815851))",
+  "download_url": "https://github.com/rlauuzo/bliola-patches/releases/download/v1.0.0-dev.25/patches-1.0.0-dev.25.mpp",
   "signature_download_url": "",
-  "version": "1.0.0-dev.24"
+  "version": "1.0.0-dev.25"
 }
