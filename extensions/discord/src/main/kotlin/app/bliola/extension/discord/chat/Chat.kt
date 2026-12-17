@@ -5,7 +5,6 @@
 
 package app.bliola.extension.discord.chat
 
-import android.os.SystemClock
 import android.text.format.DateFormat as AndroidDateFormat
 import android.text.format.DateUtils
 import app.bliola.extension.discord.settings.Switch
@@ -30,7 +29,7 @@ import java.util.concurrent.atomic.AtomicLong
 private const val REVEAL_SPOILERS = "reveal_spoilers"
 
 // A Delete row opens its confirmation at once, so one that opens later was asked for by something else.
-private const val CONFIRMATION_DELAY_MS = 3000L
+private const val CONFIRMATION_DELAY_NS = 3_000_000_000L
 
 private val MESSAGE_LIST = view { kind("list"); contains(MESSAGE_ROW) }
 private val DELETE = view { accessibilityId("message.actions.delete") }
@@ -83,12 +82,12 @@ fun skipMaskedLinkWarnings(switch: Switch) = switch.gated {
 fun deleteWithoutConfirmation(switch: Switch) = switch.gated {
     val pressedAt = AtomicLong()
     Views.on(DELETE, "press") { _, _ ->
-        pressedAt.set(SystemClock.uptimeMillis())
+        pressedAt.set(System.nanoTime())
         true
     }
     acceptAlerts(CONFIRMATION, ready = MessageTimestamp.match) {
         val at = pressedAt.getAndSet(0L)
-        at != 0L && SystemClock.uptimeMillis() - at < CONFIRMATION_DELAY_MS
+        at != 0L && System.nanoTime() - at < CONFIRMATION_DELAY_NS
     }
 }
 
