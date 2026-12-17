@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-17T05:46:10",
-  "description": "## [1.0.0-dev.16](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.15...v1.0.0-dev.16) (2026-12-17)\n\n### ✨ New Features\n\n* **Discord:** Support Discord 358.15 ([#26](https://github.com/rlauuzo/bliola-patches/issues/26)) ([60bf6dd](https://github.com/rlauuzo/bliola-patches/commit/60bf6dd3b359160cd01cbb4894b14f01d3b8a89b))",
-  "download_url": "https://github.com/rlauuzo/bliola-patches/releases/download/v1.0.0-dev.16/patches-1.0.0-dev.16.mpp",
+  "created_at": "2026-12-17T06:43:09",
+  "description": "## [1.0.0-dev.17](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.16...v1.0.0-dev.17) (2026-12-17)\n\n### 🐛 Bug Fixes\n\n* **Discord:** Let Discord shrink images over the upload limit with Better image quality ([#28](https://github.com/rlauuzo/bliola-patches/issues/28)) ([4679aff](https://github.com/rlauuzo/bliola-patches/commit/4679aff70dfd653f795296dddefacb8a02711902))",
+  "download_url": "https://github.com/rlauuzo/bliola-patches/releases/download/v1.0.0-dev.17/patches-1.0.0-dev.17.mpp",
   "signature_download_url": "",
-  "version": "1.0.0-dev.16"
+  "version": "1.0.0-dev.17"
 }
