@@ -109,11 +109,14 @@ class MediaTest {
             assertEquals(0.6, encode(40, 4000, 3000, 0.6))
             assertContentEquals(fitted, deliverTranscode(Transcode(id = 40, payload = fitted)).payload)
 
-            FakeDiscord.received("READY", """{"user":{"id":"1","premium_type":2}}""")
-            decode(41, "image/png", original)
-            deliverTranscode(Transcode(id = 41, width = 4000, height = 3000))
-            assertEquals(0.6, encode(41, 4000, 3000, 0.6))
-            assertContentEquals(original, deliverTranscode(Transcode(id = 41, payload = fitted)).payload)
+            // Nitro Basic's limit of 50 MB and Nitro's of 500 MB both fit the image.
+            listOf(41 to 3, 42 to 2).forEach { (id, premiumType) ->
+                FakeDiscord.received("READY", """{"user":{"id":"1","premium_type":$premiumType}}""")
+                decode(id, "image/png", original)
+                deliverTranscode(Transcode(id = id, width = 4000, height = 3000))
+                assertEquals(0.6, encode(id, 4000, 3000, 0.6))
+                assertContentEquals(original, deliverTranscode(Transcode(id = id, payload = fitted)).payload)
+            }
         } finally {
             board.set(imageQualitySwitch, false)
             LocalNitro.resetForTest()
