@@ -24,7 +24,7 @@ internal object FakeDiscord {
     val VIEW_PROPS = listOf(
         "accessibilityId", "role", "hidden", "on", "uri", "press",
         "accessibilityChecked", "enabled", "opacity", "accessibilityDisabled", "pointerEvents",
-        "first", "index", "rowLongPress", "longPress", "value", "accessibilityActions", "name", "label"
+        "value", "accessibilityActions", "name", "label"
     )
 
     private var lastHttp: Http? = null
@@ -34,7 +34,7 @@ internal object FakeDiscord {
         if (Phoenix.installed) return
         // The runtime lists the calls and events it uses, but not their modules.
         val names = Phoenix::class.java.getResource("/META-INF/phoenix/host-names.txt")!!.readText().lines() +
-                listOf("Networking", "AppIcon", "MediaTranscoder")
+                listOf("Networking", "AppIcon", "MediaTranscoder", "Clipboard")
         Phoenix.install(names.toTypedArray(), VIEW_PROPS.toTypedArray())
         handleGatewayFrames()
         Host.onEvent(Http) { lastHttp = it }
@@ -80,10 +80,10 @@ internal object FakeDiscord {
         return RequestResult(forwarded, reply)
     }
 
-    /** The body Phoenix gets when the server answers its [method] request of [url], carrying [payload], with [body]. */
-    fun response(url: String, body: String, method: String = "GET", payload: String = ""): JSONObject {
+    /** The body Phoenix gets when the server answers its request of [url] with [body]. */
+    fun response(url: String, body: String): JSONObject {
         lateinit var response: ByteArray
-        val request = Networking.Request(7, method, url, emptyList(), payload = payload.toByteArray())
+        val request = Networking.Request(7, "GET", url, emptyList(), payload = byteArrayOf())
         Host.invoke(phoenixCall(Networking.Request, request) { response = it })
         Host.send(Http(id = 7, status = 200, payload = body.toByteArray()))
         return json(deliver(response))

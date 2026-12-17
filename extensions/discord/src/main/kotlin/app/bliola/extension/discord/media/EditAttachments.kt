@@ -4,8 +4,11 @@
 
 package app.bliola.extension.discord.media
 
+import app.bliola.extension.discord.phoenix.SameFrame
 import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.WireValue
+import app.reseam.discord.phoenix.host.Clipboard
+import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.respond
 import app.reseam.discord.phoenix.rest.CreateMessage
 import app.reseam.discord.phoenix.rest.EditMessage
@@ -14,6 +17,7 @@ import app.reseam.discord.phoenix.rest.Rest
 import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.accessibilityId
+import app.reseam.discord.phoenix.ui.hidden
 import app.reseam.discord.phoenix.ui.view
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -21,11 +25,19 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 private val EDIT_MESSAGE_ROW = view { accessibilityId("message.actions.edit") }
-internal val MESSAGE_BOX = view { accessibilityId("chat-input-container") }
+private val COPY_LINK_ROW = view { accessibilityId("message.actions.copy_link") }
+
+// Discord confirms a copied link with a banner, also when the copy never reached the clipboard. It draws a banner in
+// an overlay that ignores `hidden`, so the patch hides what the banner holds.
+private val BANNER_CONTENT = view { within(view { kind("banner") }) }
+
+// Copy Message Link copies https://discord.com/channels/<server or @me>/<channel>/<message>.
+private val MESSAGE_LINK = Regex("""/channels/[^/]+/\d+/(\d+)$""")
+private val MESSAGE_BOX = view { accessibilityId("chat-input-container") }
 
 // The message box's banner shows this cancel button both while editing and while replying.
 private val BANNER_CANCEL = view { accessibilityId("composer.context.cancel") }
-internal val SEND = view { accessibilityId("send") }
+private val SEND = view { accessibilityId("send") }
 private val WAITING_FILE = view {
     within(MESSAGE_BOX)
     offers("remove")
@@ -43,14 +55,19 @@ private val FAILED = """{"message":"Could not add the files to the edited messag
  *
  * Discord keeps such files for the next message. Once the edit is saved, this presses Send for them and turns that
  * send into a PATCH of the edited message, so the upload keeps Discord's own progress and cancel.
+ *
+ * The message action sheet doesn't say which message it is for, so an Edit Message tap also presses Copy Message Link,
+ * and the link Discord copies names the message. That link never reaches the clipboard.
  */
 fun addAttachmentsWhenEditing(switch: Switch) {
-    LongPressedMessage.ensureInstalled()
+    AttachmentCounts.ensureInstalled()
     switch.gated {
-        Views.on(EDIT_MESSAGE_ROW, "press") { _, _ ->
-            EditedMessage.onEditStart()
+        Views.on(EDIT_MESSAGE_ROW, "press") { edit, _ ->
+            EditedMessage.onEditStart(edit)
             true
         }
+        Host.on(Clipboard.SetString) { copy -> EditedMessage.onCopied(copy.payload.decodeToString()) }
+        Views.edit(BANNER_CONTENT) { if (parent?.let { it.kind == "banner" && EditedMessage.hidesBanner(it.id) } == true) hidden = true }
         Views.on(BANNER_CANCEL, "press") { _, _ ->
             EditedMessage.onCancel()
             true
@@ -71,6 +88,9 @@ internal object EditedMessage {
     private const val EDIT_END_POLL_MS = 100L
     private const val EDIT_END_POLLS = 30
 
+    // Discord copies the link and shows its banner within milliseconds of the press.
+    private const val COPY_WITHIN_MS = 1_000L
+
     // [addTo] is null when the files don't fit on the edited message, so their send stays a new message.
     private class Armed(val addTo: String?, val at: Long)
 
@@ -78,9 +98,20 @@ internal object EditedMessage {
         Thread(runnable, "bliola-edit-attachments").apply { isDaemon = true }
     }
 
-    // The message whose Edit Message row was pressed, until its edit is saved or cancelled.
+    // The message of the last Edit Message tap, from its copied link, until its edit is saved or cancelled.
     @Volatile
     private var editing: String? = null
+
+    // When the patch pressed Copy Message Link for an Edit Message tap, until Discord copies the link.
+    @Volatile
+    private var copyPressedAt: Long? = null
+
+    @Volatile
+    private var copiedBanner: Int? = null
+
+    // Until when the banner for the patch's copy is due, or null when no copy is waiting for one.
+    @Volatile
+    private var bannerDueUntil: Long? = null
 
     @Volatile
     private var armed: Armed? = null
@@ -89,9 +120,35 @@ internal object EditedMessage {
 
     internal var schedule: (delayMs: Long, task: () -> Unit) -> Unit = ::onTimer
 
-    fun onEditStart() {
-        editing = LongPressedMessage.id()
+    /** Presses Copy Message Link along with [edit], the Edit Message row, in the same frame so the sheet is still open. */
+    fun onEditStart(edit: View) {
+        editing = null
         armed = null
+        val copyLink = Views.all(COPY_LINK_ROW).firstOrNull() ?: return
+        SameFrame.alsoSend(edit, copyLink)
+        copyPressedAt = clock()
+    }
+
+    /** Takes the edited message from the link Discord copies, and returns false when the link stays off the clipboard. */
+    fun onCopied(text: String): Boolean {
+        val pressedAt = copyPressedAt ?: return true
+        copyPressedAt = null
+        val messageId = MESSAGE_LINK.find(text)?.groupValues?.get(1)
+        if (messageId == null || clock() - pressedAt > COPY_WITHIN_MS) return true
+        editing = messageId
+        copiedBanner = null
+        bannerDueUntil = clock() + COPY_WITHIN_MS
+        return false
+    }
+
+    /** Whether the banner [node] is the one Discord shows for the link the patch copied. */
+    fun hidesBanner(node: Int): Boolean {
+        if (node == copiedBanner) return true
+        val due = bannerDueUntil ?: return false
+        if (clock() > due) return false
+        copiedBanner = node
+        bannerDueUntil = null
+        return true
     }
 
     fun onCancel() {
@@ -106,7 +163,7 @@ internal object EditedMessage {
         editing = null
         val waiting = Views.all(WAITING_FILE).size
         if (messageId == null || !bannerShown() || waiting == 0) return
-        val onMessage = LongPressedMessage.attachmentCount(messageId) ?: 0
+        val onMessage = AttachmentCounts.of(messageId) ?: 0
         val token = Armed(messageId.takeIf { onMessage + waiting <= MAX_FILES }, clock())
         armed = token
         sendFilesOnceEditEnds(token, EDIT_END_POLLS)
@@ -146,8 +203,8 @@ internal object EditedMessage {
                     // The send's nonce lets Discord swap its pending bubble for the edited message.
                     val message = edited.body.json
                     body.opt("nonce")?.let { message.put("nonce", it) }
-                    // Discord never sees a response to this send, so its picked files are recorded here.
-                    LongPressedMessage.recordSent(message)
+                    // Hooks see neither the patch's PATCH nor an answer to this send, so the new count is recorded here.
+                    AttachmentCounts.record(message)
                     send.respond(200, message.toString().toByteArray())
                 }
             }
@@ -157,6 +214,9 @@ internal object EditedMessage {
     internal fun resetForTest() {
         editing = null
         armed = null
+        copyPressedAt = null
+        copiedBanner = null
+        bannerDueUntil = null
         clock = System::currentTimeMillis
         schedule = ::onTimer
     }

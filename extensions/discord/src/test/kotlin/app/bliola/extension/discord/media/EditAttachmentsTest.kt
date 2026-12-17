@@ -4,12 +4,14 @@ package app.bliola.extension.discord.media
 
 import app.bliola.extension.discord.phoenix.FakeDiscord
 import app.bliola.extension.discord.phoenix.OwnCalls
+import app.bliola.extension.discord.phoenix.SameFrame
 import app.bliola.extension.discord.phoenix.ViewBatch
 import app.bliola.extension.discord.settings.Applies
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
 import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.WireValue
+import app.reseam.discord.phoenix.host.Clipboard
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.Networking
 import app.reseam.discord.phoenix.host.event.Http
@@ -29,9 +31,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.BeforeClass
 
+private const val EDIT_NODE = 1
+private const val COPY_LINK_NODE = 2
 private const val SEND_NODE = 5
 private const val SEND_ID = 7
 private const val MESSAGES = "https://discord.com/api/v9/channels/500/messages"
+private val PRESS = FakeDiscord.VIEW_PROPS.indexOf("press")
 
 class EditAttachmentsTest {
     private val tasks = ArrayDeque<() -> Unit>()
@@ -39,6 +44,9 @@ class EditAttachmentsTest {
     /** The requests the patch made on its own, in order. */
     private val requests = mutableListOf<Networking.Request>()
     private val answers = mutableListOf<Http>()
+
+    /** What Discord's copies put on the clipboard, in order. */
+    private val clipboard = mutableListOf<String>()
     private var messageOnServer = """{"id":"2001","content":"hi","attachments":[{"id":"81","filename":"old.jpg"}]}"""
     private var patchStatus = 200
 
@@ -47,7 +55,7 @@ class EditAttachmentsTest {
         current = this
         board.set(attachSwitch, true)
         EditedMessage.resetForTest()
-        LongPressedMessage.resetForTest()
+        AttachmentCounts.resetForTest()
         Views.reset()
         EditedMessage.schedule = { _, task -> tasks += task }
     }
@@ -85,16 +93,56 @@ class EditAttachmentsTest {
         val answered = JSONObject(reply.payload.decodeToString())
         assertEquals("2001", answered.getString("id"))
         assertEquals("nonce-1", answered.getString("nonce"))
+    }
 
-        // The added file shows from its picked copy until Discord reloads the message, and still names it.
-        Views.reset()
-        val row = ViewBatch()
-            .create(1, "view", props("accessibilityId" to wire("message-row")))
-            .create(2, "image", props("uri" to wire("picked://p100")))
-            .children(1, listOf(2))
-            .bytes()
-        Views.render(row, row.size)
-        assertEquals("2001", LongPressedMessage.ofRow(Views.all(view { accessibilityId("message-row") }).single()))
+    @Test
+    fun `presses Copy Message Link along with Edit Message and keeps the link it copies off the clipboard`() {
+        assertEquals(listOf(COPY_LINK_NODE, EDIT_NODE), startEditing("2001"))
+        assertEquals(emptyList(), clipboard)
+    }
+
+    @Test
+    fun `lets copies the patch did not ask for reach the clipboard`() {
+        copyLink(link("1999"))
+        startEditing("2001")
+        copyLink(link("2002"))
+
+        assertEquals(listOf(link("1999"), link("2002")), clipboard)
+    }
+
+    @Test
+    fun `takes no message from a link copied long after the Edit Message tap`() {
+        var now = 0L
+        EditedMessage.clock = { now }
+        tapEdit()
+        now += 2_000
+        copyLink(link("2001"))
+        assertEquals(listOf(link("2001")), clipboard)
+
+        messageBox(editing = true, waitingFiles = 1)
+        fire(send(), "press")
+        assertTrue(tasks.isEmpty())
+    }
+
+    @Test
+    fun `leaves the files to Discord when the action sheet has no Copy Message Link`() {
+        assertEquals(listOf(EDIT_NODE), tapEdit(copyLinkRow = false))
+
+        messageBox(editing = true, waitingFiles = 1)
+        fire(send(), "press")
+        assertTrue(tasks.isEmpty())
+    }
+
+    @Test
+    fun `hides the banner Discord shows for the link it copied and no other`() {
+        var now = 0L
+        EditedMessage.clock = { now }
+        assertFalse(bannerHidden(50))
+
+        startEditing("2001")
+        assertTrue(bannerHidden(51))
+        now += 2_000
+        assertFalse(bannerHidden(52))
     }
 
     @Test
@@ -224,7 +272,7 @@ class EditAttachmentsTest {
 
     @Test
     fun `adds the files when they fill the edited message up to ten`() {
-        LongPressedMessage.record(messageWithFiles(id = "2001", count = 8))
+        AttachmentCounts.record(messageWithFiles(id = "2001", count = 8))
         startEditing("2001")
         messageBox(editing = true, waitingFiles = 2)
         fire(send(), "press")
@@ -235,7 +283,7 @@ class EditAttachmentsTest {
 
     @Test
     fun `sends the files as a new message when they would not fit on the edited message`() {
-        LongPressedMessage.record(messageWithFiles(id = "2001", count = 9))
+        AttachmentCounts.record(messageWithFiles(id = "2001", count = 9))
         startEditing("2001")
         messageBox(editing = true, waitingFiles = 2)
         fire(send(), "press")
@@ -255,13 +303,36 @@ class EditAttachmentsTest {
         return JSONObject().put("id", id).put("attachments", files)
     }
 
-    private fun startEditing(messageId: String) {
-        LongPressedMessage.remember(messageId)
-        val bytes = ViewBatch()
-            .create(1, "view", props("accessibilityId" to wire("message.actions.edit"), "on" to presses))
-            .bytes()
+    /** Taps Edit Message for [messageId], and returns the views Phoenix is told were pressed. */
+    private fun startEditing(messageId: String): List<Int> {
+        val pressed = tapEdit()
+        if (COPY_LINK_NODE in pressed) copyLink(link(messageId))
+        return pressed
+    }
+
+    /** Taps Edit Message in a message's action sheet, and returns the views Phoenix is told were pressed. */
+    private fun tapEdit(copyLinkRow: Boolean = true): List<Int> {
+        val sheet = ViewBatch().create(EDIT_NODE, "view", props("accessibilityId" to wire("message.actions.edit"), "on" to presses))
+        if (copyLinkRow) sheet.create(COPY_LINK_NODE, "view", props("accessibilityId" to wire("message.actions.copy_link"), "on" to presses))
+        val bytes = sheet.bytes()
         Views.render(bytes, bytes.size)
-        fire(Views.all(view { accessibilityId("message.actions.edit") }).single(), "press")
+        val sent = fire(Views.all(view { accessibilityId("message.actions.edit") }).single(), "press")
+        return sent?.let { ViewBatch.eventNodes(it, PRESS) }.orEmpty()
+    }
+
+    /** Discord copies [text], which reaches the clipboard unless the patch keeps it off. */
+    private fun copyLink(text: String) {
+        val copy = FakeDiscord.phoenixCall(Clipboard.SetString, Clipboard.SetString(text.toByteArray()))
+        if (Host.invoke(copy) != null) clipboard += text
+    }
+
+    private fun link(messageId: String) = "https://discord.com/channels/400/500/$messageId"
+
+    /** Whether Phoenix draws what banner [node] holds hidden. */
+    private fun bannerHidden(node: Int): Boolean {
+        val content = node + 1_000
+        val bytes = ViewBatch().create(node, "banner", props()).create(content, "view", props()).children(node, listOf(content)).bytes()
+        return ViewBatch.props(Views.render(bytes, bytes.size))[content]?.get(FakeDiscord.VIEW_PROPS.indexOf("hidden")) == wire(true)
     }
 
     /** The message box as Discord draws it, with a file the picker staged and, while editing, the banner's cancel. */
@@ -320,14 +391,15 @@ class EditAttachmentsTest {
     private fun pressesSent(): () -> List<Int> {
         val frames = mutableListOf<ByteArray>()
         Views.connect { frames += it }
-        return { frames.flatMap { ViewBatch.eventNodes(it, FakeDiscord.VIEW_PROPS.indexOf("press")) } }
+        return { frames.flatMap { ViewBatch.eventNodes(it, PRESS) } }
     }
 
-    private fun fire(target: View, event: String) {
+    /** Fires [event] on [target] as Discord does, and returns what Phoenix gets, or null when nothing is left. */
+    private fun fire(target: View, event: String): ByteArray? {
         lateinit var frame: ByteArray
         Views.connect { frame = it }
         Views.send(target, event, WireValue.Record())
-        Views.dispatch(frame)
+        return SameFrame.dispatch(frame)
     }
 
     private val presses = WireValue.Array(listOf(wire("press")))
