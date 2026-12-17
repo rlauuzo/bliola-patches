@@ -14,6 +14,8 @@ import app.reseam.discord.phoenix.ui.hidden
 import app.reseam.discord.phoenix.ui.radius
 import app.reseam.discord.phoenix.ui.radiusBottomLeft
 import app.reseam.discord.phoenix.ui.radiusBottomRight
+import app.reseam.discord.phoenix.ui.radiusTopLeft
+import app.reseam.discord.phoenix.ui.radiusTopRight
 import app.reseam.discord.phoenix.ui.role
 import app.reseam.discord.phoenix.ui.uri
 import app.reseam.discord.phoenix.ui.view
@@ -22,7 +24,7 @@ import app.reseam.discord.phoenix.ui.view
 // between them or by their bottom border.
 internal val ROW = view { has(View::role, "button") }
 
-private val SEPARATOR = view { has(View::role, null) }
+internal val SEPARATOR = view { has(View::role, null) }
 
 internal fun iconUri(name: String) = "res://$name"
 
@@ -58,10 +60,12 @@ internal fun hideRow(row: ViewMatch, switch: Switch? = null) {
     if (switch != null) switch.gated(register) else register()
 }
 
-/** Styles this row as its list's last: no separator, and the list's rounded bottom corners. */
+/** Styles this row as its list's last, after another: square top corners, no separator, and the list's rounded bottom corners. */
 internal fun View.lastRow() {
-    val corner = ancestors.firstNotNullOfOrNull { it.radius } ?: return
+    radiusTopLeft = 0f
+    radiusTopRight = 0f
     borderWidth = 0f
+    val corner = ancestors.firstNotNullOfOrNull { it.radius } ?: return
     radiusBottomLeft = corner
     radiusBottomRight = corner
 }
