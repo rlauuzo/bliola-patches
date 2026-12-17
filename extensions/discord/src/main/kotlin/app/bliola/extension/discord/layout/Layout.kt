@@ -15,6 +15,7 @@ import app.reseam.discord.phoenix.gateway.MessageReactionAdd
 import app.reseam.discord.phoenix.gateway.MessageReactionAddMany
 import app.reseam.discord.phoenix.rest.GetQuestPlacement
 import app.reseam.discord.phoenix.rest.ListCurrentUserQuests
+import app.reseam.discord.phoenix.rest.ListGuildTopEmojis
 import app.reseam.discord.phoenix.rest.Rest
 import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.ViewMatch
@@ -74,6 +75,24 @@ fun hideGiftCards(switch: Switch) = switch.gated {
 
 fun hideGiftButton(switch: Switch) = switch.gated {
     Views.hide(view { accessibilityId("composer.gift") })
+}
+
+fun hideContactSyncPrompt(switch: Switch) = switch.gated {
+    Views.hide(view { accessibilityId("add-friends-find") })
+}
+
+fun hideGroupChatPromotion(switch: Switch) = switch.gated {
+    Views.hide(view { accessibilityId("gdm-banner") })
+}
+
+fun hidePickerPromotions(switch: Switch) = switch.gated {
+    val expressions = view { kind("list"); contains(view { accessibilityIdStartingWith("expression.") }) }
+    Views.hide(view { child(view { on("press"); contains(NITRO_ICON) }); within(expressions) })
+}
+
+// The picker shows a server's top emoji only when Discord returns some.
+fun hideTopServerEmoji(switch: Switch) = switch.gated {
+    Rest.answer(ListGuildTopEmojis) { it.respond { items = mutableListOf() } }
 }
 
 fun hideQuests(switch: Switch) = switch.gated {
