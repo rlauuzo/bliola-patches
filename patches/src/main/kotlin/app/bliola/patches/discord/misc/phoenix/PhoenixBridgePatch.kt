@@ -12,7 +12,6 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.matchAllMethodIndicesForEach
 import app.morphe.patcher.util.registersUsed
-import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
@@ -46,8 +45,6 @@ internal val phoenixBridgePatch = patch {
 
         listOf(
             "nativeCreateLinked",
-            "nativeCreateMapped",
-            "nativeCreatePrecompiled",
             "nativeDestroy",
             "nativeDispatch"
         ).forEach { name ->
@@ -60,15 +57,10 @@ internal val phoenixBridgePatch = patch {
             ).matchAllMethodIndicesForEach { index ->
                 val call = getInstruction(index)
                 val signature = call.getReference<MethodReference>().toString().substringAfter("->")
-                val registers = call.registersUsed
 
                 replaceInstruction(
                     index,
-                    if (call.opcode == Opcode.INVOKE_STATIC_RANGE) {
-                        "invoke-static/range { v${registers.first()} .. v${registers.last()} }, $GUEST_RUNTIME->$signature"
-                    } else {
-                        "invoke-static { ${registers.joinToString { "v$it" }} }, $GUEST_RUNTIME->$signature"
-                    }
+                    "invoke-static { ${call.registersUsed.joinToString { "v$it" }} }, $GUEST_RUNTIME->$signature"
                 )
             }
         }

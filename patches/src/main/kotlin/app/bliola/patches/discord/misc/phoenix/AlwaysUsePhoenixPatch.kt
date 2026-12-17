@@ -26,7 +26,7 @@ import app.morphe.patches.all.misc.hex.hexPatch
 private val unlockPhoenixAccessPatch = hexPatch(block = {
     "40 01 00 54 48 00 80 52 7f 06 00 f9 68 02 00 39" asPatternTo
             "1f 20 03 d5 48 00 80 52 7f 06 00 f9 68 02 00 39" inFile
-            "lib/arm64-v8a/liblibdiscord_wasm_host.so"
+            "lib/arm64-v8a/libapp.so"
 })
 
 /**

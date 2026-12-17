@@ -31,15 +31,26 @@ object GuestRuntime {
     fun viewProps(): Array<String> = throw NotImplementedError()
 
     @JvmStatic
-    fun nativeCreateLinked(bridge: WasmRuntime.Bridge): Long = create(bridge, WasmRuntime::nativeCreateLinked)
-
-    @JvmStatic
-    fun nativeCreateMapped(bridge: WasmRuntime.Bridge, path: String, offset: Long, length: Long): Long =
-        create(bridge) { WasmRuntime.nativeCreateMapped(it, path, offset, length) }
-
-    @JvmStatic
-    fun nativeCreatePrecompiled(bridge: WasmRuntime.Bridge, path: String): Long =
-        create(bridge) { WasmRuntime.nativeCreatePrecompiled(it, path) }
+    fun nativeCreateLinked(bridge: WasmRuntime.Bridge): Long {
+        if (!Phoenix.installed) {
+            Phoenix.install(bridgeNames(), viewProps())
+            handleGatewayFrames()
+            registerFeatures()
+        }
+        Views.reset()
+        val handler = Handler(Looper.myLooper()!!)
+        val edited = EditedBridge(bridge)
+        val created = GuestPoster(
+            post = { task -> handler.post(task) },
+            nativeDispatch = { handle, frame -> WasmRuntime.nativeDispatch(handle, frame) },
+            invoke = { frame -> bridge.invoke(frame) },
+            applyOps = { ops -> edited.applyOps(ops, ops.size) }
+        )
+        Phoenix.connect(enqueue = created::dispatch, call = created::call)
+        Views.connect(created::dispatch)
+        Views.connectRenderer(created::render)
+        return WasmRuntime.nativeCreateLinked(edited).also { handle -> posters.register(handle, created) }
+    }
 
     @JvmStatic
     fun nativeDestroy(handle: Long) {
@@ -52,29 +63,6 @@ object GuestRuntime {
         // Events a handler sends while it runs are posted, so they follow this frame.
         val events = editEvents(frame) { event -> Host.deliver(event).also { Host.delivered() } } ?: return true
         return WasmRuntime.nativeDispatch(handle, Views.dispatch(events) ?: return true)
-    }
-
-    private fun create(bridge: WasmRuntime.Bridge, create: (WasmRuntime.Bridge) -> Long): Long {
-        if (!Phoenix.installed) {
-            Phoenix.install(bridgeNames(), viewProps())
-            handleGatewayFrames()
-            registerFeatures()
-        }
-        Views.reset()
-        val handler = Handler(Looper.myLooper()!!)
-        val created = GuestPoster(
-            post = { task -> handler.post(task) },
-            nativeDispatch = { handle, frame -> WasmRuntime.nativeDispatch(handle, frame) },
-            invoke = { frame -> bridge.invoke(frame) },
-            applyOps = { ops ->
-                val edited = Views.render(ops, ops.size)
-                bridge.applyOps(edited, edited.size)
-            }
-        )
-        Phoenix.connect(enqueue = created::dispatch, call = created::call)
-        Views.connect(created::dispatch)
-        Views.connectRenderer(created::render)
-        return create(EditedBridge(bridge)).also { handle -> posters.register(handle, created) }
     }
 }
 
@@ -118,14 +106,14 @@ internal class GuestPoster(
     }
 }
 
-private class EditedBridge(private val discord: WasmRuntime.Bridge) : WasmRuntime.Bridge by discord {
+internal class EditedBridge(private val discord: WasmRuntime.Bridge) : WasmRuntime.Bridge by discord {
     override fun invoke(frame: ByteArray): ByteArray? {
         // Discord takes view ops here too, after four zero bytes.
         if (frame.size >= Int.SIZE_BYTES && (0 until Int.SIZE_BYTES).all { frame[it] == 0.toByte() }) {
             applyOps(frame.copyOfRange(Int.SIZE_BYTES, frame.size), frame.size - Int.SIZE_BYTES)
             return null
         }
-        val call = Host.invoke(frame) ?: return null
+        val call = Host.invoke(frame) ?: return Host.taken(frame)
         return Host.reply(call, discord.invoke(call))
     }
 

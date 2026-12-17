@@ -18,26 +18,18 @@ import org.junit.BeforeClass
 
 class MediaTest {
     private fun decode(id: Int, contentType: String, payload: ByteArray) {
-        var call: ByteArray? = null
-        Phoenix.connect(enqueue = { }, call = { call = it })
-        Host.call(MediaTranscoder.DecodeImage, MediaTranscoder.DecodeImage(id, contentType, payload = payload))
-        Host.invoke(assertNotNull(call))
+        val decode = MediaTranscoder.DecodeImage(id, contentType, payload = payload)
+        Host.invoke(FakeDiscord.phoenixCall(MediaTranscoder.DecodeImage, decode))
     }
 
     private fun encode(id: Int, width: Int, height: Int, quality: Double): Double {
-        var call: ByteArray? = null
         observedEncodeQuality = null
-        Phoenix.connect(enqueue = { }, call = { call = it })
-        Host.call(MediaTranscoder.EncodeImage, MediaTranscoder.EncodeImage(id, width, height, quality))
-        Host.invoke(assertNotNull(call))
+        Host.invoke(FakeDiscord.phoenixCall(MediaTranscoder.EncodeImage, MediaTranscoder.EncodeImage(id, width, height, quality)))
         return assertNotNull(observedEncodeQuality)
     }
 
     private fun cancel(id: Int) {
-        var call: ByteArray? = null
-        Phoenix.connect(enqueue = { }, call = { call = it })
-        Host.call(MediaTranscoder.Cancel, MediaTranscoder.Cancel(id))
-        Host.invoke(assertNotNull(call))
+        Host.invoke(FakeDiscord.phoenixCall(MediaTranscoder.Cancel, MediaTranscoder.Cancel(id)))
     }
 
     private fun deliverTranscode(event: Transcode): Transcode {
@@ -52,27 +44,22 @@ class MediaTest {
     @Test
     fun `sets video transcoding quality to high only when better video quality is enabled`() {
         fun transcodeQuality(): String {
-            var call: ByteArray? = null
             observedTranscodeQuality = null
-            Phoenix.connect(enqueue = { }, call = { call = it })
             val config = MediaTranscoder.TranscodeVideo.Config(
                 1280, 720, 30.0, 0, "low", 1_000_000L, 2, false, false, false, 1
             )
             val metadata = MediaTranscoder.TranscodeVideo.Metadata(1280.0, 720.0, 5000L, 1_000_000.0, "mp4", 30.0, false, 0)
-            Host.call(MediaTranscoder.TranscodeVideo, MediaTranscoder.TranscodeVideo(1, "/tmp/a.mp4", "video/mp4", config, metadata))
-            Host.invoke(assertNotNull(call))
+            val transcode = MediaTranscoder.TranscodeVideo(1, "/tmp/a.mp4", "video/mp4", config, metadata)
+            Host.invoke(FakeDiscord.phoenixCall(MediaTranscoder.TranscodeVideo, transcode))
             return assertNotNull(observedTranscodeQuality)
         }
 
         fun supportQuality(): String {
-            var call: ByteArray? = null
             observedSupportQuality = null
-            Phoenix.connect(enqueue = { }, call = { call = it })
             val config = MediaTranscoder.VideoEncodingSupport.Config(
                 1280, 720, 30.0, 0, "low", 1_000_000L, 2, false, false, false, 1
             )
-            Host.call(MediaTranscoder.VideoEncodingSupport, MediaTranscoder.VideoEncodingSupport(config))
-            Host.invoke(assertNotNull(call))
+            Host.invoke(FakeDiscord.phoenixCall(MediaTranscoder.VideoEncodingSupport, MediaTranscoder.VideoEncodingSupport(config)))
             return assertNotNull(observedSupportQuality)
         }
 

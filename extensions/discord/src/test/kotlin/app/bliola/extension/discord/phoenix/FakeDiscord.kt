@@ -4,6 +4,8 @@ package app.bliola.extension.discord.phoenix
 
 import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.host.Host
+import app.reseam.discord.phoenix.host.HostCall
+import app.reseam.discord.phoenix.host.HostMethod
 import app.reseam.discord.phoenix.host.Networking
 import app.reseam.discord.phoenix.host.event.Http
 import app.reseam.discord.phoenix.host.event.Ws
@@ -45,6 +47,18 @@ internal object FakeDiscord {
         return frame
     }
 
+    /**
+     * Makes the call [args] of [method] as Phoenix does and returns its frame. [enqueue] gets every frame queued for
+     * Phoenix from then on. Features see only Phoenix's calls, which carry a nonzero call id in bytes 8 to 11 of the
+     * frame, and [Host.call] sends Kotlin's own calls with 0.
+     */
+    fun <T : HostCall> phoenixCall(method: HostMethod<T>, args: T, enqueue: (ByteArray) -> Unit = { }): ByteArray {
+        var own: ByteArray? = null
+        Phoenix.connect(enqueue = enqueue, call = { own = it })
+        Host.call(method, args)
+        return assertNotNull(own).copyOf().also { it[8] = 1 }
+    }
+
     /** What Phoenix gets of [frame], or null when a feature drops it. */
     fun deliver(frame: ByteArray): ByteArray? = Host.deliver(frame).also { Host.delivered() }
 
@@ -54,11 +68,9 @@ internal object FakeDiscord {
 
     /** Sends a Phoenix HTTP request through the bridge and returns whether it reached Discord plus any synthetic reply. */
     fun request(method: String, url: String, payload: String = ""): RequestResult {
-        var call: ByteArray? = null
         var replyFrame: ByteArray? = null
-        Phoenix.connect(enqueue = { replyFrame = it }, call = { call = it })
-        Host.call(Networking.Request, Networking.Request(7, method, url, emptyList(), payload = payload.toByteArray()))
-        val forwarded = Host.invoke(assertNotNull(call)) != null
+        val request = Networking.Request(7, method, url, emptyList(), payload = payload.toByteArray())
+        val forwarded = Host.invoke(phoenixCall(Networking.Request, request) { replyFrame = it }) != null
         val reply = replyFrame?.let { frame ->
             lastHttp = null
             deliver(frame)
@@ -69,11 +81,9 @@ internal object FakeDiscord {
 
     /** The body Phoenix gets when the server answers its request of [url] with [body]. */
     fun response(url: String, body: String): JSONObject {
-        lateinit var request: ByteArray
         lateinit var response: ByteArray
-        Phoenix.connect(enqueue = { response = it }, call = { request = it })
-        Host.call(Networking.Request, Networking.Request(7, "GET", url, emptyList(), payload = byteArrayOf()))
-        Host.invoke(request)
+        val request = Networking.Request(7, "GET", url, emptyList(), payload = byteArrayOf())
+        Host.invoke(phoenixCall(Networking.Request, request) { response = it })
         Host.send(Http(id = 7, status = 200, payload = body.toByteArray()))
         return json(deliver(response))
     }
