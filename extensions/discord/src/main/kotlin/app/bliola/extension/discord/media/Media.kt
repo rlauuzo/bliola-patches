@@ -5,6 +5,7 @@
 
 package app.bliola.extension.discord.media
 
+import app.bliola.extension.discord.premium.LocalNitro
 import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.host.Host
@@ -14,6 +15,7 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 private const val HIGH_QUALITY = "high"
+private const val MB = 1024 * 1024
 private const val HEIC_QUALITY = 0.95
 private val ORIGINAL_TYPES = setOf("image/jpeg", "image/png", "image/gif", "image/webp")
 
@@ -30,13 +32,15 @@ fun betterVideoQuality(switch: Switch) = switch.gated {
 // Phoenix converts an image by decoding it, then asking Java to encode it as a JPEG at a size and
 // quality Phoenix picks. At full size, an image of a type Discord shows, such as JPEG or PNG, gets its
 // own bytes back in place of that JPEG. Any other image, such as HEIC, gets quality 0.95. A smaller
-// size, as for an avatar or emoji, keeps what Phoenix asked for.
+// size, as for an avatar or emoji, keeps what Phoenix asked for, and so does an image over the account's
+// upload limit, which Discord encodes to fit.
 fun betterImageQuality(switch: Switch) {
+    LocalNitro.ensureTracking()
     val decoded = ConcurrentHashMap<Int, Decoded>()
     // Every lifecycle hook runs ungated so disabled requests are always evicted and never leak or swap later.
     Phoenix.ungated {
         Host.edit(MediaTranscoder.DecodeImage) {
-            if (!switch.enabled) {
+            if (!switch.enabled || it.payload.size > uploadLimit()) {
                 decoded -= it.id
                 return@edit
             }
@@ -73,4 +77,11 @@ fun betterImageQuality(switch: Switch) {
             }
         }
     }
+}
+
+// The least each plan may upload. Discord raises Nitro's limit to 1 GB account by account.
+private fun uploadLimit(): Int = when {
+    LocalNitro.hasFullNitro() -> 500 * MB
+    LocalNitro.hasAnyNitro() -> 50 * MB
+    else -> 20 * MB
 }
