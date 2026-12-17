@@ -26,7 +26,8 @@ internal object FakeDiscord {
         "accessibilityChecked", "enabled", "opacity", "accessibilityDisabled", "pointerEvents",
         "value", "accessibilityActions", "name", "label",
         "accessibilitySelected", "text", "changeText", "longPress", "accessibilityLabel", "absolute", "gravity", "height",
-        "margin", "direction", "justify"
+        "margin", "direction", "justify", "radius", "radiusTopLeft", "radiusTopRight", "radiusBottomLeft",
+        "radiusBottomRight", "borderWidth", "borderSides", "borderColor", "accessibilityAction", "dismiss"
     )
 
     private var lastHttp: Http? = null
