@@ -169,6 +169,7 @@ internal fun JSONObject.isEphemeral() = MessageFlags.EPHEMERAL in MessageFlags(o
 internal fun localEditHistory(switch: Switch, archive: MessageArchive) = switch.gated {
     val shown = latest<String, String>(MAX_MESSAGES)
     Messages.edit { message ->
+        if (message.json.isEphemeral()) return@edit
         val content = message.json.opt("content") as? String ?: return@edit
         val before = shown.put(message.id, content)
         if (before.isNullOrBlank() || before == content) return@edit
