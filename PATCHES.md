@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v1.0.0-dev.29** (`dev`) · **22 patches** across **1 app** · back to [README](README.md)
+> Generated from `patches-list.json` — **v1.0.0-dev.30** (`dev`) · **22 patches** across **1 app** · back to [README](README.md)
 
 ---
 
@@ -15,7 +15,7 @@
 | **Attach files when editing** | Adds a switch in the Bliola menu that adds files attached while editing a message to that message. |
 | **Better media quality** | Adds switches in the Bliola menu to upload images and videos as they are or in higher quality. Upload limits stay the same. |
 | **Calls** | Adds switches in the Bliola menu to stay in DM calls nobody joins and to talk through your phone's microphone while Bluetooth headphones play in media quality. |
-| **Favorite any media** | Adds a star to the media viewer that adds the image or video to your GIF favorites. This changes the GIF favorites Discord syncs to your other devices, and is experimental. |
+| **Favorite any image** | Shows Discord's GIF favorites star for every uploaded image in the media viewer. Discord then treats these images as animated, and this is experimental. |
 | **Fix sharing with Phoenix** | Loads your channels when you share to Discord, and opens the one you shared to. Discord's share page does not use Phoenix, so this keeps a second copy of your login in the app's private storage until you log out. |
 | **Hide Phoenix switches** | Hides the settings that switch back to the old app, as they do nothing with Always use Phoenix. |
 | **Hide chat components** | Adds switches in the Bliola menu to hide activity invites, gift cards, link cards, reactions and reply previews in chat, and a server's top emoji in the emoji picker. |

@@ -1,3 +1,9 @@
+## [1.0.0-dev.30](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.29...v1.0.0-dev.30) (2026-12-18)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Use Discord's own star to favorite any image ([#51](https://github.com/rlauuzo/bliola-patches/issues/51)) ([1ba68ce](https://github.com/rlauuzo/bliola-patches/commit/1ba68ce875046fbe9fcfc9ef00a4749f2c665908))
+
 ## [1.0.0-dev.29](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.28...v1.0.0-dev.29) (2026-12-18)
 
 ### ✨ New Features
