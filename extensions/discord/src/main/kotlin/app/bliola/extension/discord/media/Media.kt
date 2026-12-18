@@ -7,7 +7,9 @@ package app.bliola.extension.discord.media
 
 import app.bliola.extension.discord.premium.LocalNitro
 import app.bliola.extension.discord.settings.Switch
+import app.reseam.discord.phoenix.Messages
 import app.reseam.discord.phoenix.Phoenix
+import app.reseam.discord.phoenix.discord.AttachmentFlags.Companion.IS_ANIMATED
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.MediaPicker
 import app.reseam.discord.phoenix.host.MediaTranscoder
@@ -105,6 +107,14 @@ fun betterImageQuality(switch: Switch) {
                 decoded.remove(reply.id)?.original?.let { if (reply.error == null) reply.payload = it }
             }
         }
+    }
+}
+
+// Discord's media viewer offers its GIF favorites for an image only when the image is marked as animated.
+fun favoriteAnyMedia(switch: Switch) = switch.gated {
+    Messages.edit { message ->
+        message.attachments.filter { it.contentType?.startsWith("image/") == true }
+            .forEach { it.flags = it.flags?.or(IS_ANIMATED) ?: IS_ANIMATED }
     }
 }
 

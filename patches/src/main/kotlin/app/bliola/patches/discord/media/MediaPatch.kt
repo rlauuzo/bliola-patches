@@ -57,21 +57,21 @@ val editAttachmentsPatch = phoenixFeaturePatch(
     )
 )
 
-private const val FAVORITE_MEDIA_DESCRIPTION =
-    "Adds a star to the media viewer that adds the image or video to your GIF favorites. This changes the GIF " +
-            "favorites Discord syncs to your other devices, and is experimental."
+private const val FAVORITE_IMAGE_DESCRIPTION =
+    "Shows Discord's GIF favorites star for every uploaded image in the media viewer. Discord then treats these " +
+            "images as animated, and this is experimental."
 
-val favoriteMediaPatch = phoenixFeaturePatch(
-    name = "Favorite any media",
-    description = FAVORITE_MEDIA_DESCRIPTION,
+val favoriteImagePatch = phoenixFeaturePatch(
+    name = "Favorite any image",
+    description = FAVORITE_IMAGE_DESCRIPTION,
     group = "Media",
     // Opt-in at patch time; once included, its menu switch starts on.
     default = false,
     features = listOf(
         SwitchedFeature(
-            label = "Favorite any media",
-            description = FAVORITE_MEDIA_DESCRIPTION,
-            feature = "media/FavoriteMedia;->favoriteAnyMedia",
+            label = "Favorite any image",
+            description = FAVORITE_IMAGE_DESCRIPTION,
+            feature = "media/Media;->favoriteAnyMedia",
             default = true,
             applies = Applies.AT_ONCE
         )
