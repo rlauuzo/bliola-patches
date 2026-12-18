@@ -41,7 +41,7 @@ private val MARKUP = Regex(
 )
 private val SPACES = Regex("""[ \t]+""")
 
-private class Content(val channel: String, val text: String)
+private data class Content(val channel: String, val text: String)
 
 fun translateMessages(switch: Switch) {
     val preferences = application.getSharedPreferences("bliola-translate", Context.MODE_PRIVATE)
@@ -73,7 +73,8 @@ internal fun translateMessages(switch: Switch, translator: Translator, saved: Se
         val messages = Recent<String, Content>(MAX_MESSAGES)
         var account: String? = null
 
-        fun chat(message: Content) = "$account/${message.channel}"
+        // Null until Discord tells whose chat it is, which may be after its first messages.
+        fun chat(message: Content) = account?.let { "$it/${message.channel}" }
         fun isTranslated(id: String, message: Content) = chosen[id] ?: (chat(message) in chats)
 
         Gateway.on(Ready) { ready ->
@@ -109,7 +110,7 @@ internal fun translateMessages(switch: Switch, translator: Translator, saved: Se
                     MenuRow(
                         TRANSLATE_CHAT,
                         ICON,
-                        label = { id -> messages[id]?.let { if (chat(it) in chats) "Stop translating chat" else "Translate chat" } },
+                        label = { id -> messages[id]?.let(::chat)?.let { if (it in chats) "Stop translating chat" else "Translate chat" } },
                         press = { id ->
                             messages[id]?.let(::chat)?.let { chats = if (it in chats) chats - it else chats + it }
                             save(chats)

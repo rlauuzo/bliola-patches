@@ -55,6 +55,8 @@ internal class Translator(
 ) {
     private val worker = Executors.newSingleThreadScheduledExecutor { task -> Thread(task, "bliola-translate").apply { isDaemon = true } }
     private val known = latest<String, Translation>(MAX_TEXTS)
+
+    // Holds the texts of a request until it is answered, so a send is due or running exactly while this is not empty.
     private val waiting = LinkedHashSet<String>()
     private var failures = 0
     private var paused = false
@@ -63,17 +65,20 @@ internal class Translator(
     operator fun get(text: String): Translation {
         known[text]?.let { return it }
         if (paused) return Translation.Failed
-        if (waiting.isEmpty()) worker.schedule(::send, gatherMs, TimeUnit.MILLISECONDS)
+        if (waiting.isEmpty()) sendSoon()
         waiting += text
         known[text] = Translation.Pending
         return Translation.Pending
+    }
+
+    private fun sendSoon() {
+        worker.schedule(::send, gatherMs, TimeUnit.MILLISECONDS)
     }
 
     private fun send() {
         val texts = synchronized(this) {
             var length = 0
             waiting.takeWhile { text -> (length == 0 || length + text.length <= MAX_REQUEST_LENGTH).also { length += text.length } }
-                .also(waiting::removeAll)
         }
         try {
             val to = googleLanguage(Locale.getDefault())
@@ -87,7 +92,8 @@ internal class Translator(
                     known[text] = if (isSameLanguage(answer.from, to) || answer.text.equals(text, ignoreCase = true)) Translation.Unneeded else answer
                 }
                 if (foreign.isNotEmpty()) failures = 0
-                if (waiting.isNotEmpty()) worker.execute(::send)
+                waiting.removeAll(texts)
+                if (waiting.isNotEmpty()) sendSoon()
             }
         } catch (e: Exception) {
             synchronized(this) {

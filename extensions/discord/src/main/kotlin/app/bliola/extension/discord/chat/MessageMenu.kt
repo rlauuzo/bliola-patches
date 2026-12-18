@@ -86,6 +86,7 @@ private class OpenedMenu {
 
 // Copies of the group and row of Copy Text, which show even when Hide message menu items hides what they copy.
 private fun group(groups: View, rows: List<Pair<MenuRow, String>>): Copy? {
+    if (rows.isEmpty()) return null
     val group = groups.find(GROUP) ?: return null
     val source = group.find(SOURCE) ?: return null
     val separator = group.find(view { matching(SEPARATOR); follows(ROW) })

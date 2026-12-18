@@ -281,6 +281,34 @@ class TranslateTest {
     }
 
     @Test
+    fun `adds no empty group for a message shown to you alone`() {
+        create(1, extra = ""","flags":64""")
+        longPressRow(list(textRow(1)))
+        render(menu)
+        assertEquals(1, Views.all(view { kind("sheet") }).single().children.single().children.size)
+    }
+
+    @Test
+    fun `offers no chat before Discord tells whose it is`() {
+        create(1)
+        FakeDiscord.received("READY", "{}")
+        longPressRow(list(textRow(1)))
+        assertEquals(listOf("Translate message"), labels())
+    }
+
+    @Test
+    fun `draws again for a message whose text changed, not for one that Discord sends again`() {
+        create(1)
+        var draws = 0
+        Views.connectRenderer { draws++ }
+        create(1)
+        assertEquals(0, draws)
+        create(1, content = "dag")
+        assertEquals(1, draws)
+        Views.connectRenderer { }
+    }
+
+    @Test
     fun `styles its rows as a group of their own`() {
         create(1)
         longPressRow(list(textRow(1)))
@@ -326,6 +354,24 @@ class TranslateTest {
         val until = System.nanoTime() + 5_000_000_000L
         while (texts.any { translator[it] == Translation.Pending } && System.nanoTime() < until) Thread.sleep(5)
         assertEquals(listOf(texts.take(2), texts.drop(2)), requests)
+    }
+
+    @Test
+    fun `gathers what is drawn during a request and just after it into the next one`() {
+        val requests = CopyOnWriteArrayList<List<String>>()
+        lateinit var translator: Translator
+        translator = Translator(detect = { null }, gatherMs = 500, translate = { texts, _ ->
+            requests += texts
+            if (requests.size == 1) translator["b"]
+            texts.map { Translation.Done("nl", "[$it]") }
+        })
+        fun await(text: String) {
+            val until = System.nanoTime() + 5_000_000_000L
+            while (translator[text] == Translation.Pending && System.nanoTime() < until) Thread.sleep(5)
+        }
+        await("a")
+        await("c")
+        assertEquals(listOf(listOf("a"), listOf("b", "c")), requests)
     }
 
     companion object {
