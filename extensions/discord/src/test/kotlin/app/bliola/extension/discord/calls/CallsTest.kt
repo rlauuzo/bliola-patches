@@ -8,7 +8,9 @@ import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.Timing
+import app.reseam.discord.phoenix.host.Voice
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -48,9 +50,23 @@ class CallsTest {
         }
     }
 
+    // Unit tests run as Android version 0.
+    @Test
+    fun `keeps DM calls phone calls below Android 12, where the phone mic cannot work`() {
+        board.set(phoneMicSwitch, true)
+        try {
+            val ring = FakeDiscord.phoenixCall(Voice.Ring, Voice.Ring(systemCallExperiment = false, nativePhoneIntegration = true))
+
+            assertContentEquals(ring.copyOf(), Host.invoke(ring))
+        } finally {
+            board.set(phoneMicSwitch, false)
+        }
+    }
+
     companion object {
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private lateinit var callIdleSwitch: Switch
+        private lateinit var phoneMicSwitch: Switch
 
         @BeforeClass
         @JvmStatic
@@ -58,6 +74,8 @@ class CallsTest {
             FakeDiscord.install()
             callIdleSwitch = board.add("disableCallIdle", "Calls", "Disable call idle", "", default = false, Applies.AT_ONCE)
                 .also(::disableCallIdle)
+            phoneMicSwitch = board.add("phoneMicWithBluetooth", "Calls", "Phone mic with Bluetooth", "", default = false, Applies.AT_ONCE)
+                .also(::phoneMicWithBluetooth)
         }
     }
 }
