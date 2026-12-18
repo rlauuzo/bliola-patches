@@ -265,6 +265,13 @@ class MessageHistoryTest {
         assertEquals(listOf(false), red(row(node("image", "uri" to wire("https://media.discordapp.net/stickers/71.webp")))))
     }
 
+    @Test
+    fun `marks no reply to a kept message`() {
+        deleted(5)
+        val author = node("view", "accessibilityId" to wire("message.author:${first + 6}"))
+        assertEquals(listOf(false), red(row(content(5), author, content(6))))
+    }
+
     /** The text of each quote shown under message [id]. */
     private fun quotes(id: Int) = chat(row(content(id))).filter { prop(it, "paragraphs") != null }
         .map { ViewProps.Span((prop(it, "spans") as WireValue.Array).items.single() as WireValue.Record).text }
@@ -283,6 +290,13 @@ class MessageHistoryTest {
         update(5, """"content":"a","embeds":[]""")
         update(5, """"embeds":[]""")
         page("limit=50")
+        assertEquals(emptyList(), quotes(5))
+    }
+
+    @Test
+    fun `keeps no versions of an ephemeral message`() {
+        create(5, content = "a", extra = ""","flags":64""")
+        update(5, """"content":"b","flags":64""")
         assertEquals(emptyList(), quotes(5))
     }
 

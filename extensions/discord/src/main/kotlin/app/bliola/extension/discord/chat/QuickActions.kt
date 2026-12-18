@@ -54,7 +54,7 @@ internal fun quickReplyAndDelete(switch: Switch, after: (delayMs: Long, task: ()
     // Messages load before Ready names the account, so authors are compared at the tap.
     var me: String? = null
     var current: DoubleTap? = null
-    var replying = false
+    var replying: DoubleTap? = null
 
     Gateway.edit(Ready) { ready -> me = ready.json.optJSONObject("user")?.opt("id") as? String }
     Messages.edit { message ->
@@ -66,14 +66,14 @@ internal fun quickReplyAndDelete(switch: Switch, after: (delayMs: Long, task: ()
     }
 
     // Opens the message's sheet as a long press does and presses its Reply.
-    fun reply(list: View, row: WireValue) {
-        replying = true
-        after(SHEET_WAIT_MS) { replying = false }
+    fun reply(tap: DoubleTap, list: View, row: WireValue) {
+        replying = tap
+        after(SHEET_WAIT_MS) { if (replying === tap) replying = null }
         Views.emit(list, "rowLongPress", row)
     }
     Views.edit(REPLY) {
-        if (replying) {
-            replying = false
+        if (replying != null) {
+            replying = null
             Views.emit(this, "press")
         }
     }
@@ -92,7 +92,7 @@ internal fun quickReplyAndDelete(switch: Switch, after: (delayMs: Long, task: ()
             after(THIRD_TAP_WAIT_MS) {
                 if (current !== tap) return@after
                 current = null
-                if (tap.stage != Stage.DELETED && ChatRows.messageAt(list, row) == id) reply(list, row)
+                if (tap.stage != Stage.DELETED && ChatRows.messageAt(list, row) == id) reply(tap, list, row)
             }
         }
         false
