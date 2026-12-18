@@ -41,6 +41,9 @@ fun hideBlockedMessages(switch: Switch) {
     switch.gated { Messages.hide { it.author.id in BlockedUsers } }
 }
 
+/** Whether Hide blocked messages hides [author]'s messages now. */
+internal fun hidesMessagesOf(author: String) = hiding?.enabled == true && author in BlockedUsers
+
 fun showBlockedMessages(switch: Switch) {
     BlockedUsers.follow()
     switch.gated {

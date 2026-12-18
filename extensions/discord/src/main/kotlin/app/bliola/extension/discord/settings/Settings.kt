@@ -26,7 +26,9 @@ import app.reseam.discord.phoenix.ui.view
 private const val ENTRY = "bliola-menu"
 private val GEAR = icon("ic_mana_settings")
 
-private lateinit var application: Application
+/** Set before Phoenix starts. */
+internal lateinit var application: Application
+    private set
 
 @Volatile
 private var preferences: SharedPreferences? = null

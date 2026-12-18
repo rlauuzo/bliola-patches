@@ -11,6 +11,9 @@ import app.reseam.discord.phoenix.ui.view
 import java.util.concurrent.ConcurrentHashMap
 
 // Discord's components, keyed by what they show.
+internal val MessageContent = KeyedIds("message.content:")
+internal val MessageAuthor = KeyedIds("message.author:")
+internal val MessageAvatar = KeyedIds("message.avatar:")
 internal val MessageTimestamp = KeyedIds("message.timestamp:")
 internal val SearchResult = KeyedIds("search.result:")
 private val AlertAction = KeyedIds("alert-action:")
