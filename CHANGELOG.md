@@ -1,3 +1,9 @@
+## [1.0.0-dev.31](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.30...v1.0.0-dev.31) (2026-12-18)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Keep Markdown around cleaned links and merge the media patches ([#53](https://github.com/rlauuzo/bliola-patches/issues/53)) ([882a239](https://github.com/rlauuzo/bliola-patches/commit/882a2397e7ce8d648a6deea45abe1f165393a73e))
+
 ## [1.0.0-dev.30](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.29...v1.0.0-dev.30) (2026-12-18)
 
 ### 🐛 Bug Fixes
