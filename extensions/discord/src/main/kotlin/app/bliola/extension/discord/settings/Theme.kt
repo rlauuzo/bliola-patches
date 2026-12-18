@@ -17,6 +17,9 @@ enum class Theme(
     ONYX(0xFF000000, 0xFF121214, 0xFFF2F3F5, 0xFF949BA4, 0x12FFFFFF, 0x14FFFFFF, 0xFF80848E, false),
     LIGHT(0xFFFFFFFF, 0xFFF2F3F5, 0xFF060607, 0xFF4E5058, 0x14060607, 0x14060607, 0xFF80848E, true);
 
+    /** The Android theme for a full-screen dialog in these colors. */
+    val style get() = if (lightBars) android.R.style.Theme_Material_Light_NoActionBar else android.R.style.Theme_Material_NoActionBar
+
     companion object {
         /**
          * The theme of the page a pressed view is on, from the [backgrounds] of that view and its ancestors,
