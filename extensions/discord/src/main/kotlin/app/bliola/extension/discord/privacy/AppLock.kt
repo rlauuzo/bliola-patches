@@ -12,10 +12,8 @@ import android.app.KeyguardManager
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
-import android.view.WindowManager.LayoutParams.FLAG_SECURE
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.enabledAtLaunch
-import java.util.WeakHashMap
 
 // Must stay in sync with the `appLock` SwitchedFeature key in PrivacyPatch.kt.
 private const val APP_LOCK_KEY = "appLock"
@@ -72,6 +70,19 @@ private fun showLock(activity: Activity) {
     }
 }
 
+/**
+ * Keeps the activity out of the picture Android saves for recents while the lock is on. The user can still take
+ * screenshots. Android 7 has no such call.
+ */
+private fun Activity.hideInRecents() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        setRecentsScreenshotEnabled(!enabled)
+    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        // The same call before Android 13 made it public. Android lets every app use it.
+        Activity::class.java.getMethod("setDisablePreviewScreenshots", Boolean::class.java).invoke(this, enabled)
+    }
+}
+
 /** Whether chats are locked. The times it takes are milliseconds of one clock that runs while the phone sleeps. */
 internal class LockState {
     var locked = true
@@ -99,15 +110,14 @@ internal class LockState {
 }
 
 private object LockedActivities : Application.ActivityLifecycleCallbacks {
-    private val secured = WeakHashMap<Activity, Unit>()
     private val Activity.showsChats get() = javaClass.name in CHAT_SCREENS
 
     override fun onActivityStarted(activity: Activity) {
         lock.onStarted(SystemClock.elapsedRealtime(), enabled)
         if (!activity.showsChats) return
         showLock(activity)
-        // Early, so the picture Android saves for recents cannot race the pause.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) activity.setRecentsScreenshotEnabled(!enabled)
+        // Early, as Android can take the picture before it pauses the activity.
+        activity.hideInRecents()
     }
 
     override fun onActivityStopped(activity: Activity) =
@@ -115,19 +125,10 @@ private object LockedActivities : Application.ActivityLifecycleCallbacks {
 
     // Again here, as the switch can change while the activity is open.
     override fun onActivityPaused(activity: Activity) {
-        if (!activity.showsChats) return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            activity.setRecentsScreenshotEnabled(!enabled)
-        } else if (enabled && activity.window.attributes.flags and FLAG_SECURE == 0) {
-            activity.window.addFlags(FLAG_SECURE)
-            secured[activity] = Unit
-        }
+        if (activity.showsChats) activity.hideInRecents()
     }
 
-    // The flag blocks the user's own screenshots too, so it is only set while paused.
-    override fun onActivityResumed(activity: Activity) {
-        if (secured.remove(activity) != null) activity.window.clearFlags(FLAG_SECURE)
-    }
+    override fun onActivityResumed(activity: Activity) {}
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
 

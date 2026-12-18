@@ -34,11 +34,12 @@ private object SentrySetDsnFingerprint : Fingerprint(
     )
 )
 
-// The dialog class of every Phoenix sheet and modal, and of React Native's modals.
+// AndroidX's ComponentDialog, the dialog class of every Phoenix sheet and modal, and of React Native's modals.
 private object DialogStartFingerprint : Fingerprint(
     name = "onStart",
     filters = listOf(
-        methodCall(opcode = Opcode.INVOKE_SUPER, definingClass = "Landroid/app/Dialog;", name = "onStart")
+        methodCall(opcode = Opcode.INVOKE_SUPER, definingClass = "Landroid/app/Dialog;", name = "onStart"),
+        fieldAccess(opcode = Opcode.SGET_OBJECT, name = "ON_RESUME")
     )
 )
 
@@ -76,8 +77,8 @@ val privacyPatch = phoenixFeaturePatch(
         // Must stay in sync with APP_LOCK_KEY in AppLock.kt, which reads the switch before Phoenix starts.
         SwitchedFeature(
             label = "App lock",
-            description = "Asks for your phone's screen lock when you open Discord or return after 30 seconds, and " +
-                    "hides Discord's screen in recent apps.",
+            description = "Asks for your phone's screen lock when you open Discord or return after 30 seconds. On " +
+                    "Android 8 or newer it also hides Discord's screen in recent apps.",
             feature = "privacy/AppLock;->appLock",
             default = false,
             applies = Applies.AT_ONCE
