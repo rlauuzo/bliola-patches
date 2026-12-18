@@ -28,7 +28,8 @@ internal object FakeDiscord {
         "accessibilitySelected", "text", "changeText", "longPress", "accessibilityLabel", "absolute", "gravity", "height",
         "margin", "direction", "justify", "radius", "radiusTopLeft", "radiusTopRight", "radiusBottomLeft",
         "radiusBottomRight", "borderWidth", "borderSides", "borderColor", "accessibilityAction", "dismiss", "spans", "color",
-        "background", "padding", "fontWeight", "width", "src", "page", "index", "tint"
+        "background", "padding", "fontWeight", "paragraphs", "kind", "start", "end", "width", "gap",
+        "src", "index", "rowDoubleTap", "rowPress", "rowLongPress", "first", "page", "tint"
     )
 
     private var lastHttp: Http? = null
@@ -38,7 +39,7 @@ internal object FakeDiscord {
         if (Phoenix.installed) return
         // The runtime lists the calls and events it uses, but not their modules.
         val names = Phoenix::class.java.getResource("/META-INF/phoenix/host-names.txt")!!.readText().lines() +
-                listOf("Networking", "AppIcon", "MediaTranscoder", "MediaPicker", "Clipboard", "WebSocket", "Timing")
+                listOf("Networking", "AppIcon", "MediaTranscoder", "MediaPicker", "Clipboard", "WebSocket", "Timing", "Voice")
         Phoenix.install(names.toTypedArray(), VIEW_PROPS.toTypedArray())
         handleGatewayFrames()
         Host.onEvent(Http) { lastHttp = it }

@@ -1,3 +1,17 @@
+## [1.0.0-dev.27](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.26...v1.0.0-dev.27) (2026-12-18)
+
+### ✨ New Features
+
+* **Discord:** Add Quick reply and delete to `Tweak chat` ([#44](https://github.com/rlauuzo/bliola-patches/issues/44)) ([107dfff](https://github.com/rlauuzo/bliola-patches/commit/107dfff4a1e1250536f3748cc11fcd4377d128d0))
+
+## [1.0.0-dev.26](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.25...v1.0.0-dev.26) (2026-12-18)
+
+### ✨ New Features
+
+* **Discord:** Add `Keep message history` patch ([#43](https://github.com/rlauuzo/bliola-patches/issues/43)) ([267d841](https://github.com/rlauuzo/bliola-patches/commit/267d841117ee9f5926e431456bc6c86a575deb6f))
+* **Discord:** Add App lock to `Privacy` ([#42](https://github.com/rlauuzo/bliola-patches/issues/42)) ([055bf9d](https://github.com/rlauuzo/bliola-patches/commit/055bf9dc743d4c25ab3a8fb4bef3e9fe1f069a3f))
+* **Discord:** Add Phone mic with Bluetooth to `Calls` and System emoji to `Appearance` ([#40](https://github.com/rlauuzo/bliola-patches/issues/40)) ([38aca7d](https://github.com/rlauuzo/bliola-patches/commit/38aca7dd53fa5243d8e30c4e3865b5d9899162d1))
+
 ## [1.0.0-dev.25](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.24...v1.0.0-dev.25) (2026-12-17)
 
 ### ✨ New Features

@@ -11,7 +11,9 @@ import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.matchAllMethodIndicesForEach
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.registersUsed
+import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
@@ -66,17 +68,25 @@ internal val phoenixBridgePatch = patch {
                 ),
                 // The extension makes the real calls.
                 custom = { _, classDef -> !classDef.type.startsWith(EXTENSION_PACKAGE) }
-            ).matchAllMethodIndicesForEach { index ->
-                val call = getInstruction(index)
-                val signature = call.getReference<MethodReference>().toString().substringAfter("->")
-
-                replaceInstruction(
-                    index,
-                    "invoke-static { ${call.registersUsed.joinToString { "v$it" }} }, $GUEST_RUNTIME->$signature"
-                )
-            }
+            ).matchAllMethodIndicesForEach { index -> redirectCall(index, GUEST_RUNTIME) }
         }
     }
+}
+
+/**
+ * Makes the call at [index] call the static method of the same name in [extensionClass] instead. It takes the
+ * object first when the call has one.
+ */
+internal fun MutableMethod.redirectCall(index: Int, extensionClass: String) {
+    val call = getInstruction(index)
+    val method = call.getReference<MethodReference>()!!
+    val receiver = if (call.opcode == Opcode.INVOKE_STATIC) "" else method.definingClass
+
+    replaceInstruction(
+        index,
+        "invoke-static { ${call.registersUsed.joinToString { "v$it" }} }, " +
+                "$extensionClass->${method.name}($receiver${method.parameterTypes.joinToString("")})${method.returnType}"
+    )
 }
 
 /**
