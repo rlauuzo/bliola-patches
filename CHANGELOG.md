@@ -1,3 +1,9 @@
+## [1.0.0-dev.29](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.28...v1.0.0-dev.29) (2026-12-18)
+
+### ✨ New Features
+
+* **Discord:** Add `Favorite any media` patch ([#41](https://github.com/rlauuzo/bliola-patches/issues/41)) ([79b4073](https://github.com/rlauuzo/bliola-patches/commit/79b407370c5fe61952a07fe1a476caf4199d7112))
+
 ## [1.0.0-dev.28](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.27...v1.0.0-dev.28) (2026-12-18)
 
 ### ✨ New Features
