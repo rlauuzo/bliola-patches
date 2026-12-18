@@ -1,3 +1,9 @@
+## [1.0.0-dev.27](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.26...v1.0.0-dev.27) (2026-12-18)
+
+### ✨ New Features
+
+* **Discord:** Add Quick reply and delete to `Tweak chat` ([#44](https://github.com/rlauuzo/bliola-patches/issues/44)) ([107dfff](https://github.com/rlauuzo/bliola-patches/commit/107dfff4a1e1250536f3748cc11fcd4377d128d0))
+
 ## [1.0.0-dev.26](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.25...v1.0.0-dev.26) (2026-12-18)
 
 ### ✨ New Features
