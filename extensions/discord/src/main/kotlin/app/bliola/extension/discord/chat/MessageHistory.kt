@@ -161,7 +161,7 @@ private fun pageWith(kept: List<Message>, history: List<Message>, request: ListM
     }
 }
 
-// Discord drops an ephemeral message from the chat by itself, and Draft preview shows drafts as one.
+// Discord drops an ephemeral message from the chat by itself.
 internal fun JSONObject.isEphemeral() = MessageFlags.EPHEMERAL in MessageFlags(optLong("flags"))
 
 /** Shows the last versions of an edited message this phone saw under its text, newest first, as Discord draws a quote. */

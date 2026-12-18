@@ -2,6 +2,7 @@
 
 package app.bliola.extension.discord.sharing
 
+import app.bliola.extension.discord.chat.draftPreview
 import app.bliola.extension.discord.phoenix.FakeDiscord
 import app.bliola.extension.discord.settings.Applies
 import app.bliola.extension.discord.settings.SwitchBoard
@@ -31,12 +32,24 @@ class ShareMediaTest {
         assertEquals("[[111,0,0,3],[3242890171,1,0,0]]", assignments(fetched))
     }
 
+    @Test
+    fun `turns on Discord's draft preview only while its switch is on`() {
+        fun received() = assignments(FakeDiscord.received("READY", """{"apex_experiments":${experiments("[[2488695134,0,0,3]]")}}""").getJSONObject("apex_experiments"))
+        val shared = "[3242890171,1,0,0]"
+        val preview = board.add("draftPreview", "Chat", "Draft preview", "", default = false, Applies.AT_ONCE).also(::draftPreview)
+        assertEquals("[[2488695134,0,0,3],$shared]", received())
+        board.set(preview, true)
+        assertEquals("[[2488695134,1,0,3],$shared]", received())
+        board.set(preview, false)
+    }
+
     companion object {
+        private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
+
         @BeforeClass
         @JvmStatic
         fun install() {
             FakeDiscord.install()
-            val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
             shareMediaAsFile(board.add("shareMediaAsFile", "Sharing", "Share media as file", "", default = true, Applies.AFTER_RESTART))
         }
     }

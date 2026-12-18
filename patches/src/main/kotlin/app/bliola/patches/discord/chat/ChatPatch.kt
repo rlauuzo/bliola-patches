@@ -46,10 +46,10 @@ val tweakChatPatch = phoenixFeaturePatch(
         ),
         SwitchedFeature(
             label = "Draft preview",
-            description = "Shows your draft as a message only you can see when you long-press Send.",
-            feature = "chat/DraftPreview;->draftPreview",
+            description = "Shows how your message will look before you send it, with a preview Discord is still testing.",
+            feature = "chat/Chat;->draftPreview",
             default = false,
-            applies = Applies.AT_ONCE
+            applies = Applies.AFTER_RESTART
         ),
         SwitchedFeature(
             label = "Full search dates",

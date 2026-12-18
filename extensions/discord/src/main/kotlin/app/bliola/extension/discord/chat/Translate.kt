@@ -84,7 +84,7 @@ internal fun translateMessages(switch: Switch, translator: Translator, saved: Se
         }
         Messages.edit { message ->
             val json = message.json
-            // Draft preview shows a draft, which you have yet to send to anyone, as an ephemeral message.
+            // An ephemeral message is shown to you alone, so its text goes to no one else.
             if (json.isEphemeral()) return@edit
             val channel = json.opt("channel_id") as? String ?: return@edit
             val text = json.opt("content") as? String ?: return@edit

@@ -152,7 +152,7 @@ class MessageHistoryTest {
         assertEquals(emptyList(), ids("limit=50"))
     }
 
-    // Draft preview shows a draft as an ephemeral message and deletes it itself.
+    // Discord takes an ephemeral message out of the chat by itself.
     @Test
     fun `lets ephemeral messages go`() {
         create(5, extra = ""","flags":64""")

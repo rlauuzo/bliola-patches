@@ -7,6 +7,7 @@ package app.bliola.extension.discord.chat
 
 import android.text.format.DateFormat as AndroidDateFormat
 import android.text.format.DateUtils
+import app.bliola.extension.discord.phoenix.enableExperiment
 import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.snowflakeTime
@@ -94,6 +95,9 @@ internal fun deleteWithoutConfirmation(switch: Switch, now: () -> Long) = switch
         at != 0L && now() - at < CONFIRMATION_DELAY_NS
     }
 }
+
+// Apex experiment 2026-12-mobile-markdown-preview, whose variant 1 shows a message as it will look once sent.
+fun draftPreview(switch: Switch) = enableExperiment(switch, 2488695134L)
 
 // Discord draws a profile's bio and custom status as text that can't be selected.
 fun copyProfileText(switch: Switch) = switch.gated {
