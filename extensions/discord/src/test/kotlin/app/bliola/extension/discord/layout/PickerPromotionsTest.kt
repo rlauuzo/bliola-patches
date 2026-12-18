@@ -14,11 +14,8 @@ import kotlin.test.assertEquals
 import org.junit.BeforeClass
 
 class PickerPromotionsTest {
-    private fun props(vararg props: Pair<String, WireValue>): Map<Int, WireValue> =
-        props.associate { (name, value) -> FakeDiscord.VIEW_PROPS.indexOf(name) to value }
-
     private val presses = WireValue.Array(listOf(wire("press")))
-    private val nitroIcon = props("uri" to wire("res://ic_mana_nitro_wheel"))
+    private val nitroIcon = mapOf("uri" to wire("res://ic_mana_nitro_wheel"))
 
     /**
      * Renders an expression list holding an emoji and a Nitro row, beside a Nitro button outside the list, and
@@ -33,12 +30,12 @@ class PickerPromotionsTest {
         val bytes = ViewBatch()
             .create(1, "view", emptyMap())
             .create(2, "list", emptyMap())
-            .create(3, "view", props("accessibilityId" to wire("expression.emoji:1")))
+            .create(3, "view", mapOf("accessibilityId" to wire("expression.emoji:1")))
             .create(4, "view", emptyMap())
-            .create(5, "view", props("on" to presses))
+            .create(5, "view", mapOf("on" to presses))
             .create(6, "image", nitroIcon)
             .create(7, "view", emptyMap())
-            .create(8, "view", props("on" to presses))
+            .create(8, "view", mapOf("on" to presses))
             .create(9, "image", nitroIcon)
             .children(1, listOf(2, 7))
             .children(2, listOf(3, 4))
@@ -50,7 +47,7 @@ class PickerPromotionsTest {
         Views.reset()
         val rendered = ViewBatch.props(Views.render(bytes, bytes.size))
         fun shown(node: Int): Boolean =
-            rendered[node]?.get(FakeDiscord.VIEW_PROPS.indexOf("hidden")) != wire(true) && parents[node]?.let(::shown) != false
+            rendered[node]?.get("hidden") != wire(true) && parents[node]?.let(::shown) != false
         return names.filterKeys(::shown).values.toSet()
     }
 

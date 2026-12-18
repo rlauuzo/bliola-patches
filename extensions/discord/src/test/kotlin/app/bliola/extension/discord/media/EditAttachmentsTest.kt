@@ -36,7 +36,6 @@ private const val COPY_LINK_NODE = 2
 private const val SEND_NODE = 5
 private const val SEND_ID = 7
 private const val MESSAGES = "https://discord.com/api/v9/channels/500/messages"
-private val PRESS = FakeDiscord.VIEW_PROPS.indexOf("press")
 
 class EditAttachmentsTest {
     private val tasks = ArrayDeque<() -> Unit>()
@@ -354,12 +353,12 @@ class EditAttachmentsTest {
 
     /** Taps Edit Message in a message's action sheet, and returns the views Phoenix is told were pressed. */
     private fun tapEdit(copyLinkRow: Boolean = true): List<Int> {
-        val sheet = ViewBatch().create(EDIT_NODE, "view", props("accessibilityId" to wire("message.actions.edit"), "on" to presses))
-        if (copyLinkRow) sheet.create(COPY_LINK_NODE, "view", props("accessibilityId" to wire("message.actions.copy_link"), "on" to presses))
+        val sheet = ViewBatch().create(EDIT_NODE, "view", mapOf("accessibilityId" to wire("message.actions.edit"), "on" to presses))
+        if (copyLinkRow) sheet.create(COPY_LINK_NODE, "view", mapOf("accessibilityId" to wire("message.actions.copy_link"), "on" to presses))
         val bytes = sheet.bytes()
         Views.render(bytes, bytes.size)
         val sent = fire(Views.all(view { accessibilityId("message.actions.edit") }).single(), "press")
-        return sent?.let { ViewBatch.eventNodes(it, PRESS) }.orEmpty()
+        return sent?.let { ViewBatch.eventNodes(it, "press") }.orEmpty()
     }
 
     /** Discord copies [text], which reaches the clipboard unless the patch keeps it off. */
@@ -373,22 +372,22 @@ class EditAttachmentsTest {
     /** Whether Phoenix draws what banner [node] holds hidden. */
     private fun bannerHidden(node: Int): Boolean {
         val content = node + 1_000
-        val bytes = ViewBatch().create(node, "banner", props()).create(content, "view", props()).children(node, listOf(content)).bytes()
-        return ViewBatch.props(Views.render(bytes, bytes.size))[content]?.get(FakeDiscord.VIEW_PROPS.indexOf("hidden")) == wire(true)
+        val bytes = ViewBatch().create(node, "banner", emptyMap()).create(content, "view", emptyMap()).children(node, listOf(content)).bytes()
+        return ViewBatch.props(Views.render(bytes, bytes.size))[content]?.get("hidden") == wire(true)
     }
 
     /** The message box as Discord draws it, with [waitingFiles] staged files and, while [editing], the banner's cancel. */
     private fun messageBox(editing: Boolean, waitingFiles: Int, text: String = "", photoGrid: Boolean = false) {
         Views.reset()
         val batch = ViewBatch()
-            .create(1, "view", props("accessibilityId" to wire("chat-input-container")))
-            .create(4, "input", props("accessibilityId" to wire("composer"), "value" to wire(text)))
-            .create(SEND_NODE, "view", props("accessibilityId" to wire(if (photoGrid) "mk-send-fab" else "send"), "on" to presses))
+            .create(1, "view", mapOf("accessibilityId" to wire("chat-input-container")))
+            .create(4, "input", mapOf("accessibilityId" to wire("composer"), "value" to wire(text)))
+            .create(SEND_NODE, "view", mapOf("accessibilityId" to wire(if (photoGrid) "mk-send-fab" else "send"), "on" to presses))
         // Staged images as Discord draws them: a preview of each picked file that offers Remove Attachment.
         val remove = WireValue.Array(listOf(record("name" to wire("remove"), "label" to wire("Remove Attachment"))))
         val files = (0 until waitingFiles).map { 100 + it }
-        files.forEach { batch.create(it, "image", props("uri" to wire("picked://p$it"), "accessibilityActions" to remove)) }
-        if (editing) batch.create(3, "view", props("accessibilityId" to wire("composer.context.cancel"), "on" to presses))
+        files.forEach { batch.create(it, "image", mapOf("uri" to wire("picked://p$it"), "accessibilityActions" to remove)) }
+        if (editing) batch.create(3, "view", mapOf("accessibilityId" to wire("composer.context.cancel"), "on" to presses))
         val bytes = batch
             .children(1, files + listOfNotNull(3.takeIf { editing }) + listOf(4, SEND_NODE))
             .bytes()
@@ -434,7 +433,7 @@ class EditAttachmentsTest {
     private fun pressesSent(): () -> List<Int> {
         val frames = mutableListOf<ByteArray>()
         Views.connect { frames += it }
-        return { frames.flatMap { ViewBatch.eventNodes(it, PRESS) } }
+        return { frames.flatMap { ViewBatch.eventNodes(it, "press") } }
     }
 
     /** Fires [event] on [target] as Discord does, and returns what Phoenix gets, or null when nothing is left. */
@@ -446,9 +445,6 @@ class EditAttachmentsTest {
     }
 
     private val presses = WireValue.Array(listOf(wire("press")))
-
-    private fun props(vararg entries: Pair<String, WireValue>): Map<Int, WireValue> =
-        entries.associate { (name, value) -> FakeDiscord.VIEW_PROPS.indexOf(name) to value }
 
     companion object {
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })

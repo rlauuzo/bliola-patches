@@ -17,9 +17,6 @@ import kotlin.test.assertTrue
 import org.junit.BeforeClass
 
 class BlockedMessagesTest {
-    private fun props(vararg entries: Pair<String, WireValue>): Map<Int, WireValue> =
-        entries.associate { (name, value) -> FakeDiscord.VIEW_PROPS.indexOf(name) to value }
-
     private fun dispatch(type: String, data: String) =
         FakeDiscord.deliver(FakeDiscord.gatewayFrame("""{"t":"$type","s":1,"op":0,"d":$data}"""))
 
@@ -45,12 +42,12 @@ class BlockedMessagesTest {
         Views.connect { pressed += it }
         val batch = ViewBatch()
             .create(list, "list", emptyMap())
-            .create(message, "view", props("accessibilityId" to wire("message-row")))
+            .create(message, "view", mapOf("accessibilityId" to wire("message-row")))
             .create(buttonRow, "view", emptyMap())
-            .create(button, "view", props("on" to presses))
+            .create(button, "view", mapOf("on" to presses))
             .create(buttonLabel, "text", emptyMap())
             .create(cell, "view", emptyMap())
-            .create(collapsed, "view", props("on" to presses))
+            .create(collapsed, "view", mapOf("on" to presses))
             .create(collapsedLabel, "text", emptyMap())
             .children(list, listOf(message, cell))
             .children(message, listOf(buttonRow))
@@ -61,7 +58,7 @@ class BlockedMessagesTest {
             .bytes()
         Views.render(batch, batch.size)
         val names = mapOf(button to "button", collapsed to "collapsed")
-        return { pressed.flatMap { ViewBatch.eventNodes(it, PRESS) }.map { names[it] ?: "view $it" } }
+        return { pressed.flatMap { ViewBatch.eventNodes(it, "press") }.map { names[it] ?: "view $it" } }
     }
 
     private fun pressedInChat() = openChat()()
@@ -183,7 +180,6 @@ class BlockedMessagesTest {
 
     companion object {
         private val presses = WireValue.Array(listOf(wire("press")))
-        private val PRESS = FakeDiscord.VIEW_PROPS.indexOf("press")
         private var nextNode = 200
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private lateinit var hide: Switch

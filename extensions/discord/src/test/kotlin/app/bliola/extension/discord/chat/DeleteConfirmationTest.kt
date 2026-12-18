@@ -20,13 +20,10 @@ import org.junit.BeforeClass
 class DeleteConfirmationTest {
     private val presses = WireValue.Array(listOf(wire("press")))
 
-    private fun props(vararg entries: Pair<String, WireValue>): Map<Int, WireValue> =
-        entries.associate { (name, value) -> FakeDiscord.VIEW_PROPS.indexOf(name) to value }
-
     /** Taps Delete in a message's action sheet, as Discord sends the tap. */
     private fun tapDelete() {
         Views.reset()
-        val bytes = ViewBatch().create(DELETE_NODE, "view", props("accessibilityId" to wire("message.actions.delete"), "on" to presses)).bytes()
+        val bytes = ViewBatch().create(DELETE_NODE, "view", mapOf("accessibilityId" to wire("message.actions.delete"), "on" to presses)).bytes()
         Views.render(bytes, bytes.size)
         lateinit var frame: ByteArray
         Views.connect { frame = it }
@@ -48,9 +45,9 @@ class DeleteConfirmationTest {
         val pressed = mutableListOf<ByteArray>()
         Views.connect { pressed += it }
         fun ViewBatch.alert() = create(modal, "modal", emptyMap())
-            .create(action, "view", props("accessibilityId" to wire("alert-action:0"), "on" to presses))
-            .create(preview, "view", props("accessibilityId" to wire("alert-message-preview")))
-        fun ViewBatch.timestamp() = create(timestamp, "text", props("accessibilityId" to wire("message.timestamp:1")))
+            .create(action, "view", mapOf("accessibilityId" to wire("alert-action:0"), "on" to presses))
+            .create(preview, "view", mapOf("accessibilityId" to wire("alert-message-preview")))
+        fun ViewBatch.timestamp() = create(timestamp, "text", mapOf("accessibilityId" to wire("message.timestamp:1")))
         fun render(batch: ViewBatch) = batch.bytes().let { Views.render(it, it.size) }
         Views.reset()
         when (arrival) {
@@ -58,11 +55,11 @@ class DeleteConfirmationTest {
             Arrival.TIMESTAMP_FIRST -> render(ViewBatch().timestamp().alert().children(preview, listOf(timestamp)).children(modal, listOf(action, preview)))
             Arrival.TIMESTAMP_LATER -> {
                 render(ViewBatch().alert().children(modal, listOf(action, preview)))
-                if (pressed.flatMap { ViewBatch.eventNodes(it, PRESS) }.isNotEmpty()) return false
+                if (pressed.flatMap { ViewBatch.eventNodes(it, "press") }.isNotEmpty()) return false
                 render(ViewBatch().timestamp().children(preview, listOf(timestamp)))
             }
         }
-        return pressed.flatMap { ViewBatch.eventNodes(it, PRESS) } == listOf(action)
+        return pressed.flatMap { ViewBatch.eventNodes(it, "press") } == listOf(action)
     }
 
     private fun withSwitch(test: () -> Unit) {
@@ -111,7 +108,6 @@ class DeleteConfirmationTest {
     }
 
     companion object {
-        private val PRESS = FakeDiscord.VIEW_PROPS.indexOf("press")
         private const val DELETE_NODE = 1
         private var nextNode = 10
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })

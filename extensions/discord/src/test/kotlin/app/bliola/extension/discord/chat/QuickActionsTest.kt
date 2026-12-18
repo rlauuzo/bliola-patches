@@ -4,7 +4,6 @@ package app.bliola.extension.discord.chat
 
 import app.bliola.extension.discord.phoenix.FakeDiscord
 import app.bliola.extension.discord.phoenix.Node
-import app.bliola.extension.discord.phoenix.OwnCalls
 import app.bliola.extension.discord.phoenix.SameFrame
 import app.bliola.extension.discord.phoenix.ViewBatch
 import app.bliola.extension.discord.phoenix.node
@@ -12,9 +11,7 @@ import app.bliola.extension.discord.phoenix.render
 import app.bliola.extension.discord.settings.Applies
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
-import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.WireValue
-import app.reseam.discord.phoenix.host.Networking
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.on
 import app.reseam.discord.phoenix.ui.record
@@ -36,7 +33,6 @@ import org.junit.BeforeClass
 class QuickActionsTest {
     private val first = nextFirst.also { nextFirst += 100 }
     private val frames = mutableListOf<ByteArray>()
-    private val deletes = mutableListOf<Networking.Request>()
 
     @BeforeTest
     fun start() {
@@ -46,7 +42,7 @@ class QuickActionsTest {
         FakeDiscord.received("READY", """{"user":{"id":"1"}}""")
         waiting.clear()
         Views.connect { frames += it }
-        Phoenix.connect(enqueue = { }, call = { deletes += OwnCalls.request(it) })
+        FakeDiscord.requests.clear()
     }
 
     @AfterTest
@@ -59,7 +55,6 @@ class QuickActionsTest {
 
     private fun create(id: Int, author: Int = 1, extra: String = ""","type":0""") =
         FakeDiscord.received("MESSAGE_CREATE", """{"id":"${first + id}","channel_id":"9","author":{"id":"$author"},"content":"m"$extra}""")
-            .also { Phoenix.connect(enqueue = { }, call = { deletes += OwnCalls.request(it) }) }
 
     private fun row(id: Int) = row(node("view", "accessibilityId" to wire("message.content:${first + id}")))
 
@@ -97,7 +92,7 @@ class QuickActionsTest {
         now = end
     }
 
-    private fun events(name: String) = frames.flatMap { ViewBatch.eventNodes(it, FakeDiscord.VIEW_PROPS.indexOf(name)) }
+    private fun events(name: String) = frames.flatMap { ViewBatch.eventNodes(it, name) }
 
     private fun sheetsOpened() = events("rowLongPress").size
 
@@ -108,7 +103,7 @@ class QuickActionsTest {
         return events("press").size > before
     }
 
-    private fun deleted() = deletes.map { "${it.method} ${it.url}" }
+    private fun deleted() = FakeDiscord.requests.map { "${it.method} ${it.url}" }
 
     private fun delete(id: Int) = "DELETE $API/channels/9/messages/${first + id}"
 
@@ -213,7 +208,7 @@ class QuickActionsTest {
         pass(700)
         assertEquals(1, sheetsOpened())
         val list = ViewBatch.props(render(node("list", "on" to WireValue.Array(listOf(wire("rowLongPress"))), children = listOf(row(1))))).getValue(1)
-        assertTrue(wire("rowDoubleTap") in (list.getValue(FakeDiscord.VIEW_PROPS.indexOf("on")) as WireValue.Array).items)
+        assertTrue(wire("rowDoubleTap") in (list.getValue("on") as WireValue.Array).items)
     }
 
     @Test
@@ -305,7 +300,6 @@ class QuickActionsTest {
     /** What Phoenix gets of Discord's delete of message [id]. */
     private fun gatewayDelete(id: Int): ByteArray? =
         FakeDiscord.deliver(FakeDiscord.gatewayFrame("""{"t":"MESSAGE_DELETE","s":1,"op":0,"d":{"id":"${first + id}","channel_id":"9"}}"""))
-            .also { Phoenix.connect(enqueue = { }, call = { deletes += OwnCalls.request(it) }) }
 
     companion object {
         private var nextFirst = 900_000

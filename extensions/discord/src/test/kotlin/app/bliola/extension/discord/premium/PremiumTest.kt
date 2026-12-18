@@ -292,7 +292,7 @@ class PremiumTest {
     private fun pressesSent(): () -> List<Int> {
         val frames = mutableListOf<ByteArray>()
         Views.connect { frames += it }
-        return { frames.flatMap { ViewBatch.eventNodes(it, FakeDiscord.VIEW_PROPS.indexOf("press")) } }
+        return { frames.flatMap { ViewBatch.eventNodes(it, "press") } }
     }
 
     /**
@@ -300,13 +300,12 @@ class PremiumTest {
      * plus a switch below sync that is on, standing for one Discord could add there.
      */
     private fun themeCard(syncChecked: Boolean, syncRow: Int = SYNC_ROW): RenderedViews {
-        val prop = FakeDiscord.VIEW_PROPS::indexOf
-        fun switchRow(checked: Boolean) = mapOf(prop("role") to wire("switch"), prop("accessibilityChecked") to wire(checked))
+        fun switchRow(checked: Boolean) = mapOf("role" to wire("switch"), "accessibilityChecked" to wire(checked))
         val bytes = ViewBatch()
             .create(1, "stack", emptyMap())
             .create(DEVICE_THEME_ROW, "view", switchRow(false))
             .create(3, "text", emptyMap()).create(4, "text", emptyMap())
-            .create(5, "view", mapOf(prop("accessibilityId") to wire("settings.appearance.theme"), prop("on") to wire(listOf("press")) { wire(it) }))
+            .create(5, "view", mapOf("accessibilityId" to wire("settings.appearance.theme"), "on" to wire(listOf("press")) { wire(it) }))
             .create(syncRow, "view", switchRow(syncChecked))
             .create(7, "text", emptyMap()).create(8, "text", emptyMap())
             .create(SWITCH_BELOW_SYNC, "view", switchRow(true))
@@ -322,7 +321,7 @@ class PremiumTest {
 
     /** The props of each view after every batch Phoenix has rendered so far. */
     private class RenderedViews {
-        private val views = mutableMapOf<Int, MutableMap<Int, WireValue>>()
+        private val views = mutableMapOf<Int, MutableMap<String, WireValue>>()
 
         fun apply(rendered: ByteArray) =
             ViewBatch.props(rendered).forEach { (node, props) -> views.getOrPut(node, ::mutableMapOf).putAll(props) }
@@ -334,7 +333,7 @@ class PremiumTest {
             apply(Views.render(empty, empty.size))
         }
 
-        fun grayed(node: Int) = views[node]?.get(FakeDiscord.VIEW_PROPS.indexOf("enabled")) == wire(false)
+        fun grayed(node: Int) = views[node]?.get("enabled") == wire(false)
     }
 
     companion object {

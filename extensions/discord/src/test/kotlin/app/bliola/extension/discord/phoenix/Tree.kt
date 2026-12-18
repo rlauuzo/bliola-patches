@@ -20,7 +20,7 @@ internal fun render(root: Node): ByteArray {
     var last = 0
     fun add(node: Node): Int {
         val id = ++last
-        batch.create(id, node.kind, node.props.mapKeys { FakeDiscord.VIEW_PROPS.indexOf(it.key) })
+        batch.create(id, node.kind, node.props)
         val children = node.children.map(::add)
         if (children.isNotEmpty()) batch.children(id, children)
         return id

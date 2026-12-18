@@ -18,9 +18,6 @@ import kotlin.test.assertTrue
 import org.junit.BeforeClass
 
 class JumpToFirstMessageTest {
-    private fun props(vararg entries: Pair<String, WireValue>): Map<Int, WireValue> =
-        entries.associate { (name, value) -> FakeDiscord.VIEW_PROPS.indexOf(name) to value }
-
     /**
      * Opens [channel] scrolled up so Jump To Present shows, beside the navigation items [navigation], each an
      * accessibility id and whether it shows selected.
@@ -28,14 +25,14 @@ class JumpToFirstMessageTest {
     private fun openChannel(channel: String, vararg navigation: Pair<String, Boolean>) {
         Views.reset()
         val batch = ViewBatch()
-            .create(1, "view", props("accessibilityId" to wire("navigation.channel:$channel"), "accessibilitySelected" to wire(true)))
-            .create(2, "view", props("accessibilityId" to wire("floating-nav-slot"), "margin" to SLOT_MARGIN))
-            .create(3, "view", props("on" to WireValue.Array(listOf(wire("press"))), "height" to wire(40.0)))
-            .create(4, "image", props("uri" to wire("res://ic_mana_arrow_large_down")))
+            .create(1, "view", mapOf("accessibilityId" to wire("navigation.channel:$channel"), "accessibilitySelected" to wire(true)))
+            .create(2, "view", mapOf("accessibilityId" to wire("floating-nav-slot"), "margin" to SLOT_MARGIN))
+            .create(3, "view", mapOf("on" to WireValue.Array(listOf(wire("press"))), "height" to wire(40.0)))
+            .create(4, "image", mapOf("uri" to wire("res://ic_mana_arrow_large_down")))
             .children(2, listOf(3))
             .children(3, listOf(4))
         navigation.forEachIndexed { index, (id, selected) ->
-            batch.create(10 + index, "view", props("accessibilityId" to wire(id), "accessibilitySelected" to wire(selected)))
+            batch.create(10 + index, "view", mapOf("accessibilityId" to wire(id), "accessibilitySelected" to wire(selected)))
         }
         val bytes = batch.bytes()
         Views.render(bytes, bytes.size)
