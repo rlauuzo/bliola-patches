@@ -111,20 +111,4 @@ class SwitchBoardTest {
             board.groups.map { it.name to it.switches.map(Switch::label) }
         )
     }
-
-    @Test
-    fun `caches launch values so early startup hooks and switches agree even after a toggle`() {
-        stored["blockCrashReports"] = false
-        val session = launch()
-
-        assertFalse(session.launched("blockCrashReports", default = true))
-
-        val switch = session.add("blockCrashReports", "Privacy", "Block crash reports", "", default = true, Applies.AFTER_RESTART)
-        assertFalse(switch.enabled)
-
-        session.set(switch, true)
-        assertTrue(switch.saved)
-        assertFalse(switch.enabled)
-        assertFalse(session.launched("blockCrashReports", default = true))
-    }
 }

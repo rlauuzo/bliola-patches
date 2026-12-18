@@ -3,7 +3,6 @@
 package app.bliola.extension.discord.settings
 
 import app.reseam.discord.phoenix.Phoenix
-import java.util.concurrent.ConcurrentHashMap
 
 /** When turning a switch changes what Discord shows. */
 enum class Applies { AT_ONCE, AFTER_RESTART }
@@ -68,7 +67,6 @@ class SwitchBoard(
     private val refresh: () -> Unit
 ) {
     private val added = mutableListOf<Switch>()
-    private val launched = ConcurrentHashMap<String, Boolean>()
 
     /** Grouped by section name, in the order the menu lists them. */
     val groups
@@ -80,16 +78,9 @@ class SwitchBoard(
 
     val pendingRestart get() = added.any { it.pendingRestart }
 
-    /**
-     * The value [key] had at launch, cached so early startup hooks and [add] agree even after the user flips the
-     * switch later in the same session.
-     */
-    fun launched(key: String, default: Boolean): Boolean =
-        launched[key] ?: (read(key) ?: default).let { value -> launched.putIfAbsent(key, value) ?: value }
-
     /** Starts at the value [read] keeps for [key], or at [default] when there is none. */
     fun add(key: String, group: String, label: String, description: String, default: Boolean, applies: Applies) =
-        Switch(key, group, label, description, applies, launched(key, default)).also { added += it }
+        Switch(key, group, label, description, applies, read(key) ?: default).also { added += it }
 
     fun set(switch: Switch, on: Boolean) {
         switch.saved = on

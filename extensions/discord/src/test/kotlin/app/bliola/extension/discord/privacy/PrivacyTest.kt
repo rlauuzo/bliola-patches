@@ -120,10 +120,17 @@ class PrivacyTest {
     @Test
     fun `empties crash reporting DSN only when crash reports are blocked`() {
         val dsn = "https://abc@sentry.example.com/1"
-        assertEquals("", filterCrashDsn(dsn, blocked = true))
-        assertEquals("", filterCrashDsn(null, blocked = true))
-        assertEquals(dsn, filterCrashDsn(dsn, blocked = false))
-        assertNull(filterCrashDsn(null, blocked = false))
+        val crashReports = { blocked: Boolean ->
+            SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
+                .add("blockCrashReports", "Privacy", "Block crash reports", "", default = blocked, Applies.AFTER_RESTART)
+        }
+        assertEquals("", filterCrashDsn(dsn), "a report before the switch is known")
+        blockCrashReports(crashReports(false))
+        assertEquals(dsn, filterCrashDsn(dsn))
+        assertNull(filterCrashDsn(null))
+        blockCrashReports(crashReports(true))
+        assertEquals("", filterCrashDsn(dsn))
+        assertEquals("", filterCrashDsn(null))
     }
 
     @Test

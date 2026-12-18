@@ -231,14 +231,14 @@ class QuickActionsTest {
 
     // A message not loaded yet may show the same sticker, so the row may be another message's.
     @Test
-    fun `deletes no message known by its media alone`() {
+    fun `leaves a message known by its media alone to Discord`() {
         create(1, extra = ""","type":0,"sticker_items":[{"id":"${first}71"}]""")
         chat(row(node("image", "uri" to wire("https://media.discordapp.net/stickers/${first}71.webp"))))
-        assertFalse(doubleTap())
+        assertTrue(doubleTap())
         press()
-        assertEquals(emptyList(), deleted())
         pass(700)
-        assertEquals(1, sheetsOpened())
+        assertEquals(emptyList(), deleted())
+        assertEquals(0, sheetsOpened())
     }
 
     @Test

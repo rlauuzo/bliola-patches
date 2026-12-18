@@ -28,7 +28,6 @@ private const val BUTTON_GAP = 8f
 private val ARROW_DOWN = icon("ic_mana_arrow_large_down")
 private val JUMP_TO_PRESENT = view { accessibilityId("floating-nav-slot"); contains(ARROW_DOWN) }
 private val NAV_BUTTON = view { on("press"); within(JUMP_TO_PRESENT) }
-private val IMAGE = view { kind("image") }
 
 // Above Discord's Jump To Present, in the same slot, a copy that opens the channel's link to its own id. The id is
 // older than every message in the channel, so Discord's own link handling loads the first messages.

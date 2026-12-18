@@ -4,6 +4,7 @@
 package app.bliola.extension.discord.premium
 
 import android.util.Log
+import app.bliola.extension.discord.chat.TEXT
 import app.bliola.extension.discord.layout.icon
 import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.host.AppIcon
@@ -20,7 +21,6 @@ import app.reseam.discord.phoenix.wire
 
 internal const val DEFAULT_ICON = "AppIcon"
 
-private val TEXT = view { kind("text") }
 private val AppIconRow = KeyedIds("app-icon-")
 
 /**

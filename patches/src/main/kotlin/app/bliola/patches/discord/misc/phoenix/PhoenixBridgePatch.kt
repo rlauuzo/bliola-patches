@@ -4,6 +4,7 @@ package app.bliola.patches.discord.misc.phoenix
 
 import app.bliola.patches.discord.shared.Constants.COMPATIBILITY_DISCORD
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
@@ -41,6 +42,11 @@ internal val phoenixBridgePatch = patch {
             .toSet()
         val missing = runtimeNames().filterNot(bridgeNames::contains)
         check(missing.isEmpty()) { "Discord's Phoenix bridge lacks names that phoenix-runtime uses: ${missing.joinToString()}" }
+
+        AttachApplicationFingerprint.method.addInstruction(
+            AttachApplicationFingerprint.instructionMatches.first().index + 1,
+            "invoke-static { p0 }, $SETTINGS->attach(Landroid/app/Application;)V"
+        )
 
         listOf(
             "bridgeNames" to BridgeNamesFingerprint,
@@ -132,10 +138,9 @@ internal fun phoenixFeaturePatch(
     dependsOn(phoenixBridgePatch, settingsPatch)
 
     execute {
-        guestRuntimeMethod("registerFeatures").method.addInstructions(
-            0,
-            features.joinToString("\n") { switchedFeatureCall(group, it) }
-        )
+        features.groupBy { it.early }.forEach { (early, features) ->
+            registerMethod(early).method.addInstructions(0, features.joinToString("\n") { switchedFeatureCall(group, it) })
+        }
 
         changes()
     }

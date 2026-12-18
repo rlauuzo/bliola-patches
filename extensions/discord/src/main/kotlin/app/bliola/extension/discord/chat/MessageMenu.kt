@@ -30,7 +30,6 @@ private val SOURCE = view { matching(ROW); has({ it.accessibilityId in SOURCE_ID
 private val GROUP = view { child(SOURCE) }
 private val GROUPS = view { child(GROUP) }
 private val MENU = view { kind("sheet"); contains(SOURCE) }
-private val IMAGE = view { kind("image") }
 
 /** A row for the message menu, left out for a message [label] gives null for. A press closes the menu after [press]. */
 internal class MenuRow(val id: String, val icon: String, val label: (message: String) -> String?, val press: (message: String) -> Unit)
@@ -44,11 +43,11 @@ internal fun addToMessageMenu(rows: List<MenuRow>) {
     // The menu itself does not say whose it is, so the long press that opens it does. A long press on anything
     // else, such as a channel, makes that no message.
     Views.on(view { on("rowLongPress") }, "rowLongPress") { list, row ->
-        opened.longPressed(ChatRows.certainMessageAt(list, row))
+        opened.longPressed(ChatRows.messageAt(list, row))
         true
     }
     Views.on(view { on("longPress") }, "longPress") { pressed, _ ->
-        opened.longPressed(pressed.ancestors.firstOrNull { it.accessibilityId == "message-row" }?.let(ChatRows::carriedId))
+        opened.longPressed(pressed.messageRow?.let(ChatRows::carriedId))
         true
     }
     Views.append(GROUPS) { groups ->

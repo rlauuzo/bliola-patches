@@ -5,6 +5,7 @@
 
 package app.bliola.extension.discord.layout
 
+import app.bliola.extension.discord.chat.MESSAGE_ROW
 import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.Messages
 import app.reseam.discord.phoenix.Phoenix
@@ -66,10 +67,9 @@ fun hideActivityInvites(switch: Switch) = switch.gated {
 // A gift card holds Discord's gift ids or gift art, whatever state its code is in. A stack that also holds the
 // message's text is the message, not the card.
 fun hideGiftCards(switch: Switch) = switch.gated {
-    val row = view { accessibilityId("message-row") }
     (GIFT_ART + view { accessibilityIdStartingWith("gift-embed") }).forEach { part ->
-        Views.hide(view { matching(part); within(row) })
-        Views.hide(view { kind("stack"); within(row); contains(part); lacks(MESSAGE_CONTENT) })
+        Views.hide(view { matching(part); within(MESSAGE_ROW) })
+        Views.hide(view { kind("stack"); within(MESSAGE_ROW); contains(part); lacks(MESSAGE_CONTENT) })
     }
 }
 

@@ -2,7 +2,6 @@
 
 package app.bliola.patches.discord.sharing
 
-import app.bliola.patches.discord.misc.phoenix.StartPhoenixFingerprint
 import app.bliola.patches.discord.misc.phoenix.phoenixFeaturePatch
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
@@ -30,11 +29,6 @@ val fixSharingPatch = phoenixFeaturePatch(
             "storage until you log out.",
     feature = "sharing/Sharing;->fixSharing"
 ) {
-    StartPhoenixFingerprint.method.addInstruction(
-        0,
-        "invoke-static { p0 }, $SHARING->setApplication(Landroid/app/Application;)V"
-    )
-
     ReactNativeRequestFingerprint.method.addInstruction(
         0,
         "invoke-static/range { p1 .. p2 }, $SHARING->onReactNativeRequest(Ljava/lang/String;Ljava/lang/String;)V"

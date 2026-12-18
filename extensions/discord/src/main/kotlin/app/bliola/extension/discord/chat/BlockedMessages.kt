@@ -14,7 +14,6 @@ import app.reseam.discord.phoenix.gateway.RelationshipAdd
 import app.reseam.discord.phoenix.gateway.RelationshipRemove
 import app.reseam.discord.phoenix.gateway.RelationshipUpdate
 import app.reseam.discord.phoenix.ui.Views
-import app.reseam.discord.phoenix.ui.accessibilityId
 import app.reseam.discord.phoenix.ui.view
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -27,7 +26,7 @@ private val COLLAPSED = view {
     childCount(1)
     child(TEXT)
     only()
-    has({ row -> row.ancestors.any { it.accessibilityId == "message-row" } }, false)
+    has({ it.messageRow }, null)
     within(MESSAGE_LIST)
 }
 
@@ -74,7 +73,7 @@ private object BlockedUsers {
         Gateway.on(Ready) { ready ->
             ready.json.optJSONArray("relationships")?.let { relationships ->
                 val known = ConcurrentHashMap<String, Facts>()
-                (0 until relationships.length()).mapNotNull(relationships::optJSONObject).forEach { known.track(it) }
+                relationships.objects().forEach { known.track(it) }
                 val hadAny = any
                 users = known
                 // Rows Discord drew before any block was known were left closed.

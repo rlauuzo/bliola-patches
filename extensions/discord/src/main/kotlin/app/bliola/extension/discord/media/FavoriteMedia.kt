@@ -5,6 +5,7 @@
 
 package app.bliola.extension.discord.media
 
+import app.bliola.extension.discord.chat.IMAGE
 import app.bliola.extension.discord.layout.iconUri
 import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.opaque
@@ -29,7 +30,6 @@ private const val STAR = "bliola.favorite-media"
 // The color of Discord's own star on a favorite GIF.
 private const val FAVORITE_COLOR = 0xF0B232
 
-private val IMAGE = view { kind("image") }
 private val VIDEO = view { kind("video") }
 private val HEADER = view { accessibilityId("viewer-header") }
 private val MENU = view { accessibilityId("viewer-more"); within(HEADER) }

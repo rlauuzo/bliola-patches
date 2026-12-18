@@ -42,22 +42,24 @@ private val board = SwitchBoard(
     refresh = Views::refresh
 )
 
-/** The settings patch calls this when Discord attaches its application, before crash reporting or Phoenix start. */
+/** The bridge patch calls this when Discord attaches its application, before crash reporting or Phoenix start. */
 fun attach(app: Application) {
     if (preferences != null) return
     application = app
     preferences = app.getSharedPreferences("bliola", Context.MODE_PRIVATE)
     app.registerActivityLifecycleCallbacks(Foreground)
+    registerEarlyFeatures()
 }
 
-/** Whether the switch for [key] was enabled at launch, safe to call before Phoenix starts. */
-fun enabledAtLaunch(key: String, default: Boolean): Boolean = board.launched(key, default)
+/** Switch patches add a call here to each feature that acts before Phoenix starts, and to the others in GuestRuntime. */
+fun registerEarlyFeatures() {
+}
 
 /** Whether the phone is in dark mode. */
 internal fun isNight(): Boolean =
     (application.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 
-/** A switch patch calls this in registerFeatures, then passes the switch to its feature. */
+/** A switch patch calls this where it registers a feature, then passes the switch to it. */
 fun addSwitch(key: String, group: String, label: String, description: String, default: Boolean, applies: Applies) =
     board.add(key, group, label, description, default, applies)
 

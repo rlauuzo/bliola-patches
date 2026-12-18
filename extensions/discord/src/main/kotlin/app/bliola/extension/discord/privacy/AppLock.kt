@@ -14,10 +14,8 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
 import app.bliola.extension.discord.settings.Switch
-import app.bliola.extension.discord.settings.enabledAtLaunch
+import app.bliola.extension.discord.settings.application
 
-// Must stay in sync with the `appLock` SwitchedFeature key in PrivacyPatch.kt.
-private const val APP_LOCK_KEY = "appLock"
 private const val LOCK_SCREEN = "bliola-lock"
 
 /** Long enough to copy a code or pick a photo in another app, short enough that a phone put down is locked. */
@@ -30,25 +28,18 @@ private val CHAT_SCREENS = setOf(
 )
 
 private lateinit var keyguard: KeyguardManager
+private lateinit var appLock: Switch
 private val lock = LockState()
 
-@Volatile
-private var appLock: Switch? = null
+private val enabled get() = appLock.enabled && keyguard.isDeviceSecure
 
-// Phoenix adds the switch on its own thread, which can be after the first activity starts. The share page can run
-// without Phoenix.
-private val enabled get() = (appLock?.enabled ?: enabledAtLaunch(APP_LOCK_KEY, default = false)) && keyguard.isDeviceSecure
-
-/** The patch calls this when Discord attaches its application, as the lock must be ready before any activity. */
-fun watch(application: Application) {
-    keyguard = application.getSystemService(KeyguardManager::class.java)
-    application.registerActivityLifecycleCallbacks(LockedActivities)
-}
-
+// An early feature, as the lock must be ready before any activity, and the share page can run without Phoenix.
 fun appLock(switch: Switch) {
+    keyguard = application.getSystemService(KeyguardManager::class.java)
     switch.unavailableReason = { if (keyguard.isDeviceSecure) null else "Set a screen lock on your phone first." }
     switch.onWhileUnavailable = false
     appLock = switch
+    application.registerActivityLifecycleCallbacks(LockedActivities)
 }
 
 /** The patch calls this as Discord opens a dialog, such as one of Phoenix's sheets. */
