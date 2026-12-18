@@ -84,11 +84,16 @@ class QuickActionsTest {
         return send("rowDoubleTap", index).also { press(index) }
     }
 
-    /** Runs what is due within the next [ms]. */
+    /** Lets [ms] pass, and runs each task when it is due. */
     private fun pass(ms: Long) {
-        val due = waiting.filter { it.first <= ms }
-        waiting.removeAll(due)
-        due.sortedBy { it.first }.forEach { it.second() }
+        val end = now + ms
+        while (true) {
+            val next = waiting.filter { it.first <= end }.minByOrNull { it.first } ?: break
+            waiting -= next
+            now = next.first
+            next.second()
+        }
+        now = end
     }
 
     private fun events(name: String) = frames.flatMap { ViewBatch.eventNodes(it, FakeDiscord.VIEW_PROPS.indexOf(name)) }
@@ -246,6 +251,23 @@ class QuickActionsTest {
         assertFalse(replyPressed())
     }
 
+    // The first reply's wait ends between the second one's long press and its sheet.
+    @Test
+    fun `replies to a second message while the first reply's wait still runs`() {
+        create(1)
+        create(2)
+        chat(row(1), row(2))
+        doubleTap(0)
+        pass(700)
+        assertTrue(replyPressed())
+        chat(row(1), row(2))
+        doubleTap(1)
+        pass(700)
+        assertEquals(2, sheetsOpened())
+        pass(300)
+        assertTrue(replyPressed())
+    }
+
     @Test
     fun `leaves everything to Discord while the switch is off`() {
         create(1)
@@ -286,6 +308,7 @@ class QuickActionsTest {
     companion object {
         private var nextFirst = 900_000
         private const val API = "https://discord.com/api/v9"
+        private var now = 0L
         private val waiting = mutableListOf<Pair<Long, () -> Unit>>()
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private val archive = MessageArchive(File.createTempFile("bliola", null).apply { delete(); deleteOnExit() })
@@ -299,7 +322,7 @@ class QuickActionsTest {
             keep = board.add("keepDeletedMessages", "Test", "Keep deleted messages", "", default = false, Applies.AT_ONCE)
                 .also { keepDeletedMessages(it, archive) }
             switch = board.add("quickReplyAndDelete", "Test", "Quick reply and delete", "", default = false, Applies.AT_ONCE)
-                .also { quickReplyAndDelete(it) { delayMs, task -> waiting += delayMs to task } }
+                .also { quickReplyAndDelete(it) { delayMs, task -> waiting += (now + delayMs) to task } }
         }
     }
 }
