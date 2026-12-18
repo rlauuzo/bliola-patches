@@ -150,6 +150,16 @@ class PrivacyTest {
     }
 
     @Test
+    fun `keeps the Markdown around a link it cleans`() {
+        listOf("**" to "**", "_" to "_", "~~" to "~~", "**_" to "_**", "**see " to "** now", "_a_ **" to "**", "[" to "]").forEach { (open, close) ->
+            assertEquals("${open}https://youtu.be/a$close", cleanLinks("${open}https://youtu.be/a?si=1$close"))
+        }
+        assertEquals("[https://youtu.be/a](https://youtu.be/a)", cleanLinks("[https://youtu.be/a?si=1](https://youtu.be/a?si=1)"))
+        // The underscore is the parameter's own, as nothing before the link is left open.
+        assertEquals("_a_ https://youtu.be/a", cleanLinks("_a_ https://youtu.be/a?si=b_"))
+    }
+
+    @Test
     fun `cleans the links in a message as it is sent while its switch is on`() {
         val tracked = """{"content":"see https://youtu.be/a?si=1","nonce":"1"}"""
         assertEquals("see https://youtu.be/a", sentMessage(tracked).getString("content"))

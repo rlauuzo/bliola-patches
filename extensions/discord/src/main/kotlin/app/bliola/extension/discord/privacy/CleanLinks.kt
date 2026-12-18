@@ -14,12 +14,11 @@ private val SHARE_PARAMETERS: Map<String, Set<String>> = listOf(
 
 private val AD_PARAMETERS = setOf("gclid", "fbclid")
 private val LINK = Regex("^(https?://)([^/?#]+)([^?#]*)(?:\\?([^#]*))?(#.*)?$", RegexOption.IGNORE_CASE)
-private val URL = Regex("https?://[^\\s<>`\"'|]+", RegexOption.IGNORE_CASE)
-private val TRAILING = Regex("[.,!?;]$")
+private val URL = Regex("https?://[^\\s<>`\"'|\\]]+", RegexOption.IGNORE_CASE)
 
 /** Returns [content] with the share and ad tracking parameters taken out of each link to a known site. */
 internal fun cleanLinks(content: String): String = URL.replace(content) { match ->
-    val url = withoutTrailing(match.value)
+    val url = withoutTrailing(match.value, before = content.substring(0, match.range.first))
     clean(url) + match.value.substring(url.length)
 }
 
@@ -45,11 +44,23 @@ private fun parameterName(pair: String): String? =
 
 private fun isSigning(name: String) = name == "signature" || name == "sig" || name == "token" || name.startsWith("x-amz-")
 
-// Punctuation and unbalanced closing parentheses at the end belong to the sentence around the link.
-private fun withoutTrailing(token: String): String {
+// Punctuation, unbalanced closing parentheses and the end of Markdown opened before the link belong to the text around it.
+private fun withoutTrailing(token: String, before: String): String {
     var url = token
-    while (TRAILING.containsMatchIn(url) || (url.endsWith(")") && url.count { it == ')' } > url.count { it == '(' })) {
+    while (
+        when (val last = url.last()) {
+            '.', ',', '!', '?', ';' -> true
+            ')' -> url.count { it == ')' } > url.count { it == '(' }
+            // A link's own parameter can end in one of these too, such as the underscore of YouTube's si.
+            '*', '_', '~' -> isOpen(last, before)
+            else -> false
+        }
+    ) {
         url = url.dropLast(1)
     }
     return url
 }
+
+/** Whether [text] opens Markdown with a run of [marker], such as `**`, that it does not close. */
+private fun isOpen(marker: Char, text: String) =
+    text.indices.count { text[it] == marker && text.getOrNull(it - 1) != marker } % 2 == 1
