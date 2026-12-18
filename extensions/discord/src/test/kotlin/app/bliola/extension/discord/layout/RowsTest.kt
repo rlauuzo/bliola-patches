@@ -16,8 +16,6 @@ import kotlin.test.assertEquals
 import org.junit.BeforeClass
 
 class RowsTest {
-    private fun prop(name: String) = FakeDiscord.VIEW_PROPS.indexOf(name)
-
     /**
      * Renders a list of [children], each a row's id or [SEPARATOR], with the row "target" hidden, and returns the
      * children Phoenix still shows.
@@ -25,13 +23,13 @@ class RowsTest {
     private fun visible(vararg children: String): List<String> {
         val batch = ViewBatch().create(1, "stack", emptyMap())
         children.forEachIndexed { index, child ->
-            val props = if (child == SEPARATOR) emptyMap() else mapOf(prop("accessibilityId") to wire(child), prop("role") to wire("button"))
+            val props = if (child == SEPARATOR) emptyMap() else mapOf("accessibilityId" to wire(child), "role" to wire("button"))
             batch.create(index + 2, "view", props)
         }
         val bytes = batch.children(1, children.indices.map { it + 2 }).bytes()
         Views.reset()
         val rendered = ViewBatch.props(Views.render(bytes, bytes.size))
-        return children.filterIndexed { index, _ -> rendered[index + 2]?.get(prop("hidden")) != wire(true) }
+        return children.filterIndexed { index, _ -> rendered[index + 2]?.get("hidden") != wire(true) }
     }
 
     @Test

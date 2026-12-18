@@ -14,6 +14,7 @@ import app.reseam.discord.phoenix.gateway.Ready
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.Networking
 import app.reseam.discord.phoenix.ui.Views
+import app.reseam.discord.phoenix.ui.record
 import app.reseam.discord.phoenix.ui.view
 import app.reseam.discord.phoenix.wire
 import kotlin.test.Test
@@ -25,9 +26,6 @@ import org.json.JSONObject
 import org.junit.BeforeClass
 
 class DraftPreviewTest {
-    private fun props(vararg entries: Pair<String, WireValue>): Map<Int, WireValue> =
-        entries.associate { (name, value) -> FakeDiscord.VIEW_PROPS.indexOf(name) to value }
-
     /**
      * Signs in and opens [channel] of [server], or of direct messages when it is null, with a composer, and types
      * [draft] into it unless it is null.
@@ -36,14 +34,14 @@ class DraftPreviewTest {
         FakeDiscord.received("READY", """{"user":{"id":"$USER","username":"me","discriminator":"0"}}""")
         Views.reset()
         val bytes = ViewBatch()
-            .create(1, "view", props("accessibilityId" to wire(server?.let { "navigation.server:$it" } ?: "navigation.messages"), "accessibilitySelected" to wire(true)))
-            .create(2, "view", props("accessibilityId" to wire("navigation.channel:$channel"), "accessibilitySelected" to wire(true)))
-            .create(3, "view", props("accessibilityId" to wire("composer"), "on" to WireValue.Array(listOf(wire("changeText")))))
-            .create(4, "view", props("accessibilityId" to wire("send"), "on" to WireValue.Array(listOf(wire("press")))))
+            .create(1, "view", mapOf("accessibilityId" to wire(server?.let { "navigation.server:$it" } ?: "navigation.messages"), "accessibilitySelected" to wire(true)))
+            .create(2, "view", mapOf("accessibilityId" to wire("navigation.channel:$channel"), "accessibilitySelected" to wire(true)))
+            .create(3, "view", mapOf("accessibilityId" to wire("composer"), "on" to WireValue.Array(listOf(wire("changeText")))))
+            .create(4, "view", mapOf("accessibilityId" to wire("send"), "on" to WireValue.Array(listOf(wire("press")))))
             .bytes()
         Views.render(bytes, bytes.size)
         if (draft == null) return
-        val text = WireValue.Record(mutableMapOf(FakeDiscord.VIEW_PROPS.indexOf("text") to wire(draft)))
+        val text = record("text" to wire(draft))
         viewEvent("composer", "changeText", text)
     }
 

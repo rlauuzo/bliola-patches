@@ -51,12 +51,12 @@ class MarkAllServersReadTest {
 
     private fun markAll() = menuRows().single { it.accessibilityId == "bliola.mark-all-servers-read" }
 
-    private fun events(name: String) = frames.flatMap { ViewBatch.eventNodes(it, FakeDiscord.VIEW_PROPS.indexOf(name)) }
+    private fun events(name: String) = frames.flatMap { ViewBatch.eventNodes(it, name) }
 
     // A pass may send Discord a Mark As Read meanwhile, so the press is found among the frames by its event.
     private fun press(target: View) {
         Views.send(target, "press", WireValue.Record())
-        Views.dispatch(frames.last { ViewBatch.eventNodes(it, FakeDiscord.VIEW_PROPS.indexOf("press")).isNotEmpty() })
+        Views.dispatch(frames.last { ViewBatch.eventNodes(it, "press").isNotEmpty() })
     }
 
     private fun marked() = events("accessibilityAction").size

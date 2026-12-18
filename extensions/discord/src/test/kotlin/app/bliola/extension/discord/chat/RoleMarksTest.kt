@@ -60,7 +60,7 @@ class RoleMarksTest {
      * Renders the open server's chat with message 60, whose text shows [texts] as its spans, collects the requests
      * sent meanwhile, and returns the props of each view Discord gets back, by node.
      */
-    private fun renderChat(vararg texts: String): Map<Int, Map<Int, WireValue>> {
+    private fun renderChat(vararg texts: String): Map<Int, Map<String, WireValue>> {
         Phoenix.connect(enqueue = { queued += it }, call = { requests += OwnCalls.request(it) })
         val spans = WireValue.Array(texts.map { text -> ViewProps.Span().also { it.text = text }.record })
         val author = node("view", "accessibilityId" to wire("message.author:60"), children = listOf(node("text", "text" to wire("Seven"))))
@@ -82,19 +82,19 @@ class RoleMarksTest {
     }
 
     /** Renders a batch that changes no view, as Discord does after [Views.refresh], and returns what Discord gets back. */
-    private fun renderNothing(): Map<Int, Map<Int, WireValue>> {
+    private fun renderNothing(): Map<Int, Map<String, WireValue>> {
         val batch = ViewBatch().bytes()
         return ViewBatch.props(Views.render(batch, batch.size))
     }
 
-    private fun Map<Int, Map<Int, WireValue>>.withProp(name: String, value: (WireValue) -> Boolean = { true }) =
-        values.filter { props -> props[prop(name)]?.let(value) == true }
+    private fun Map<Int, Map<String, WireValue>>.withProp(name: String, value: (WireValue) -> Boolean = { true }) =
+        values.filter { props -> props[name]?.let(value) == true }
 
     // The colors of the message text's spans.
-    private fun Map<Int, Map<Int, WireValue>>.spanColors() =
-        (withProp("spans").single()[prop("spans")] as WireValue.Array).items.map { ViewProps.Span(it as WireValue.Record).color }
+    private fun Map<Int, Map<String, WireValue>>.spanColors() =
+        (withProp("spans").single()["spans"] as WireValue.Array).items.map { ViewProps.Span(it as WireValue.Record).color }
 
-    private fun Map<Int, Map<Int, WireValue>>.badges() = withProp("text") { it in StaffTag.entries.map { tag -> wire(tag.name) } }
+    private fun Map<Int, Map<String, WireValue>>.badges() = withProp("text") { it in StaffTag.entries.map { tag -> wire(tag.name) } }
 
     @Test
     fun `colors a mention by the role of the member it names, and no plain text with the same name`() {
@@ -122,7 +122,7 @@ class RoleMarksTest {
         answer()
         val chat = renderChat()
         assertEquals(1, chat.badges().size)
-        assertEquals(listOf(wire(StaffTag.ADMIN.name)), chat.badges().map { it[prop("text")] })
+        assertEquals(listOf(wire(StaffTag.ADMIN.name)), chat.badges().map { it["text"] })
         assertEquals(1, chat.withProp("accessibilityId") { it == wire("message.timestamp:60") }.size)
     }
 
@@ -158,7 +158,6 @@ class RoleMarksTest {
         private const val GUILD = """{"id":"50","owner_id":"99","roles":[{"id":"50","permissions":"0"},
             {"id":"1","color":255,"position":1,"permissions":"0"},{"id":"3","color":65280,"position":2,"permissions":"0"},
             {"id":"5","position":3,"permissions":"8"}]}"""
-        private fun prop(name: String) = FakeDiscord.VIEW_PROPS.indexOf(name)
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private lateinit var colored: Switch
         private lateinit var badges: Switch

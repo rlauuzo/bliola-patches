@@ -9,6 +9,7 @@ import app.reseam.discord.phoenix.host.HostMethod
 import app.reseam.discord.phoenix.host.Networking
 import app.reseam.discord.phoenix.host.event.Http
 import app.reseam.discord.phoenix.host.event.Ws
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertNotNull
 import org.json.JSONObject
 
@@ -18,7 +19,7 @@ internal data class RequestResult(val forwarded: Boolean, val reply: Http?)
 /** Discord's side of the bridge. A process has one Phoenix, so the test classes share it and its features. */
 internal object FakeDiscord {
     /**
-     * The view props of this fake Discord, which [ViewBatch] keys by their index here. One Phoenix renders for every
+     * The view props of this fake Discord, which Phoenix keys by their index here. One Phoenix renders for every
      * test class, so this holds every prop their view features read.
      */
     val VIEW_PROPS = listOf(
@@ -31,6 +32,9 @@ internal object FakeDiscord {
         "background", "padding", "fontWeight", "paragraphs", "kind", "start", "end", "width", "gap",
         "src", "index", "rowDoubleTap", "rowPress", "rowLongPress", "first", "page", "tint"
     )
+
+    /** The requests features sent on their own. A test class that reads them clears them before each test. */
+    val requests = CopyOnWriteArrayList<Networking.Request>()
 
     private var lastHttp: Http? = null
 
@@ -48,7 +52,7 @@ internal object FakeDiscord {
     /** The gateway event as Discord queues it for Phoenix. */
     fun gatewayFrame(payload: String, rawLength: Long? = 40): ByteArray {
         lateinit var frame: ByteArray
-        Phoenix.connect(enqueue = { frame = it }, call = { })
+        connect { frame = it }
         Host.send(Ws(id = 1, event = "binary", rawLength = rawLength, payload = payload.toByteArray()))
         return frame
     }
@@ -62,6 +66,7 @@ internal object FakeDiscord {
         var own: ByteArray? = null
         Phoenix.connect(enqueue = enqueue, call = { own = it })
         Host.call(method, args)
+        connect(enqueue)
         return assertNotNull(own).copyOf().also { it[8] = 1 }
     }
 
@@ -93,6 +98,9 @@ internal object FakeDiscord {
         Host.send(Http(id = 7, status = 200, payload = body.toByteArray()))
         return json(deliver(response))
     }
+
+    private fun connect(enqueue: (ByteArray) -> Unit) =
+        Phoenix.connect(enqueue = enqueue, call = { requests += OwnCalls.request(it) })
 
     private fun json(delivered: ByteArray?): JSONObject {
         val text = assertNotNull(delivered).decodeToString()

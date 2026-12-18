@@ -238,10 +238,8 @@ class MessageHistoryTest {
 
     private fun chat(vararg rows: Node) = ViewBatch.props(render(node("list", children = rows.toList()))).toSortedMap().values
 
-    private fun prop(props: Map<Int, WireValue>, name: String) = props[FakeDiscord.VIEW_PROPS.indexOf(name)]
-
     /** Whether the body of each of [rows] is drawn red. */
-    private fun red(vararg rows: Node) = chat(*rows).filter { prop(it, "role") == wire("body") }.map { prop(it, "background") != null }
+    private fun red(vararg rows: Node) = chat(*rows).filter { it["role"] == wire("body") }.map { it["background"] != null }
 
     @Test
     fun `marks the rows of kept messages, also those that show media alone`() {
@@ -273,8 +271,8 @@ class MessageHistoryTest {
     }
 
     /** The text of each quote shown under message [id]. */
-    private fun quotes(id: Int) = chat(row(content(id))).filter { prop(it, "paragraphs") != null }
-        .map { ViewProps.Span((prop(it, "spans") as WireValue.Array).items.single() as WireValue.Record).text }
+    private fun quotes(id: Int) = chat(row(content(id))).filter { it["paragraphs"] != null }
+        .map { ViewProps.Span((it["spans"] as WireValue.Array).items.single() as WireValue.Record).text }
 
     @Test
     fun `shows the last three versions of an edited message, newest first`() {
