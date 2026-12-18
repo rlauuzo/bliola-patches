@@ -18,6 +18,8 @@ import app.reseam.discord.phoenix.host.Voice
 // device, and Android has neither the device nor the call mode. The router retries a device it does not get,
 // then moves the call to the speaker.
 private val lock = Any()
+
+@Volatile
 private var phoneMic: Switch? = null
 private var heldHeadset: AudioDeviceInfo? = null
 private var requestedMode = AudioManager.MODE_NORMAL
