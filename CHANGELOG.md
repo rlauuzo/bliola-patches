@@ -1,3 +1,9 @@
+## [1.0.0-dev.32](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.31...v1.0.0-dev.32) (2026-12-18)
+
+### ✨ New Features
+
+* **Discord:** Style the Bliola menu like Discord's settings and add search ([#54](https://github.com/rlauuzo/bliola-patches/issues/54)) ([ef114d8](https://github.com/rlauuzo/bliola-patches/commit/ef114d8fe28d2e0019947ddf3291797d429526da)), closes [#0A0A0C](https://github.com/rlauuzo/bliola-patches/issues/0A0A0C)
+
 ## [1.0.0-dev.31](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.30...v1.0.0-dev.31) (2026-12-18)
 
 ### 🐛 Bug Fixes
