@@ -78,6 +78,15 @@ class SwitchBoard(
 
     val pendingRestart get() = added.any { it.pendingRestart }
 
+    /** The [groups] with only the switches that have [query] in their label, description or group name. */
+    fun search(query: String) = groups
+        .map { group ->
+            group.copy(switches = group.switches.filter { switch ->
+                listOf(switch.label, switch.description, switch.group).any { it.contains(query, ignoreCase = true) }
+            })
+        }
+        .filter { it.switches.isNotEmpty() }
+
     /** Starts at the value [read] keeps for [key], or at [default] when there is none. */
     fun add(key: String, group: String, label: String, description: String, default: Boolean, applies: Applies) =
         Switch(key, group, label, description, applies, read(key) ?: default).also { added += it }

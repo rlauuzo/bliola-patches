@@ -111,4 +111,18 @@ class SwitchBoardTest {
             board.groups.map { it.name to it.switches.map(Switch::label) }
         )
     }
+
+    @Test
+    fun `finds switches by label, description or group in any case, and leaves out groups without one`() {
+        board.reactions()
+        board.giftButton()
+        board.add("freemoji", "Nitro", "Freemoji", "Sends locked custom emoji as image links.", true, Applies.AT_ONCE)
+
+        fun found(query: String) = board.search(query).map { it.name to it.switches.map(Switch::label) }
+
+        assertEquals(listOf("Promotions" to listOf("Hide gift button")), found("GIFT"))
+        assertEquals(listOf("Chat" to listOf("Hide reactions")), found("on messages"))
+        assertEquals(listOf("Nitro" to listOf("Freemoji")), found("nitro"))
+        assertEquals(emptyList(), found("no such switch"))
+    }
 }
