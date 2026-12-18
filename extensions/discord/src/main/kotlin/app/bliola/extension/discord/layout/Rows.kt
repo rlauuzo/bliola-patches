@@ -4,12 +4,15 @@
 package app.bliola.extension.discord.layout
 
 import app.bliola.extension.discord.settings.Switch
+import app.reseam.discord.phoenix.ui.CloneEdit
+import app.reseam.discord.phoenix.ui.Copy
 import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.ViewMatch
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.borderColor
 import app.reseam.discord.phoenix.ui.borderSides
 import app.reseam.discord.phoenix.ui.borderWidth
+import app.reseam.discord.phoenix.ui.copy
 import app.reseam.discord.phoenix.ui.hidden
 import app.reseam.discord.phoenix.ui.radius
 import app.reseam.discord.phoenix.ui.radiusBottomLeft
@@ -24,7 +27,7 @@ import app.reseam.discord.phoenix.ui.view
 // between them or by their bottom border.
 internal val ROW = view { has(View::role, "button") }
 
-internal val SEPARATOR = view { has(View::role, null) }
+private val SEPARATOR = view { has(View::role, null) }
 
 internal fun iconUri(name: String) = "res://$name"
 
@@ -77,4 +80,30 @@ internal fun View.innerRow(like: View) {
     borderWidth = like.borderWidth
     radiusBottomLeft = 0f
     radiusBottomRight = 0f
+}
+
+/**
+ * A copy of [source]'s group for [Views.append], with a row for each of [items] instead of its own, or null without
+ * items. Each row is a copy of [source] that [content] fills in. The rows are separated and rounded as the group's
+ * are, and show even when what they copy is hidden.
+ */
+internal fun <T> copyGroup(source: View, items: List<T>, content: CloneEdit.(T) -> Unit): Copy? {
+    if (items.isEmpty()) return null
+    val group = source.parent ?: return null
+    // The group's first row has its top corners, and in a group without separators the border that separates it.
+    val first = group.children.first { it.role == source.role }
+    val separator = group.children.firstOrNull { it.role == null && it.previous?.role == source.role }
+    val rows = items.flatMapIndexed { index, item ->
+        val row = copy(source) {
+            edit(source) {
+                hidden = false
+                if (index == items.lastIndex) lastRow() else innerRow(first)
+                radiusTopLeft = if (index == 0) first.radiusTopLeft else 0f
+                radiusTopRight = if (index == 0) first.radiusTopRight else 0f
+            }
+            content(item)
+        }
+        listOfNotNull(separator?.takeIf { index > 0 }?.let { copy(it) { edit(it) { hidden = false } } }, row)
+    }
+    return copy(group, rows) { edit(group) { hidden = false } }
 }

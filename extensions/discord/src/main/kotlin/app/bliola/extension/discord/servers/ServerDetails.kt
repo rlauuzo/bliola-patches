@@ -7,19 +7,14 @@ import android.util.Log
 import app.bliola.extension.discord.chat.OpenServer
 import app.bliola.extension.discord.chat.ServerItem
 import app.bliola.extension.discord.chat.TEXT
-import app.bliola.extension.discord.layout.SEPARATOR
-import app.bliola.extension.discord.layout.innerRow
-import app.bliola.extension.discord.layout.lastRow
+import app.bliola.extension.discord.layout.copyGroup
 import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.snowflakeTime
 import app.reseam.discord.phoenix.ui.Copy
 import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.accessibilityLabel
-import app.reseam.discord.phoenix.ui.copy
 import app.reseam.discord.phoenix.ui.hidden
-import app.reseam.discord.phoenix.ui.radiusTopLeft
-import app.reseam.discord.phoenix.ui.radiusTopRight
 import app.reseam.discord.phoenix.ui.role
 import app.reseam.discord.phoenix.ui.text
 import app.reseam.discord.phoenix.ui.view
@@ -40,7 +35,6 @@ private val ROW_SUBTITLE = view { matching(TEXT); follows(TEXT) }
 private val ROW_TRAILING = view { last(); follows(view { child(TEXT) }) }
 private val SWITCH_GROUP = view { child(SWITCH_ROW) }
 private val SUBTITLED_SWITCH = view { matching(SWITCH_ROW); contains(ROW_SUBTITLE) }
-private val SWITCH_SEPARATOR = view { matching(SEPARATOR); follows(SWITCH_ROW) }
 private val SERVER_SHEET = view { kind("sheet"); contains(view { accessibilityId("tab-notifications") }) }
 private val SHEET_GROUPS = view { child(SWITCH_GROUP); within(SERVER_SHEET) }
 private val VERIFICATION_LEVELS = listOf("None", "Low", "Medium", "High", "Highest")
@@ -107,32 +101,17 @@ internal object ServerDetails {
     }
 
     private fun group(groups: View, rows: List<Pair<String, String>>): Copy? {
-        val group = groups.find(SWITCH_GROUP) ?: return null
-        val row = group.find(SUBTITLED_SWITCH) ?: return null
-        val separator = group.find(SWITCH_SEPARATOR)
-        // The group's first row has its top corners, and in a group without separators the border that separates it.
-        val first = group.find(SWITCH_ROW) ?: return null
-        return copy(
-            group,
-            rows.flatMapIndexed { index, (label, value) ->
-                listOfNotNull(
-                    separator?.takeIf { index > 0 }?.let { copy(it) },
-                    copy(row) {
-                        edit(row) {
-                            accessibilityLabel = "$label, $value"
-                            role = "text"
-                            set("accessibilityChecked", WireValue.Null)
-                            if (index == rows.lastIndex) lastRow() else innerRow(first)
-                            radiusTopLeft = if (index == 0) first.radiusTopLeft else 0f
-                            radiusTopRight = if (index == 0) first.radiusTopRight else 0f
-                        }
-                        edit(ROW_TITLE) { text = label }
-                        edit(ROW_SUBTITLE) { text = value }
-                        edit(ROW_TRAILING) { hidden = true }
-                    }
-                )
+        val source = groups.find(SWITCH_GROUP)?.find(SUBTITLED_SWITCH) ?: return null
+        return copyGroup(source, rows) { (label, value) ->
+            edit(source) {
+                accessibilityLabel = "$label, $value"
+                role = "text"
+                set("accessibilityChecked", WireValue.Null)
             }
-        )
+            edit(ROW_TITLE) { text = label }
+            edit(ROW_SUBTITLE) { text = value }
+            edit(ROW_TRAILING) { hidden = true }
+        }
     }
 }
 
