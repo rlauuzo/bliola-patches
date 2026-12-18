@@ -40,6 +40,7 @@ fun blockAnalytics(switch: Switch) = switch.gated {
     }
 }
 
+@Volatile
 private var crashReportsBlocked = true
 
 // An early feature, as crash reporting starts before Phoenix does.

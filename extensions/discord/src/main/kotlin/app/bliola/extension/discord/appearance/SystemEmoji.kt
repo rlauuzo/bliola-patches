@@ -22,6 +22,8 @@ private val EMOJI_IMAGE = Regex("""emoji-([0-9a-f-]+)\.png""")
 private const val SIZE = 96
 private const val EMOJI_STYLE = 0xFE0F
 private val images = LruCache<String, ByteArray>(256)
+
+@Volatile
 private var usesSystemEmoji = false
 
 // An early feature, as a notification can load an emoji before Phoenix starts.

@@ -33,7 +33,6 @@ private const val MARK_ALL_LABEL = "Mark All Servers As Read"
 // Each Mark As Read may send Discord its own ack, so a long rail is acked at a steady pace, not in one burst.
 private const val ACK_SPACING_MS = 500L
 
-
 // The menu a long press on a server in the rail opens. Discord may leave out its Mark As Read, or show it disabled,
 // for a server with nothing unread, but always shows More Options, its last row.
 private val RAIL = view { kind("list"); contains(ServerItem.match) }
