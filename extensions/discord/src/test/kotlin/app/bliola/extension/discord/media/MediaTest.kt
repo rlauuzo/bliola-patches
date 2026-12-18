@@ -2,6 +2,7 @@
 
 package app.bliola.extension.discord.media
 
+import app.bliola.extension.discord.chat.objects
 import app.bliola.extension.discord.phoenix.FakeDiscord
 import app.bliola.extension.discord.premium.LocalNitro
 import app.bliola.extension.discord.settings.Applies
@@ -273,11 +274,34 @@ class MediaTest {
         }
     }
 
+    /** The flags Phoenix gets for an image marked as a spoiler, an unmarked one and a video. */
+    private fun mediaFlags(): List<Long> {
+        val message = FakeDiscord.received(
+            "MESSAGE_CREATE",
+            """{"id":"1","channel_id":"9","author":{"id":"3"},"content":"","attachments":[
+                {"id":"1","filename":"a.png","content_type":"image/png","flags":8},{"id":"2","filename":"b.jpg","content_type":"image/jpeg"},
+                {"id":"3","filename":"c.mp4","content_type":"video/mp4"}]}"""
+        )
+        return message.getJSONArray("attachments").objects().map { it.optLong("flags") }
+    }
+
+    @Test
+    fun `marks uploaded images as animated, which gives them Discord's favorite star, and keeps their other flags`() {
+        assertEquals(listOf(8L, 0, 0), mediaFlags())
+        board.set(favoriteSwitch, true)
+        try {
+            assertEquals(listOf(40L, 32, 0), mediaFlags())
+        } finally {
+            board.set(favoriteSwitch, false)
+        }
+    }
+
     companion object {
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private lateinit var videoQualitySwitch: Switch
         private lateinit var originalVideosSwitch: Switch
         private lateinit var imageQualitySwitch: Switch
+        private lateinit var favoriteSwitch: Switch
         private var observedTranscodeQuality: String? = null
         private var observedSupportQuality: String? = null
         private var observedEncodeQuality: Double? = null
@@ -295,6 +319,8 @@ class MediaTest {
                 .also(::uploadOriginalVideos)
             imageQualitySwitch = board.add("betterImageQuality", "Media", "Better image quality", "", default = false, Applies.AT_ONCE)
                 .also(::betterImageQuality)
+            favoriteSwitch = board.add("favoriteAnyMedia", "Media", "Favorite any image", "", default = false, Applies.AT_ONCE)
+                .also(::favoriteAnyMedia)
             Host.on(MediaTranscoder.TranscodeVideo) {
                 observedTranscodeQuality = it.config.quality
                 true
