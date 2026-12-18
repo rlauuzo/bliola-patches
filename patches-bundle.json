@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-18T16:02:32",
-  "description": "## [1.0.0-dev.31](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.30...v1.0.0-dev.31) (2026-12-18)\n\n### 🐛 Bug Fixes\n\n* **Discord:** Keep Markdown around cleaned links and merge the media patches ([#53](https://github.com/rlauuzo/bliola-patches/issues/53)) ([882a239](https://github.com/rlauuzo/bliola-patches/commit/882a2397e7ce8d648a6deea45abe1f165393a73e))",
-  "download_url": "https://github.com/rlauuzo/bliola-patches/releases/download/v1.0.0-dev.31/patches-1.0.0-dev.31.mpp",
+  "created_at": "2026-12-18T18:14:01",
+  "description": "## [1.0.0-dev.32](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.31...v1.0.0-dev.32) (2026-12-18)\n\n### ✨ New Features\n\n* **Discord:** Style the Bliola menu like Discord's settings and add search ([#54](https://github.com/rlauuzo/bliola-patches/issues/54)) ([ef114d8](https://github.com/rlauuzo/bliola-patches/commit/ef114d8fe28d2e0019947ddf3291797d429526da)), closes [#0A0A0C](https://github.com/rlauuzo/bliola-patches/issues/0A0A0C)",
+  "download_url": "https://github.com/rlauuzo/bliola-patches/releases/download/v1.0.0-dev.32/patches-1.0.0-dev.32.mpp",
   "signature_download_url": "",
-  "version": "1.0.0-dev.31"
+  "version": "1.0.0-dev.32"
 }
