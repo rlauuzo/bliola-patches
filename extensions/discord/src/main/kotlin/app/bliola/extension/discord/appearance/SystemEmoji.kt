@@ -12,6 +12,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.icu.lang.UCharacter
 import android.icu.lang.UProperty
+import android.os.Build
 import android.util.LruCache
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.enabledAtLaunch
@@ -36,6 +37,8 @@ fun open(assets: AssetManager, name: String): InputStream = systemImage(name)?.i
 
 /** The phone's own image of the emoji in Discord's image [name], or null when its font has none. */
 private fun systemImage(name: String): ByteArray? {
+    // Android 7's ICU knows no emoji properties, so it would draw a heart or a keycap as text.
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
     if (!enabledAtLaunch(SYSTEM_EMOJI_KEY, default = SYSTEM_EMOJI_DEFAULT)) return null
     images.get(name)?.let { return it }
     val codePoints = EMOJI_IMAGE.matchEntire(name)?.run { groupValues[1].split('-').map { it.toInt(16) } } ?: return null

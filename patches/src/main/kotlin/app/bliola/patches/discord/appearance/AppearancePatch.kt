@@ -35,7 +35,8 @@ val appearancePatch = phoenixFeaturePatch(
         // Must stay in sync with SYSTEM_EMOJI_KEY and SYSTEM_EMOJI_DEFAULT in SystemEmoji.kt.
         SwitchedFeature(
             label = "System emoji",
-            description = "Shows your phone's own emoji instead of Discord's. Emoji your phone lacks keep Discord's image.",
+            description = "Shows your phone's own emoji instead of Discord's. Emoji your phone lacks keep Discord's image. " +
+                    "Needs Android 8.",
             feature = "appearance/SystemEmoji;->systemEmoji",
             default = false,
             applies = Applies.AFTER_RESTART

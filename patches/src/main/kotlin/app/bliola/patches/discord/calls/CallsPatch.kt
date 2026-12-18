@@ -20,8 +20,8 @@ private const val PHONE_MIC = "${EXTENSION_PACKAGE}calls/PhoneMic;"
 private const val ROUTER_PACKAGE = "Lcom/discord/media/audio/route/"
 
 /** The calls of [name] on [definingClass] that Phoenix's call audio makes. React Native and ExoPlayer make their own. */
-private fun phoenixAudioCalls(definingClass: String, name: String) = Fingerprint(
-    filters = listOf(methodCall(definingClass = definingClass, name = name)),
+private fun phoenixAudioCalls(definingClass: String, name: String, parameters: List<String>? = null) = Fingerprint(
+    filters = listOf(methodCall(definingClass = definingClass, name = name, parameters = parameters)),
     custom = { _, classDef -> classDef.type.startsWith(ROUTER_PACKAGE) || classDef.type.startsWith("Lcom/discord/nativeapp/voice/") }
 )
 
@@ -53,7 +53,7 @@ val callsPatch = phoenixFeaturePatch(
     }
 
     // The call takes two longs, then the id of the call's device.
-    phoenixAudioCalls("${ROUTER_PACKAGE}NativeAudioRoute;", "nativeCommunicationDeviceChanged")
+    phoenixAudioCalls("${ROUTER_PACKAGE}NativeAudioRoute;", "nativeCommunicationDeviceChanged", listOf("J", "J", "I", "[I"))
         .matchAllMethodIndicesForEach { index ->
             val id = getInstruction<RegisterRangeInstruction>(index).startRegister + 4
             addInstructions(

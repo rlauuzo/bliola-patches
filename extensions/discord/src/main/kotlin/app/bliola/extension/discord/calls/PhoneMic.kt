@@ -23,6 +23,8 @@ private var heldHeadset: AudioDeviceInfo? = null
 private var requestedMode = AudioManager.MODE_NORMAL
 
 fun phoneMicWithBluetooth(switch: Switch) {
+    // The requests the patch redirects exist from Android 12 on.
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
     phoneMic = switch
     // Android routes DM calls itself when Discord reports them as phone calls.
     switch.gated {
