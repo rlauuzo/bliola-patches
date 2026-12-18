@@ -51,6 +51,13 @@ private val ROW_BODY = view { follows(view { accessibilityId("jump-flash") }); w
 
 private val archive by lazy { MessageArchive(File(application.filesDir, "bliola/message-history.json")).also(::clearOnLogout) }
 
+/**
+ * Call this before a feature deletes a message itself, since its own requests skip the hooks below. It lets the
+ * message go and returns whether Discord still has it, so whether to send the delete.
+ */
+internal var deletingHere: (channel: String, message: String) -> Boolean = { _, _ -> true }
+    private set
+
 // Both features take the archive outside their switch, so a logout clears it while they are off too. They apply after
 // a restart because they read every message Discord's gateway sends, which costs nothing in a session they are off in.
 fun keepDeletedMessages(switch: Switch) = keepDeletedMessages(switch, archive)
@@ -97,14 +104,18 @@ internal fun keepDeletedMessages(switch: Switch, archive: MessageArchive) = swit
         gone.isNotEmpty()
     }
     // Marked before the request leaves, so it does not matter whether its answer or the gateway's delete comes first.
-    Rest.on(DeleteMessage) { request ->
-        deletedHere += request.messageId
-        val kept = archive.forget(request.messageId) ?: return@on true
+    deletingHere = { channel, message ->
+        deletedHere += message
+        val kept = archive.forget(message)
         // Discord no longer has a kept message, so this delete is for Phoenix alone.
-        val delete = JSONObject().put("id", request.messageId).put("channel_id", request.channelId).putOpt("guild_id", kept.opt("guild_id"))
-        Gateway.dispatch(MessageDelete, MessageDelete(delete))
-        request.respond(204)
-        false
+        if (kept != null) {
+            val delete = JSONObject().put("id", message).put("channel_id", channel).putOpt("guild_id", kept.opt("guild_id"))
+            Gateway.dispatch(MessageDelete, MessageDelete(delete))
+        }
+        kept == null
+    }
+    Rest.on(DeleteMessage) { request ->
+        deletingHere(request.channelId, request.messageId).also { send -> if (!send) request.respond(204) }
     }
 
     // Hide blocked messages may shorten a page before the handler below sees it, so the page's length is read from
@@ -152,7 +163,7 @@ private fun pageWith(kept: List<Message>, history: List<Message>, request: ListM
 }
 
 // Discord drops an ephemeral message from the chat by itself, and Draft preview shows drafts as one.
-private fun JSONObject.isEphemeral() = MessageFlags.EPHEMERAL in MessageFlags(optLong("flags"))
+internal fun JSONObject.isEphemeral() = MessageFlags.EPHEMERAL in MessageFlags(optLong("flags"))
 
 /** Shows the last versions of an edited message this phone saw under its text, newest first, as Discord draws a quote. */
 internal fun localEditHistory(switch: Switch, archive: MessageArchive) = switch.gated {
