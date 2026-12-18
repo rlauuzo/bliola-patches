@@ -13,7 +13,7 @@ val tweakChatPatch = phoenixFeaturePatch(
     description = "Adds switches in the Bliola menu to copy profile text, delete messages and open masked links " +
             "without asking, hide or show blocked messages, show seconds and full search dates, reveal " +
             "spoilers, jump without scrolling or to the first message, preview drafts, color mentions by role, " +
-            "mark server staff and turn off message swipes.",
+            "mark server staff, turn off message swipes and reply to or delete your messages with taps.",
     group = "Chat",
     features = listOf(
         SwitchedFeature(
@@ -91,6 +91,13 @@ val tweakChatPatch = phoenixFeaturePatch(
             feature = "chat/Chat;->preciseTimestamps",
             default = false,
             applies = Applies.AT_ONCE
+        ),
+        SwitchedFeature(
+            label = "Quick reply and delete",
+            description = "Double-tap your own message to reply to it. A third tap deletes it without asking.",
+            feature = "chat/QuickActions;->quickReplyAndDelete",
+            default = false,
+            applies = Applies.AFTER_RESTART
         ),
         SwitchedFeature(
             label = "Reveal spoilers",

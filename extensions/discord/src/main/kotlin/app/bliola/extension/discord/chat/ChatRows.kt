@@ -3,7 +3,10 @@
 
 package app.bliola.extension.discord.chat
 
+import app.reseam.discord.phoenix.WireValue
+import app.reseam.discord.phoenix.int
 import app.reseam.discord.phoenix.ui.View
+import app.reseam.discord.phoenix.ui.field
 import app.reseam.discord.phoenix.ui.src
 import app.reseam.discord.phoenix.ui.uri
 import app.reseam.discord.phoenix.ui.view
@@ -31,8 +34,15 @@ internal object ChatRows {
      * it is known by its media, or null when several messages show the same.
      */
     fun messageOf(row: View): String? =
-        MESSAGE_IDS.firstNotNullOfOrNull { ids -> row.find(ids.match)?.let(ids::keyOf) }
-            ?: row.findAll(view { }).firstNotNullOfOrNull { shown -> (shown.src ?: shown.uri)?.let { byMedia[path(it)] }?.singleOrNull() }
+        carriedId(row) ?: row.findAll(view { }).firstNotNullOfOrNull { shown -> (shown.src ?: shown.uri)?.let { byMedia[path(it)] }?.singleOrNull() }
+
+    /** The message of the row that [list]'s row event [row] is about, or null as in [messageOf]. */
+    fun messageAt(list: View, row: WireValue): String? = row.field("index")?.int()?.let(list::row)?.let(::messageOf)
+
+    /** As [messageAt], but null for a row known by its media alone, which a message not indexed may show too. */
+    fun certainMessageAt(list: View, row: WireValue): String? = row.field("index")?.int()?.let(list::row)?.let(::carriedId)
+
+    private fun carriedId(row: View): String? = MESSAGE_IDS.firstNotNullOfOrNull { ids -> row.find(ids.match)?.let(ids::keyOf) }
 
     private fun media(message: JSONObject): List<String> {
         val embedded = message.optJSONArray("embeds").objects()
