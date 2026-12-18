@@ -23,11 +23,15 @@ class Switch internal constructor(
         internal set
 
     /**
-     * Why the feature already works without Bliola, such as with Nitro, or null. The menu then shows the switch on
-     * and grayed, with this reason.
+     * Why the switch cannot be used now, such as Nitro that already includes the feature, or null. The menu then
+     * shows the switch grayed, with this reason.
      */
     @Volatile
     var unavailableReason: () -> String? = { null }
+
+    /** What the grayed switch shows: on when the feature works without Bliola, off when it cannot work at all. */
+    @Volatile
+    var onWhileUnavailable = true
 
     /** Whether this switch can currently be toggled in the menu. */
     val available get() = unavailableReason() == null

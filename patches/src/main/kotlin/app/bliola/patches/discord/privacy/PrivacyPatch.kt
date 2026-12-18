@@ -6,10 +6,12 @@
 package app.bliola.patches.discord.privacy
 
 import app.bliola.patches.discord.misc.phoenix.Applies
+import app.bliola.patches.discord.misc.phoenix.AttachApplicationFingerprint
 import app.bliola.patches.discord.misc.phoenix.EXTENSION_PACKAGE
 import app.bliola.patches.discord.misc.phoenix.SwitchedFeature
 import app.bliola.patches.discord.misc.phoenix.phoenixFeaturePatch
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
@@ -19,6 +21,7 @@ import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 
 private const val PRIVACY = "${EXTENSION_PACKAGE}privacy/Privacy;"
+private const val APP_LOCK = "${EXTENSION_PACKAGE}privacy/AppLock;"
 private const val PHOENIX_DSN_KEY = "com.discord.nativeapp.SENTRY_DSN"
 
 // Sentry treats an empty DSN as disabled.
@@ -28,6 +31,15 @@ private object SentrySetDsnFingerprint : Fingerprint(
     parameters = listOf("Ljava/lang/String;"),
     filters = listOf(
         fieldAccess(opcode = Opcode.IPUT_OBJECT, name = "dsn")
+    )
+)
+
+// AndroidX's ComponentDialog, the dialog class of every Phoenix sheet and modal, and of React Native's modals.
+private object DialogStartFingerprint : Fingerprint(
+    name = "onStart",
+    filters = listOf(
+        methodCall(opcode = Opcode.INVOKE_SUPER, definingClass = "Landroid/app/Dialog;", name = "onStart"),
+        fieldAccess(opcode = Opcode.SGET_OBJECT, name = "ON_RESUME")
     )
 )
 
@@ -59,9 +71,18 @@ internal fun filterCrashDsnCall(register: Int): String {
 val privacyPatch = phoenixFeaturePatch(
     name = "Privacy",
     description = "Blocks analytics, crash reports and tracking in links you send, and adds switches in the Bliola " +
-            "menu to keep your status from going idle, hide your typing indicator and keep read state local.",
+            "menu to lock the app, keep your status from going idle, hide your typing indicator and keep read state local.",
     group = "Privacy",
     features = listOf(
+        // Must stay in sync with APP_LOCK_KEY in AppLock.kt, which reads the switch before Phoenix starts.
+        SwitchedFeature(
+            label = "App lock",
+            description = "Asks for your phone's screen lock when you open Discord or return after 30 seconds. On " +
+                    "Android 8 or newer it also hides Discord's screen in recent apps.",
+            feature = "privacy/AppLock;->appLock",
+            default = false,
+            applies = Applies.AT_ONCE
+        ),
         SwitchedFeature(
             label = "Block analytics",
             description = "Stops Discord from logging what you do.",
@@ -104,6 +125,14 @@ val privacyPatch = phoenixFeaturePatch(
         )
     )
 ) {
+    // Before Phoenix starts, which the share page does not wait for.
+    AttachApplicationFingerprint.method.addInstruction(
+        AttachApplicationFingerprint.instructionMatches.first().index + 1,
+        "invoke-static { p0 }, $APP_LOCK->watch(Landroid/app/Application;)V"
+    )
+
+    DialogStartFingerprint.method.addInstruction(0, "invoke-static { }, $APP_LOCK->onDialog()V")
+
     SentrySetDsnFingerprint.method.addInstructions(
         0,
         """

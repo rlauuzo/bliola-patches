@@ -26,6 +26,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.Window
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
@@ -36,22 +37,37 @@ import android.widget.TextView
 import kotlin.math.roundToInt
 import android.widget.Switch as SwitchView
 
-private const val BLURPLE = 0xFF5865F2.toInt()
+internal const val BLURPLE = 0xFF5865F2.toInt()
+
+/**
+ * Gives a full-screen dialog's window and the system bars over it the page color of [theme]. Android 7 to 10 have only
+ * the deprecated calls for the system bars.
+ */
+@Suppress("DEPRECATION")
+internal fun Window.fill(theme: Theme) {
+    setBackgroundDrawable(ColorDrawable(theme.page.toInt()))
+    statusBarColor = theme.page.toInt()
+    if (!theme.lightBars || Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        navigationBarColor = theme.page.toInt()
+    }
+    if (theme.lightBars) {
+        var flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            flags = flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
+        decorView.systemUiVisibility = flags
+    }
+}
 
 /** The full-screen list of [board]'s switches over [activity], in [theme]'s colors. Runs on the main thread. */
 internal class Menu(activity: Activity, private val board: SwitchBoard, private val theme: Theme) {
-    private val dialog = Dialog(
-        activity,
-        if (theme.lightBars) android.R.style.Theme_Material_Light_NoActionBar else android.R.style.Theme_Material_NoActionBar
-    )
+    private val dialog = Dialog(activity, theme.style)
     private val context = dialog.context
     private val restart = iconButton(drawable("ic_bliola_restart"), "Restart Discord") { button ->
         button.isEnabled = false
         button.animate().rotation(120f).setDuration(220).setInterpolator(DecelerateInterpolator()).withEndAction { relaunch() }
     }.apply { visibility = if (board.pendingRestart) View.VISIBLE else View.INVISIBLE }
 
-    // Android 7 to 10 have only the deprecated calls for the system bars.
-    @Suppress("DEPRECATION")
     fun show(onDismiss: () -> Unit = {}) {
         dialog.setOnDismissListener { onDismiss() }
         dialog.setContentView(LinearLayout(context).apply {
@@ -64,20 +80,7 @@ internal class Menu(activity: Activity, private val board: SwitchBoard, private 
                 })
             }, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         })
-        dialog.window!!.apply {
-            setBackgroundDrawable(ColorDrawable(theme.page.toInt()))
-            statusBarColor = theme.page.toInt()
-            if (!theme.lightBars || Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                navigationBarColor = theme.page.toInt()
-            }
-            if (theme.lightBars) {
-                var flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    flags = flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-                }
-                decorView.systemUiVisibility = flags
-            }
-        }
+        dialog.window!!.fill(theme)
         dialog.show()
     }
 
@@ -201,7 +204,7 @@ internal class Menu(activity: Activity, private val board: SwitchBoard, private 
         background = RippleDrawable(ColorStateList.valueOf(theme.press.toInt()), null, ColorDrawable(Color.WHITE))
         if (reason != null) {
             isEnabled = false
-            isChecked = true
+            isChecked = switch.onWhileUnavailable
             alpha = 0.45f
         } else {
             isChecked = switch.saved

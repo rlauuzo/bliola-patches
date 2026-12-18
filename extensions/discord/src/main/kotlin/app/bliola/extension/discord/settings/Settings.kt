@@ -51,6 +51,10 @@ fun attach(app: Application) {
 /** Whether the switch for [key] was enabled at launch, safe to call before Phoenix starts. */
 fun enabledAtLaunch(key: String, default: Boolean): Boolean = board.launched(key, default)
 
+/** Whether the phone is in dark mode. */
+internal fun isNight(): Boolean =
+    (application.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
 /** A switch patch calls this in registerFeatures, then passes the switch to its feature. */
 fun addSwitch(key: String, group: String, label: String, description: String, default: Boolean, applies: Applies) =
     board.add(key, group, label, description, default, applies)
@@ -81,8 +85,7 @@ fun addEntry() {
         edit(GEAR) { uri = "res://ic_bliola" }
     }
     Views.on(view { accessibilityId(ENTRY) }, "press") { button, _ ->
-        val night = (application.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val theme = Theme.of(button.ancestors.map { it.background }.toList(), night)
+        val theme = Theme.of(button.ancestors.map { it.background }.toList(), isNight())
         main.post {
             val activity = Foreground.activity ?: return@post
             if (menuHost != null) return@post
