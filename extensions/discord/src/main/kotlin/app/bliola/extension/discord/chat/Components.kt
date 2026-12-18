@@ -6,7 +6,9 @@ package app.bliola.extension.discord.chat
 import app.reseam.discord.phoenix.ui.KeyedIds
 import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.ViewMatch
+import app.reseam.discord.phoenix.ui.ViewProps
 import app.reseam.discord.phoenix.ui.Views
+import app.reseam.discord.phoenix.ui.color
 import app.reseam.discord.phoenix.ui.view
 import java.util.concurrent.ConcurrentHashMap
 
@@ -25,6 +27,11 @@ internal val MESSAGE_ROW = view { accessibilityId("message-row") }
 internal val ALERT = view { kind("modal"); contains(AlertAction.match) }
 
 internal val CONFIRMATION = view { matching(ALERT); contains(view { accessibilityId("alert-message-preview") }) }
+
+/** The muted color of Discord's timestamps, or of [text], a message's, while none shows. */
+internal fun mutedColor(text: View): Long? = Views.all(MessageTimestamp.match).firstOrNull()?.color ?: text.color
+
+internal fun textSpan(text: String, color: Long?) = ViewProps.Span().also { it.text = text; it.color = color?.toDouble() }
 
 /**
  * Presses the primary action of each alert [match] finds and [take] wants, once [ready] shows inside it. The alert

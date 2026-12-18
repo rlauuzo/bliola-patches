@@ -204,7 +204,7 @@ internal class ServerRoles(guild: JSONObject) {
  * The latest [max] values by key. Reading a missing key marks it awaited, and [update] tells whether a view waits
  * for the new value: one read the key missing, or may show its old value.
  */
-private class Recent<K : Any, V : Any>(max: Int) {
+internal class Recent<K : Any, V : Any>(max: Int) {
     // Access order keeps what is on screen, since every draw reads it.
     private val values = latest<K, V>(max)
     private val awaited = latest<K, Unit>(max)
