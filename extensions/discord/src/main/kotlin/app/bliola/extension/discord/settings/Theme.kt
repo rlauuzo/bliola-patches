@@ -20,8 +20,9 @@ enum class Theme(
     val lightBars: Boolean
 ) {
     DARK(0xFF242429, 0xFF2E2E34, 0xFFFBFBFB, 0xFFABACB2, 0xFF96979E, 0xFF202024, 0x16FFFFFF, 0x0FFFFFFF, 0x14FFFFFF, 0xFF28282D, false),
-    ONYX(0xFF000000, 0xFF121214, 0xFFFBFBFB, 0xFFABACB2, 0xFF96979E, 0xFF0A0A0C, 0x1CFFFFFF, 0x12FFFFFF, 0x14FFFFFF, 0xFF0A0A0C, false),
-    LIGHT(0xFFFFFFFF, 0xFFF2F3F5, 0xFF060607, 0xFF4E5058, 0xFF5C5E66, 0xFFFFFFFF, 0x29060607, 0x14060607, 0x14060607, 0xFF80848E, true);
+    ASH(0xFF393A41, 0xFF414247, 0xFFFFFFFF, 0xFFC5C6CA, 0xFFABACB2, 0xFF323339, 0x16FFFFFF, 0x0FFFFFFF, 0x14FFFFFF, 0xFF393A41, false),
+    ONYX(0xFF0A0A0C, 0xFF151517, 0xFFDCDCDF, 0xFF999AA1, 0xFF84858D, 0xFF0A0A0C, 0x24FFFFFF, 0x1CFFFFFF, 0x14FFFFFF, 0xFF0A0A0C, false),
+    LIGHT(0xFFFFFFFF, 0xFFF7F7F7, 0xFF28282D, 0xFF595A63, 0xFF6C6D76, 0xFFFFFFFF, 0x29060607, 0x1D060607, 0x14060607, 0xFF80848E, true);
 
     /** The Android theme for a full-screen dialog in these colors. */
     val style get() = if (lightBars) android.R.style.Theme_Material_Light_NoActionBar else android.R.style.Theme_Material_NoActionBar
@@ -38,10 +39,12 @@ enum class Theme(
             val red = page ushr 16 and 0xFF
             val green = page ushr 8 and 0xFF
             val blue = page and 0xFF
+            val luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue
             return when {
-                red + green + blue == 0L -> ONYX
-                0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.5 * 0xFF -> LIGHT
-                else -> DARK
+                luminance < 0x10 -> ONYX
+                luminance < 0x2A -> DARK
+                luminance < 0x80 -> ASH
+                else -> LIGHT
             }
         }
     }

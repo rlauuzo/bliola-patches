@@ -37,6 +37,7 @@ import android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.PathInterpolator
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
@@ -50,18 +51,18 @@ import android.widget.Switch as SwitchView
 internal const val BLURPLE = 0xFF5865F2.toInt()
 
 private val GROUP_ICONS = mapOf(
-    "Appearance" to "paintpalette",
-    "Calls" to "phonecall",
-    "Chat" to "chat",
-    "Media" to "image",
-    "Message menu" to "menu",
-    "Nitro" to "nitrowheel",
-    "Privacy" to "shieldlock",
-    "Promotions" to "gift",
-    "Servers" to "server",
-    "Settings" to "settings",
-    "Sharing" to "share",
-    "Upload menu" to "upload"
+    "Appearance" to "paintpaletteicon",
+    "Calls" to "phonecallicon",
+    "Chat" to "chaticon",
+    "Media" to "imageicon",
+    "Message menu" to "menuicon",
+    "Nitro" to "nitrowheelicon",
+    "Privacy" to "shieldlockicon",
+    "Promotions" to "gifticon",
+    "Servers" to "servericon",
+    "Settings" to "settingsicon",
+    "Sharing" to "shareicon",
+    "Upload menu" to "uploadicon"
 )
 
 /**
@@ -102,12 +103,12 @@ internal class Menu(activity: Activity, private val board: SwitchBoard, private 
     private var openGroup: SwitchGroup? = null
 
     private val title = text("Bliola", 18f, theme.text).apply { typeface = font("Semibold") }
-    private val restart = iconButton("retry", "Restart Discord") { button ->
+    private val restart = iconButton("retryicon", "Restart Discord") { button ->
         button.isEnabled = false
         button.animate().rotation(120f).setDuration(220).setInterpolator(DecelerateInterpolator()).withEndAction { relaunch() }
     }.apply { visibility = if (board.pendingRestart) View.VISIBLE else View.INVISIBLE }
     private val search: EditText = searchInput()
-    private val clear = iconButton("circlex", "Clear search") { search.text.clear() }.apply {
+    private val clear = iconButton("circlexiconprimary", "Clear search") { search.text.clear() }.apply {
         scaleType = ImageView.ScaleType.FIT_CENTER
         setPadding(dp(14), dp(10), dp(14), dp(10))
         visibility = View.GONE
@@ -121,8 +122,11 @@ internal class Menu(activity: Activity, private val board: SwitchBoard, private 
         addView(search, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         addView(clear, dp(48), dp(40))
     }
-    private val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-    // Discord's scrollbar is dark in every theme, as Android's light theme draws it.
+    private val list = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(16), dp(16), dp(16))
+    }
+    // Discord's scrollbar is the one of Android's light theme, also in its dark theme.
     private val scroll = ScrollView(ContextThemeWrapper(context, android.R.style.Theme_Material_Light)).apply {
         clipToPadding = false
         scrollBarStyle = View.SCROLLBARS_OUTSIDE_OVERLAY
@@ -136,8 +140,7 @@ internal class Menu(activity: Activity, private val board: SwitchBoard, private 
             orientation = LinearLayout.VERTICAL
             setOnApplyWindowInsetsListener { page, insets ->
                 page.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, 0)
-                // ScrollView leaves its child's margins out of its scroll range, so a bottom margin never shows.
-                scroll.setPadding(dp(16), dp(16), dp(16), dp(16) + insets.systemWindowInsetBottom)
+                scroll.setPadding(0, 0, 0, insets.systemWindowInsetBottom)
                 insets.consumeSystemWindowInsets()
             }
             addView(appBar(), MATCH_PARENT, dp(56))
@@ -156,6 +159,7 @@ internal class Menu(activity: Activity, private val board: SwitchBoard, private 
     /** Opens the page of [group], or the first page for null. */
     private fun open(group: SwitchGroup?) {
         openGroup = group
+        context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(search.windowToken, 0)
         title.text = group?.name ?: "Bliola"
         searchField.visibility = if (group == null) View.VISIBLE else View.GONE
         fillList()
@@ -194,7 +198,7 @@ internal class Menu(activity: Activity, private val board: SwitchBoard, private 
     private fun appBar() = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
         setPaddingRelative(dp(4), dp(6), dp(4), 0)
-        addView(iconButton("arrowlargeleft", "Back") { back() }, dp(48), dp(48))
+        addView(iconButton("arrowlargelefticon", "Back") { back() }, dp(48), dp(48))
         addView(title, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = dp(4) })
         addView(restart, dp(48), dp(48))
     }
@@ -210,7 +214,7 @@ internal class Menu(activity: Activity, private val board: SwitchBoard, private 
         imeOptions = EditorInfo.IME_ACTION_DONE
         minHeight = dp(40)
         setPaddingRelative(dp(12), 0, 0, 0)
-        setCompoundDrawablesRelative(icon("magnifyingglass", theme.muted, dp(20)), null, null, null)
+        setCompoundDrawablesRelative(icon("magnifyingglassicon", theme.muted, dp(20)), null, null, null)
         compoundDrawablePadding = dp(12)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             textCursorDrawable = GradientDrawable().apply {
@@ -253,7 +257,7 @@ internal class Menu(activity: Activity, private val board: SwitchBoard, private 
         // Clone app renames only the manifest's package, so the resources can keep Discord's.
         val resources = context.resources
         val id = resources.getIdentifier(
-            "design_components_icon_native_redesign_generated_images_${name}icon",
+            "design_components_icon_native_redesign_generated_images_$name",
             "drawable",
             resources.getResourcePackageName(context.applicationInfo.icon)
         )
@@ -309,9 +313,9 @@ internal class Menu(activity: Activity, private val board: SwitchBoard, private 
         minHeight = dp(56)
         setPaddingRelative(dp(16), dp(10), dp(16), dp(10))
         setCompoundDrawablesRelative(
-            icon(GROUP_ICONS[group.name] ?: "puzzlepiece", theme.text),
+            icon(GROUP_ICONS[group.name] ?: "puzzlepieceicon", theme.text),
             null,
-            icon("chevronlargeright", theme.muted, dp(20)),
+            icon("chevronlargerighticon", theme.muted, dp(20)),
             null
         )
         compoundDrawablePadding = dp(16)

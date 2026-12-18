@@ -13,9 +13,10 @@ class ThemeTest {
 
     @Test
     fun `tells Discord's themes apart by the page's color`() {
-        assertEquals(Theme.ONYX, Theme.of(listOf(0xFF000000), night = false))
-        assertEquals(Theme.LIGHT, Theme.of(listOf(0xFFF2F3F5), night = true))
-        assertEquals(Theme.DARK, Theme.of(listOf(0xFF2B2D31), night = false))
+        assertEquals(Theme.ONYX, Theme.of(listOf(0xFF0A0A0C), night = false))
+        assertEquals(Theme.LIGHT, Theme.of(listOf(0xFFFFFFFF), night = true))
+        assertEquals(Theme.DARK, Theme.of(listOf(0xFF242429), night = false))
+        assertEquals(Theme.ASH, Theme.of(listOf(0xFF393A41), night = false))
     }
 
     @Test
