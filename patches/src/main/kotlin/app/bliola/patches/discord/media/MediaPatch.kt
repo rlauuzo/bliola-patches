@@ -9,10 +9,10 @@ import app.bliola.patches.discord.misc.phoenix.Applies
 import app.bliola.patches.discord.misc.phoenix.SwitchedFeature
 import app.bliola.patches.discord.misc.phoenix.phoenixFeaturePatch
 
-val betterMediaQualityPatch = phoenixFeaturePatch(
-    name = "Better media quality",
-    description = "Adds switches in the Bliola menu to upload images and videos as they are or in higher quality. " +
-            "Upload limits stay the same.",
+val mediaPatch = phoenixFeaturePatch(
+    name = "Media",
+    description = "Adds switches in the Bliola menu to upload images and videos as they are or in higher quality, " +
+            "and to add files attached while editing a message to that message. Upload limits stay the same.",
     group = "Media",
     features = listOf(
         SwitchedFeature(
@@ -37,21 +37,12 @@ val betterMediaQualityPatch = phoenixFeaturePatch(
             feature = "media/Media;->uploadOriginalVideos",
             default = false,
             applies = Applies.AT_ONCE
-        )
-    )
-)
-
-val editAttachmentsPatch = phoenixFeaturePatch(
-    name = "Attach files when editing",
-    description = "Adds a switch in the Bliola menu that adds files attached while editing a message to that message.",
-    group = "Media",
-    features = listOf(
+        ),
         SwitchedFeature(
             label = "Attach files when editing",
             description = "Files you attach while editing a message are added to it when you save, " +
                     "instead of waiting for your next message.",
             feature = "media/EditAttachments;->addAttachmentsWhenEditing",
-            default = true,
             applies = Applies.AT_ONCE
         )
     )

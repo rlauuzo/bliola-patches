@@ -116,14 +116,15 @@ internal fun formatFreemoji(id: String, name: String, animated: Boolean): String
     val encoded = URLEncoder.encode(name, "UTF-8")
     val url = "https://cdn.discordapp.com/emojis/$id.webp?size=48&name=$encoded" +
             if (animated) "&animated=true" else ""
-    return "[$name]($url)"
+    return maskedLink(name, url)
 }
 
 internal fun formatStickerLink(label: String, imageUri: String?): String? {
     val url = imageUri?.let(STICKER_IMAGE::find)?.groupValues?.get(1) ?: return null
-    val escaped = MARKDOWN_LABEL_SPECIAL.replace(label) { """\${it.value}""" }
-    return "[$escaped]($url?size=256)"
+    return maskedLink(label, "$url?size=256")
 }
+
+private fun maskedLink(label: String, url: String) = "[${MARKDOWN_LABEL_SPECIAL.replace(label) { """\${it.value}""" }}]($url)"
 
 // Into the composer the way Discord takes pasted text, at its cursor.
 private fun paste(text: String) = Views.all(COMPOSER).forEach { Views.send(it, "pasteText", record("text" to wire(text))) }

@@ -5,9 +5,11 @@ import app.morphe.patcher.PatcherConfig
 import app.morphe.patcher.apk.ApkMerger
 import app.morphe.patcher.apk.SplitArchive
 import app.morphe.patcher.patch.PatchLoader
+import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.Opcodes
 import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile
+import com.android.tools.smali.dexlib2.iface.Member
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import java.io.File
 import kotlin.system.exitProcess
@@ -15,15 +17,21 @@ import kotlinx.coroutines.runBlocking
 
 private val STATIC_USES = setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE, Opcode.SGET_OBJECT)
 
-/** The static methods and fields of the extension that the code in [dexFiles] uses but the extension lacks. */
+/** Whether code of class [caller] can use this member as a static one. */
+private fun Member.isStaticFor(caller: String) =
+    AccessFlags.STATIC.isSet(accessFlags) && (definingClass == caller || !AccessFlags.PRIVATE.isSet(accessFlags))
+
+/** The static methods and fields of the extension that the code in [dexFiles] uses but the extension lacks or keeps private. */
 private fun missingExtensionMembers(dexFiles: List<DexBackedDexFile>): Set<String> {
     val classes = dexFiles.flatMap { it.classes }
-    val members = classes.flatMap { it.methods + it.fields }.mapTo(HashSet()) { it.toString() }
-    return classes.flatMap { it.methods }
-        .flatMap { it.implementation?.instructions ?: emptyList() }
-        .filter { it.opcode in STATIC_USES }
-        .map { (it as ReferenceInstruction).reference.toString() }
-        .filterTo(LinkedHashSet()) { it.startsWith("Lapp/bliola/extension/") && it !in members }
+    val members = classes.flatMap { it.methods + it.fields }.associateBy { it.toString() }
+    return classes.flatMapTo(LinkedHashSet()) { caller ->
+        caller.methods
+            .flatMap { it.implementation?.instructions ?: emptyList() }
+            .filter { it.opcode in STATIC_USES }
+            .map { (it as ReferenceInstruction).reference.toString() }
+            .filter { it.startsWith("Lapp/bliola/extension/") && members[it]?.isStaticFor(caller.type) != true }
+    }
 }
 
 /**

@@ -45,9 +45,13 @@ private fun storeLogin(token: String?) {
 }
 
 private fun openChannel(id: String) {
-    Rest.get(GetChannel, id).whenComplete { response, error ->
+    fun failed(error: Throwable) {
+        Log.w("Bliola", "cannot open the channel shared to", error)
+    }
+    // Rest throws before Discord's first API request, and a throw would undo the other features' edits of Ready.
+    runCatching { Rest.get(GetChannel, id) }.onFailure(::failed).getOrNull()?.whenComplete { response, error ->
         if (error != null) {
-            Log.w("Bliola", "cannot open the channel shared to", error)
+            failed(error)
         } else {
             Host.send(Link(url = "https://discord.com/channels/${response.body.guildId ?: "@me"}/$id", isColdStart = false))
         }

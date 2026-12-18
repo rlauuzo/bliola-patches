@@ -165,6 +165,10 @@ class PremiumTest {
             "[party dog](https://cdn.discordapp.com/emojis/456.webp?size=48&name=party+dog&animated=true)",
             formatFreemoji("456", "party dog", animated = true)
         )
+        assertEquals(
+            """[\_blob\_](https://cdn.discordapp.com/emojis/789.webp?size=48&name=_blob_)""",
+            formatFreemoji("789", "_blob_", animated = false)
+        )
     }
 
     @Test
