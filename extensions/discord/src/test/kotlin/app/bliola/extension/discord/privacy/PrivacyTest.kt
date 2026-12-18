@@ -156,7 +156,7 @@ class PrivacyTest {
         }
         assertEquals("[https://youtu.be/a](https://youtu.be/a)", cleanLinks("[https://youtu.be/a?si=1](https://youtu.be/a?si=1)"))
         // The underscore is the parameter's own, as nothing before the link is left open.
-        assertEquals("_a_ https://youtu.be/a", cleanLinks("_a_ https://youtu.be/a?si=b_"))
+        listOf("_a_", "foo_bar").forEach { assertEquals("$it https://youtu.be/a", cleanLinks("$it https://youtu.be/a?si=b_")) }
     }
 
     @Test

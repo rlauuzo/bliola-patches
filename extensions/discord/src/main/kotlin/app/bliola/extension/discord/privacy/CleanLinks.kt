@@ -61,6 +61,8 @@ private fun withoutTrailing(token: String, before: String): String {
     return url
 }
 
-/** Whether [text] opens Markdown with a run of [marker], such as `**`, that it does not close. */
-private fun isOpen(marker: Char, text: String) =
-    text.indices.count { text[it] == marker && text.getOrNull(it - 1) != marker } % 2 == 1
+/** Whether [text] opens Markdown with a run of [marker], such as `**`, that it does not close. A run inside a word, as in a username, is text. */
+private fun isOpen(marker: Char, text: String) = Regex("\\$marker+").findAll(text).count { run ->
+    val (before, after) = text.getOrNull(run.range.first - 1) to text.getOrNull(run.range.last + 1)
+    before?.isLetterOrDigit() != true || after?.isLetterOrDigit() != true
+} % 2 == 1
