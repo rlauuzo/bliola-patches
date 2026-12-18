@@ -11,6 +11,7 @@ import org.json.JSONObject
 
 private const val MAX_MEDIA = 1000
 
+// A row's header comes first, as a reply also shows the text of the message it answers.
 private val MESSAGE_IDS = listOf(MessageTimestamp, MessageAuthor, MessageAvatar, MessageContent)
 
 /**
