@@ -228,8 +228,9 @@ private class Recent<K : Any, V : Any>(max: Int) {
     }
 }
 
-private fun <K, V> latest(max: Int) = object : LinkedHashMap<K, V>(16, 0.75f, true) {
+/** A map of the [max] entries read or written last. */
+internal fun <K, V> latest(max: Int): MutableMap<K, V> = object : LinkedHashMap<K, V>(16, 0.75f, true) {
     override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, V>) = size > max
 }
 
-private fun JSONArray?.objects(): List<JSONObject> = this?.let { array -> (0 until array.length()).mapNotNull(array::optJSONObject) }.orEmpty()
+internal fun JSONArray?.objects(): List<JSONObject> = this?.let { array -> (0 until array.length()).mapNotNull(array::optJSONObject) }.orEmpty()
