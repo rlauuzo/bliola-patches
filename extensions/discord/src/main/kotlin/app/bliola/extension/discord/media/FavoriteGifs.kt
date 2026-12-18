@@ -108,7 +108,9 @@ internal object FavoriteGifs {
     // One per sign-in, so an answer for the last account never shows or changes the next one's favorites.
     private class Session {
         @Volatile var keys: Set<String>? = null
-        var loadedAt: Long? = null
+
+        /** When the load that is under way or failed last began. */
+        @Volatile var triedAt: Long? = null
         var saves: CompletableFuture<*> = CompletableFuture.completedFuture(null)
     }
 
@@ -144,9 +146,11 @@ internal object FavoriteGifs {
     @Synchronized
     private fun load(session: Session) {
         val now = System.nanoTime()
-        if (session.loadedAt?.let { now - it < RELOAD_NS } == true) return
-        session.loadedAt = now
-        read(session).whenComplete { _, error -> if (error != null) Log.w("Bliola", "favorite media: cannot load the favorites", error) }
+        if (session.triedAt?.let { now - it < RELOAD_NS } == true) return
+        session.triedAt = now
+        read(session).whenComplete { _, error ->
+            if (error == null) session.triedAt = null else Log.w("Bliola", "favorite media: cannot load the favorites", error)
+        }
     }
 
     /** Makes [gif] a [favorite] or not. Changes are saved one after another, each on top of the last. */

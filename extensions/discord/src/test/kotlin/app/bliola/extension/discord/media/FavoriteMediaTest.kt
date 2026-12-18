@@ -54,7 +54,12 @@ class FavoriteMediaTest {
     fun stop() = board.set(switch, false)
 
     private fun newSession() {
-        FakeDiscord.received("READY", "{}")
+        received("READY", "{}")
+    }
+
+    /** Sends a gateway event, and then takes back the connection that FakeDiscord replaces to send it. */
+    private fun received(type: String, data: String) {
+        FakeDiscord.received(type, data)
         Phoenix.connect(enqueue = { queued += it }, call = { requests += OwnCalls.request(it) })
     }
 
@@ -164,6 +169,7 @@ class FavoriteMediaTest {
         assertEquals(ADD, star(viewer(page(image()), video, index = 0)))
         assertEquals(REMOVE, star(viewer(page(image()), video, index = 1)))
         assertNull(star(viewer(page(image("$CLIP?format=webp")))))
+        assertNull(star(viewer(page(image("https://example.com/clip.mp4?token=1")))))
         assertNull(star(viewer(page(image("file:///data/picked.png")))))
     }
 
@@ -252,10 +258,13 @@ class FavoriteMediaTest {
         assertEquals(ADD, star())
         update("not base64!", partial = true)
         assertNull(star())
+        // The load just before must not hold up the one that brings the star back.
+        load(settings(photo()))
+        assertEquals(REMOVE, star())
     }
 
     private fun update(settings: String, partial: Boolean = true, type: Int = 2) {
-        FakeDiscord.received("USER_SETTINGS_PROTO_UPDATE", """{"settings":{"type":$type,"proto":"$settings"},"partial":$partial}""")
+        received("USER_SETTINGS_PROTO_UPDATE", """{"settings":{"type":$type,"proto":"$settings"},"partial":$partial}""")
     }
 
     @Test

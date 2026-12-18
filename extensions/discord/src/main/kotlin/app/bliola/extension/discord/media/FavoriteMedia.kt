@@ -37,7 +37,7 @@ private val MENU = view { accessibilityId("viewer-more"); within(HEADER) }
 // Discord's own star, which it shows for animated images and GIF videos only.
 private val DISCORD_STAR = view { accessibilityId("viewer-favorite") }
 private val PAGES = view { kind("hscroll") }
-private val VIDEO_FILE = Regex("""\.(mp4|webm|mov)$""", RegexOption.IGNORE_CASE)
+private val VIDEO_FILE = Regex("""\.(mp4|webm|mov)([?#]|$)""", RegexOption.IGNORE_CASE)
 
 /**
  * A star beside the media viewer's menu that adds the image or video shown to Discord's GIF favorites or removes it,

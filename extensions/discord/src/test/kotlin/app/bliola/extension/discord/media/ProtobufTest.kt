@@ -34,7 +34,9 @@ class ProtobufTest {
             "a string past the end" to bytes(0x1A, 5, 0x68),
             "a length past what an array holds" to bytes(0x1A, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01),
             "a fixed64 past the end" to bytes(0x11, 1, 2, 3),
-            "a group" to bytes(0x0B, 0x0C)
+            "a group" to bytes(0x0B, 0x0C),
+            "a field numbered 0" to bytes(0x00, 1),
+            "a field numbered 2^32 + 1, which is 1 as an Int" to bytes(0x88, 0x80, 0x80, 0x80, 0x80, 0x01, 1)
         )
         for ((name, message) in broken) assertFailsWith<IllegalArgumentException>(name) { protoFields(message) }
     }

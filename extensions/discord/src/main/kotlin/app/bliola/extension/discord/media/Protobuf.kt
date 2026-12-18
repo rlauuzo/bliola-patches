@@ -10,6 +10,7 @@ private const val FIXED64 = 1
 private const val LENGTH_DELIMITED = 2
 private const val FIXED32 = 5
 private const val MAX_VARINT_BYTES = 10
+private const val MAX_FIELD_NUMBER = 536_870_911L
 
 /** A field of a protobuf message: its [value] without tag and length, and its [bytes] as they are on the wire. */
 internal class ProtoField(val number: Int, private val type: Int, private val value: ByteArray, val bytes: ByteArray) {
@@ -46,6 +47,8 @@ internal fun protoFields(message: ByteArray): List<ProtoField> = buildList {
     while (at < message.size) {
         val start = at
         val tag = varint()
+        val number = tag ushr 3
+        require(number in 1..MAX_FIELD_NUMBER) { "$number is no field number" }
         val type = (tag and 7).toInt()
         var valueStart = at
         val length = when (type) {
@@ -60,7 +63,7 @@ internal fun protoFields(message: ByteArray): List<ProtoField> = buildList {
         }
         require(length in 0..message.size - valueStart) { "the message ends inside a field" }
         at = valueStart + length.toInt()
-        add(ProtoField((tag ushr 3).toInt(), type, message.copyOfRange(valueStart, at), message.copyOfRange(start, at)))
+        add(ProtoField(number.toInt(), type, message.copyOfRange(valueStart, at), message.copyOfRange(start, at)))
     }
 }
 
