@@ -56,3 +56,20 @@ val editAttachmentsPatch = phoenixFeaturePatch(
         )
     )
 )
+
+val favoriteMediaPatch = phoenixFeaturePatch(
+    name = "Favorite any media",
+    description = "Adds a switch in the Bliola menu that adds a star to the media viewer, to keep any image or video " +
+            "in your GIF favorites.",
+    group = "Media",
+    features = listOf(
+        SwitchedFeature(
+            label = "Favorite any media",
+            description = "Adds a star to the media viewer that adds the image or video to your GIF favorites. " +
+                    "Discord syncs your GIF favorites to your other devices.",
+            feature = "media/FavoriteMedia;->favoriteAnyMedia",
+            default = false,
+            applies = Applies.AT_ONCE
+        )
+    )
+)
