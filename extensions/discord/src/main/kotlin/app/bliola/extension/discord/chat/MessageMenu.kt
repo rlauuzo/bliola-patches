@@ -4,19 +4,13 @@
 package app.bliola.extension.discord.chat
 
 import app.bliola.extension.discord.layout.ROW
-import app.bliola.extension.discord.layout.SEPARATOR
+import app.bliola.extension.discord.layout.copyGroup
 import app.bliola.extension.discord.layout.iconUri
-import app.bliola.extension.discord.layout.innerRow
-import app.bliola.extension.discord.layout.lastRow
 import app.reseam.discord.phoenix.ui.Copy
 import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.accessibilityId
 import app.reseam.discord.phoenix.ui.accessibilityLabel
-import app.reseam.discord.phoenix.ui.copy
-import app.reseam.discord.phoenix.ui.hidden
-import app.reseam.discord.phoenix.ui.radiusTopLeft
-import app.reseam.discord.phoenix.ui.radiusTopRight
 import app.reseam.discord.phoenix.ui.text
 import app.reseam.discord.phoenix.ui.uri
 import app.reseam.discord.phoenix.ui.view
@@ -83,28 +77,14 @@ private class OpenedMenu {
     }
 }
 
-// Copies of the group and row of Copy Text, which show even when Hide message menu items hides what they copy.
 private fun group(groups: View, rows: List<Pair<MenuRow, String>>): Copy? {
-    if (rows.isEmpty()) return null
-    val group = groups.find(GROUP) ?: return null
-    val source = group.find(SOURCE) ?: return null
-    val separator = group.find(view { matching(SEPARATOR); follows(ROW) })
-    // The group's first row has its top corners, and in a group without separators the border that separates it.
-    val first = group.find(ROW) ?: return null
-    val children = rows.flatMapIndexed { index, (row, label) ->
-        val copied = copy(source) {
-            edit(source) {
-                hidden = false
-                accessibilityId = row.id
-                accessibilityLabel = label
-                if (index == rows.lastIndex) lastRow() else innerRow(first)
-                radiusTopLeft = if (index == 0) first.radiusTopLeft else 0f
-                radiusTopRight = if (index == 0) first.radiusTopRight else 0f
-            }
-            edit(IMAGE) { uri = iconUri(row.icon) }
-            edit(TEXT) { text = label }
+    val source = groups.find(SOURCE) ?: return null
+    return copyGroup(source, rows) { (row, label) ->
+        edit(source) {
+            accessibilityId = row.id
+            accessibilityLabel = label
         }
-        listOfNotNull(separator.takeIf { index > 0 }?.let { copy(it) { edit(it) { hidden = false } } }, copied)
+        edit(IMAGE) { uri = iconUri(row.icon) }
+        edit(TEXT) { text = label }
     }
-    return copy(group, children) { edit(group) { hidden = false } }
 }
