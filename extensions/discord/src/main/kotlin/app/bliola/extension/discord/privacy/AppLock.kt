@@ -12,6 +12,7 @@ import android.app.KeyguardManager
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.util.Log
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.enabledAtLaunch
 
@@ -78,8 +79,10 @@ private fun Activity.hideInRecents() {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         setRecentsScreenshotEnabled(!enabled)
     } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        // The same call before Android 13 made it public. Android lets every app use it.
-        Activity::class.java.getMethod("setDisablePreviewScreenshots", Boolean::class.java).invoke(this, enabled)
+        // The same call before Android 13 made it public. A phone maker's Android may lack it, and this runs as
+        // Discord opens, with the lock off too.
+        runCatching { Activity::class.java.getMethod("setDisablePreviewScreenshots", Boolean::class.java).invoke(this, enabled) }
+            .onFailure { Log.w("Bliola", "app lock: cannot hide the screen in recent apps", it) }
     }
 }
 
