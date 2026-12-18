@@ -79,16 +79,19 @@ fun skipMaskedLinkWarnings(switch: Switch) = switch.gated {
     acceptAlerts(MASKED_LINK_WARNING)
 }
 
-// The confirmation's preview shows its message's timestamp a batch after the alert itself.
-fun deleteWithoutConfirmation(switch: Switch) = switch.gated {
+fun deleteWithoutConfirmation(switch: Switch) = deleteWithoutConfirmation(switch, System::nanoTime)
+
+/** Accepts the confirmation that a press on Delete opens. [now] is a clock in nanoseconds. */
+internal fun deleteWithoutConfirmation(switch: Switch, now: () -> Long) = switch.gated {
     val pressedAt = AtomicLong()
     Views.on(DELETE, "press") { _, _ ->
-        pressedAt.set(System.nanoTime())
+        pressedAt.set(now())
         true
     }
+    // The confirmation's preview shows its message's timestamp a batch after the alert itself.
     acceptAlerts(CONFIRMATION, ready = MessageTimestamp.match) {
         val at = pressedAt.getAndSet(0L)
-        at != 0L && System.nanoTime() - at < CONFIRMATION_DELAY_NS
+        at != 0L && now() - at < CONFIRMATION_DELAY_NS
     }
 }
 
