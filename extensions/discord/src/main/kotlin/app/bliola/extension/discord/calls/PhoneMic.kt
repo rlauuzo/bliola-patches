@@ -5,8 +5,10 @@
 
 package app.bliola.extension.discord.calls
 
+import android.annotation.TargetApi
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.Build
 import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.Voice
@@ -35,7 +37,8 @@ fun setMode(audio: AudioManager, mode: Int) = synchronized(lock) {
     if (heldHeadset == null || mode != AudioManager.MODE_IN_COMMUNICATION) audio.mode = mode
 }
 
-/** The patch calls this in place of [AudioManager.setCommunicationDevice]. */
+/** The patch calls this in place of [AudioManager.setCommunicationDevice], which Discord calls from Android 12 on. */
+@TargetApi(Build.VERSION_CODES.S)
 fun setCommunicationDevice(audio: AudioManager, device: AudioDeviceInfo): Boolean = synchronized(lock) {
     val released = heldHeadset != null
     heldHeadset = device.takeIf { phoneMic?.enabled == true && it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO && audio.playsMediaToBluetooth() }
@@ -48,7 +51,8 @@ fun setCommunicationDevice(audio: AudioManager, device: AudioDeviceInfo): Boolea
     audio.setCommunicationDevice(device)
 }
 
-/** The patch calls this in place of [AudioManager.clearCommunicationDevice]. */
+/** The patch calls this in place of [AudioManager.clearCommunicationDevice], which Discord calls from Android 12 on. */
+@TargetApi(Build.VERSION_CODES.S)
 fun clearCommunicationDevice(audio: AudioManager) = synchronized(lock) {
     heldHeadset = null
     audio.clearCommunicationDevice()
