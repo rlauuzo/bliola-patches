@@ -62,7 +62,6 @@ internal fun quickReplyAndDelete(switch: Switch, after: (delayMs: Long, task: ()
         val author = json.optJSONObject("author")?.opt("id") as? String ?: return@edit
         val channel = json.opt("channel_id") as? String ?: return@edit
         sent[message.id] = Sent(channel, author, MessageType(json.optLong("type", -1)) in WRITTEN && !json.isEphemeral())
-        ChatRows.index(json)
     }
 
     // Opens the message's sheet as a long press does and presses its Reply.
@@ -104,7 +103,7 @@ internal fun quickReplyAndDelete(switch: Switch, after: (delayMs: Long, task: ()
             ChatRows.messageAt(list, row) != tap.message -> current = null
             // The double tap's own release arrives as a press after it.
             tap.stage == Stage.TAPPED -> tap.stage = Stage.RELEASED
-            ChatRows.certainMessageAt(list, row) == tap.message -> {
+            else -> {
                 tap.stage = Stage.DELETED
                 delete(tap.channel, tap.message)
             }

@@ -39,15 +39,6 @@ internal object AttachApplicationFingerprint : Fingerprint(
 )
 
 /**
- * Starts Phoenix in the app's process.
- */
-internal object StartPhoenixFingerprint : Fingerprint(
-    definingClass = "Lcom/discord/nativeapp/FatClient;",
-    name = "start",
-    parameters = listOf("Landroid/app/Application;", "Z")
-)
-
-/**
  * Writes one animated value of a view, given as its property and the bits of a float. The call creates the
  * write of a border width. Returns false when nothing changes.
  */

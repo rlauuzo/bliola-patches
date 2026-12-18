@@ -15,31 +15,29 @@ import android.icu.lang.UProperty
 import android.os.Build
 import android.util.LruCache
 import app.bliola.extension.discord.settings.Switch
-import app.bliola.extension.discord.settings.enabledAtLaunch
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
-
-// Must stay in sync with the `systemEmoji` SwitchedFeature key and default in AppearancePatch.kt.
-private const val SYSTEM_EMOJI_KEY = "systemEmoji"
-private const val SYSTEM_EMOJI_DEFAULT = false
 
 private val EMOJI_IMAGE = Regex("""emoji-([0-9a-f-]+)\.png""")
 private const val SIZE = 96
 private const val EMOJI_STYLE = 0xFE0F
 private val images = LruCache<String, ByteArray>(256)
 
-// A notification can load an emoji before Phoenix runs, so the patch hooks the image load via [open] using this
-// switch's launch-time value.
-fun systemEmoji(@Suppress("UNUSED_PARAMETER") switch: Switch) {}
+@Volatile
+private var usesSystemEmoji = false
+
+// An early feature, as a notification can load an emoji before Phoenix starts.
+fun systemEmoji(switch: Switch) {
+    // Android 7's ICU knows no emoji properties, so it would draw a heart or a keycap as text.
+    usesSystemEmoji = switch.enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+}
 
 /** The patch calls this in place of [AssetManager.open] where Phoenix loads the image of an emoji. */
 fun open(assets: AssetManager, name: String): InputStream = systemImage(name)?.inputStream() ?: assets.open(name)
 
 /** The phone's own image of the emoji in Discord's image [name], or null when its font has none. */
 private fun systemImage(name: String): ByteArray? {
-    // Android 7's ICU knows no emoji properties, so it would draw a heart or a keycap as text.
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
-    if (!enabledAtLaunch(SYSTEM_EMOJI_KEY, default = SYSTEM_EMOJI_DEFAULT)) return null
+    if (!usesSystemEmoji) return null
     images.get(name)?.let { return it }
     val codePoints = EMOJI_IMAGE.matchEntire(name)?.run { groupValues[1].split('-').map { it.toInt(16) } } ?: return null
     val emoji = emojiStyled(codePoints)

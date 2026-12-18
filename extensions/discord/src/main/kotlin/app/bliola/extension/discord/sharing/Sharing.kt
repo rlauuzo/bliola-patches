@@ -4,9 +4,9 @@
 
 package app.bliola.extension.discord.sharing
 
-import android.app.Application
 import android.content.Context
 import android.util.Log
+import app.bliola.extension.discord.settings.application
 import app.reseam.discord.phoenix.gateway.Gateway
 import app.reseam.discord.phoenix.gateway.Ready
 import app.reseam.discord.phoenix.host.Host
@@ -15,7 +15,6 @@ import app.reseam.discord.phoenix.host.event.Link
 import app.reseam.discord.phoenix.rest.GetChannel
 import app.reseam.discord.phoenix.rest.Rest
 
-private lateinit var application: Application
 private val login = LoginCopy(::storeLogin)
 private val sharedChannel = SharedChannel(::openChannel)
 
@@ -28,11 +27,6 @@ fun fixSharing() {
         sharedChannel.onConnected()
         true
     }
-}
-
-/** The patch calls this when Discord starts Phoenix, before any feature runs. */
-fun setApplication(app: Application) {
-    application = app
 }
 
 /** The patch calls this for each request of React Native, which runs the share page. */

@@ -5,6 +5,7 @@
 
 package app.bliola.extension.discord.servers
 
+import app.bliola.extension.discord.chat.IMAGE
 import app.bliola.extension.discord.chat.OpenServer
 import app.bliola.extension.discord.chat.ServerItem
 import app.bliola.extension.discord.chat.TEXT
@@ -31,8 +32,6 @@ private const val MARK_ALL_LABEL = "Mark All Servers As Read"
 
 // Each Mark As Read may send Discord its own ack, so a long rail is acked at a steady pace, not in one burst.
 private const val ACK_SPACING_MS = 500L
-
-private val IMAGE = view { kind("image") }
 
 // The menu a long press on a server in the rail opens. Discord may leave out its Mark As Read, or show it disabled,
 // for a server with nothing unread, but always shows More Options, its last row.

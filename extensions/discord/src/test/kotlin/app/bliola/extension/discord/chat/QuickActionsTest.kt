@@ -29,6 +29,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.json.JSONObject
 import org.junit.BeforeClass
 
 /** Messages of user 1, who is signed in, and of user 3, in channel 9. Each test numbers its messages from [first]. */
@@ -231,14 +232,15 @@ class QuickActionsTest {
 
     // A message not loaded yet may show the same sticker, so the row may be another message's.
     @Test
-    fun `deletes no message known by its media alone`() {
+    fun `leaves a message known by its media alone to Discord`() {
         create(1, extra = ""","type":0,"sticker_items":[{"id":"${first}71"}]""")
+        ChatRows.index(JSONObject("""{"id":"${first + 1}","sticker_items":[{"id":"${first}71"}]}"""))
         chat(row(node("image", "uri" to wire("https://media.discordapp.net/stickers/${first}71.webp"))))
-        assertFalse(doubleTap())
+        assertTrue(doubleTap())
         press()
-        assertEquals(emptyList(), deleted())
         pass(700)
-        assertEquals(1, sheetsOpened())
+        assertEquals(emptyList(), deleted())
+        assertEquals(0, sheetsOpened())
     }
 
     @Test

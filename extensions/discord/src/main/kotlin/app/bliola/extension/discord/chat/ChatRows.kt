@@ -36,13 +36,10 @@ internal object ChatRows {
     fun messageOf(row: View): String? =
         carriedId(row) ?: row.findAll(view { }).firstNotNullOfOrNull { shown -> (shown.src ?: shown.uri)?.let { byMedia[path(it)] }?.singleOrNull() }
 
-    /** The message of the row that [list]'s row event [row] is about, or null as in [messageOf]. */
-    fun messageAt(list: View, row: WireValue): String? = row.field("index")?.int()?.let(list::row)?.let(::messageOf)
+    /** The message named by the row that [list]'s row event [row] is about, or null as in [carriedId]. */
+    fun messageAt(list: View, row: WireValue): String? = row.field("index")?.int()?.let(list::row)?.let(::carriedId)
 
-    /** As [messageAt], but null for a row known by its media alone, which a message not indexed may show too. */
-    fun certainMessageAt(list: View, row: WireValue): String? = row.field("index")?.int()?.let(list::row)?.let(::carriedId)
-
-    /** The message [row] names itself, or null for a row that shows media alone. */
+    /** The message [row] names itself, or null for a row that shows media alone, which another message may show too. */
     fun carriedId(row: View): String? = MESSAGE_IDS.firstNotNullOfOrNull { ids -> row.find(ids.match)?.let(ids::keyOf) }
 
     private fun media(message: JSONObject): List<String> {

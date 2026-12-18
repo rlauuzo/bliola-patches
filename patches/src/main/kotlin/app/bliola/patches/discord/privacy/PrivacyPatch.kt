@@ -6,7 +6,6 @@
 package app.bliola.patches.discord.privacy
 
 import app.bliola.patches.discord.misc.phoenix.Applies
-import app.bliola.patches.discord.misc.phoenix.AttachApplicationFingerprint
 import app.bliola.patches.discord.misc.phoenix.EXTENSION_PACKAGE
 import app.bliola.patches.discord.misc.phoenix.SwitchedFeature
 import app.bliola.patches.discord.misc.phoenix.phoenixFeaturePatch
@@ -74,14 +73,14 @@ val privacyPatch = phoenixFeaturePatch(
             "menu to lock the app, keep your status from going idle, hide your typing indicator and keep read state local.",
     group = "Privacy",
     features = listOf(
-        // Must stay in sync with APP_LOCK_KEY in AppLock.kt, which reads the switch before Phoenix starts.
         SwitchedFeature(
             label = "App lock",
             description = "Asks for your phone's screen lock when you open Discord or return after 30 seconds. On " +
                     "Android 8 or newer it also hides Discord's screen in recent apps.",
             feature = "privacy/AppLock;->appLock",
             default = false,
-            applies = Applies.AT_ONCE
+            applies = Applies.AT_ONCE,
+            early = true
         ),
         SwitchedFeature(
             label = "Block analytics",
@@ -89,12 +88,12 @@ val privacyPatch = phoenixFeaturePatch(
             feature = "privacy/Privacy;->blockAnalytics",
             applies = Applies.AT_ONCE
         ),
-        // Must stay in sync with BLOCK_CRASH_REPORTS_KEY and BLOCK_CRASH_REPORTS_DEFAULT in Privacy.kt.
         SwitchedFeature(
             label = "Block crash reports",
             description = "Stops Discord from sending crash reports.",
             feature = "privacy/Privacy;->blockCrashReports",
-            applies = Applies.AFTER_RESTART
+            applies = Applies.AFTER_RESTART,
+            early = true
         ),
         SwitchedFeature(
             label = "Clean sent links",
@@ -125,12 +124,6 @@ val privacyPatch = phoenixFeaturePatch(
         )
     )
 ) {
-    // Before Phoenix starts, which the share page does not wait for.
-    AttachApplicationFingerprint.method.addInstruction(
-        AttachApplicationFingerprint.instructionMatches.first().index + 1,
-        "invoke-static { p0 }, $APP_LOCK->watch(Landroid/app/Application;)V"
-    )
-
     DialogStartFingerprint.method.addInstruction(0, "invoke-static { }, $APP_LOCK->onDialog()V")
 
     SentrySetDsnFingerprint.method.addInstructions(

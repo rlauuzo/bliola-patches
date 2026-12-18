@@ -5,8 +5,8 @@
 
 package app.bliola.extension.discord.privacy
 
+import app.bliola.extension.discord.chat.objects
 import app.bliola.extension.discord.settings.Switch
-import app.bliola.extension.discord.settings.enabledAtLaunch
 import app.reseam.discord.phoenix.discord.StatusType
 import app.reseam.discord.phoenix.gateway.Gateway
 import app.reseam.discord.phoenix.gateway.Ready
@@ -26,9 +26,6 @@ import app.reseam.discord.phoenix.rest.TriggerTypingIndicator
 import java.net.URI
 import org.json.JSONObject
 
-// Must stay in sync with the `blockCrashReports` SwitchedFeature key and default in PrivacyPatch.kt.
-private const val BLOCK_CRASH_REPORTS_KEY = "blockCrashReports"
-private const val BLOCK_CRASH_REPORTS_DEFAULT = true
 private const val PRESENCE_UPDATE = 3
 
 @Volatile
@@ -43,15 +40,16 @@ fun blockAnalytics(switch: Switch) = switch.gated {
     }
 }
 
-// Crash reporting initializes on Application startup before Phoenix runs, so the patch hooks Sentry and
-// Phoenix's DSN lookup via [filterCrashDsn] using this switch's launch-time value.
-fun blockCrashReports(@Suppress("UNUSED_PARAMETER") switch: Switch) {}
+@Volatile
+private var crashReportsBlocked = true
 
-/** Returns an empty DSN when crash reporting is blocked at launch; Sentry treats an empty DSN as disabled. */
-fun filterCrashDsn(dsn: String?): String? =
-    filterCrashDsn(dsn, enabledAtLaunch(BLOCK_CRASH_REPORTS_KEY, default = BLOCK_CRASH_REPORTS_DEFAULT))
+// An early feature, as crash reporting starts before Phoenix does.
+fun blockCrashReports(switch: Switch) {
+    crashReportsBlocked = switch.enabled
+}
 
-internal fun filterCrashDsn(dsn: String?, blocked: Boolean): String? = if (blocked) "" else dsn
+/** The patch passes the DSN of Sentry and Phoenix through this. Sentry treats an empty one as disabled. */
+fun filterCrashDsn(dsn: String?): String? = if (crashReportsBlocked) "" else dsn
 
 fun cleanOutgoingLinks(switch: Switch) = switch.gated {
     Rest.edit(CreateMessage) { request -> request.body.content?.let { request.body.content = cleanLinks(it) } }
@@ -67,7 +65,7 @@ fun disableIdleStatus(switch: Switch) {
         val id = ready.json.opt("session_id") as? String
         val sessions = ready.json.optJSONArray("sessions")
         if (id != null && sessions != null) {
-            val session = (0 until sessions.length()).mapNotNull(sessions::optJSONObject).find { it.opt("session_id") == id }
+            val session = sessions.objects().find { it.opt("session_id") == id }
             (session?.opt("status") as? String)?.let { pickedStatus = StatusType(it) }
         }
         true

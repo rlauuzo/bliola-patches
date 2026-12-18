@@ -5,6 +5,7 @@
 
 package app.bliola.extension.discord.premium
 
+import app.bliola.extension.discord.chat.IMAGE
 import app.bliola.extension.discord.layout.icon
 import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.ui.KeyedIds
@@ -25,7 +26,6 @@ import app.reseam.discord.phoenix.ui.view
 import app.reseam.discord.phoenix.wire
 import java.net.URLEncoder
 
-private val IMAGE = view { kind("image") }
 private val COMPOSER = view { accessibilityId("composer") }
 private val LOCKED = icon("ic_mana_lock")
 private val CustomEmoji = KeyedIds("expression.emoji:custom:")

@@ -8,6 +8,7 @@ import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.ViewMatch
 import app.reseam.discord.phoenix.ui.ViewProps
 import app.reseam.discord.phoenix.ui.Views
+import app.reseam.discord.phoenix.ui.accessibilityId
 import app.reseam.discord.phoenix.ui.color
 import app.reseam.discord.phoenix.ui.view
 import java.util.concurrent.ConcurrentHashMap
@@ -21,7 +22,13 @@ internal val SearchResult = KeyedIds("search.result:")
 private val AlertAction = KeyedIds("alert-action:")
 
 internal val TEXT = view { kind("text") }
-internal val MESSAGE_ROW = view { accessibilityId("message-row") }
+internal val IMAGE = view { kind("image") }
+
+private const val MESSAGE_ROW_ID = "message-row"
+internal val MESSAGE_ROW = view { accessibilityId(MESSAGE_ROW_ID) }
+
+/** The chat row this view is in, or null outside of one. */
+internal val View.messageRow get() = ancestors.firstOrNull { it.accessibilityId == MESSAGE_ROW_ID }
 
 // The first action of an alert is its primary one.
 internal val ALERT = view { kind("modal"); contains(AlertAction.match) }
