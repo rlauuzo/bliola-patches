@@ -26,7 +26,6 @@ import app.reseam.discord.phoenix.ui.ViewProps
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.accessibilityLabel
 import app.reseam.discord.phoenix.ui.background
-import app.reseam.discord.phoenix.ui.color
 import app.reseam.discord.phoenix.ui.copy
 import app.reseam.discord.phoenix.ui.paragraphs
 import app.reseam.discord.phoenix.ui.record
@@ -183,11 +182,11 @@ internal fun localEditHistory(switch: Switch, archive: MessageArchive) = switch.
 // A copy of the message's text, in the muted color of Discord's timestamps.
 private fun quote(content: View, quoted: String): Copy? {
     val text = content.find(TEXT) ?: return null
-    val muted = Views.all(MessageTimestamp.match).firstOrNull()?.color ?: text.color ?: return null
+    val muted = mutedColor(text) ?: return null
     return copy(text) {
         edit(text) {
             accessibilityLabel = quoted
-            spans = listOf(ViewProps.Span().also { it.text = quoted; it.color = muted.toDouble() })
+            spans = listOf(textSpan(quoted, muted))
             paragraphs = listOf(
                 ViewProps.Paragraph(
                     record(

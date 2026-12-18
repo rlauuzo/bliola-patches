@@ -41,7 +41,8 @@ internal object ChatRows {
     /** As [messageAt], but null for a row known by its media alone, which a message not indexed may show too. */
     fun certainMessageAt(list: View, row: WireValue): String? = row.field("index")?.int()?.let(list::row)?.let(::carriedId)
 
-    private fun carriedId(row: View): String? = MESSAGE_IDS.firstNotNullOfOrNull { ids -> row.find(ids.match)?.let(ids::keyOf) }
+    /** The message [row] names itself, or null for a row that shows media alone. */
+    fun carriedId(row: View): String? = MESSAGE_IDS.firstNotNullOfOrNull { ids -> row.find(ids.match)?.let(ids::keyOf) }
 
     private fun media(message: JSONObject): List<String> {
         val embedded = message.optJSONArray("embeds").objects()
