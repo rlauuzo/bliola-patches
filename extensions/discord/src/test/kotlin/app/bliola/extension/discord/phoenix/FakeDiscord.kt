@@ -29,7 +29,7 @@ internal object FakeDiscord {
         "margin", "direction", "justify", "radius", "radiusTopLeft", "radiusTopRight", "radiusBottomLeft",
         "radiusBottomRight", "borderWidth", "borderSides", "borderColor", "accessibilityAction", "dismiss", "spans", "color",
         "background", "padding", "fontWeight", "paragraphs", "kind", "start", "end", "width", "gap",
-        "src", "index", "rowDoubleTap", "rowPress", "rowLongPress", "first"
+        "src", "index", "rowDoubleTap", "rowPress", "rowLongPress", "first", "page", "tint"
     )
 
     private var lastHttp: Http? = null
