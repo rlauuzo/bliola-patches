@@ -5,6 +5,7 @@
 - Group switchable features by domain into a shared `phoenixFeaturePatch` (e.g., `Hide promotions`, `Hide chat components`), with `default = true` on the patch and per-switch defaults on each `SwitchedFeature`.
 - Create a standalone patch only when a feature needs a patch-time choice: distinct privacy or ABI tradeoffs (e.g., `Fix sharing with Phoenix`), no runtime switch, or an opt-in experimental feature (`default = false` on the patch, `default = true` on its switch).
 - Keep existing `SharedPreferences` switch keys (the extension method name after `->`) stable so users keep their saved settings across updates.
+- Run `./gradlew :patches:checkApk` on any change to a patch or to the name or parameters of an extension function that patches call. It fails when the extension lacks what patched code uses, which CI can't check without a Discord APKM.
 
 ## Upgrading Discord
 
