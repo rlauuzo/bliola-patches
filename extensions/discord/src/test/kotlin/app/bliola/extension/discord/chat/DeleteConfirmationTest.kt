@@ -95,6 +95,16 @@ class DeleteConfirmationTest {
     }
 
     @Test
+    fun `leaves a confirmation that opens three seconds after the tap or later`() = withSwitch {
+        tapDelete()
+        now += 2_999_999_999
+        assertTrue(confirmationAccepted())
+        tapDelete()
+        now += 3_000_000_000
+        assertFalse(confirmationAccepted())
+    }
+
+    @Test
     fun `accepts only one confirmation for one tap on Delete`() = withSwitch {
         tapDelete()
         assertTrue(confirmationAccepted())
@@ -110,6 +120,7 @@ class DeleteConfirmationTest {
     companion object {
         private const val DELETE_NODE = 1
         private var nextNode = 10
+        private var now = 1L
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private lateinit var deleteSwitch: Switch
 
@@ -118,7 +129,7 @@ class DeleteConfirmationTest {
         fun install() {
             FakeDiscord.install()
             deleteSwitch = board.add("deleteWithoutConfirmation", "Chat", "Delete without confirmation", "", default = false, Applies.AT_ONCE)
-                .also(::deleteWithoutConfirmation)
+                .also { deleteWithoutConfirmation(it) { now } }
         }
     }
 }
