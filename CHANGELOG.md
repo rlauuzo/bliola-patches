@@ -1,3 +1,9 @@
+## [1.0.0-dev.28](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.27...v1.0.0-dev.28) (2026-12-18)
+
+### ✨ New Features
+
+* **Discord:** Add `Translate messages` patch ([#45](https://github.com/rlauuzo/bliola-patches/issues/45)) ([318633c](https://github.com/rlauuzo/bliola-patches/commit/318633c86d02e90af624f087aa90c395823d552d))
+
 ## [1.0.0-dev.27](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.26...v1.0.0-dev.27) (2026-12-18)
 
 ### ✨ New Features
