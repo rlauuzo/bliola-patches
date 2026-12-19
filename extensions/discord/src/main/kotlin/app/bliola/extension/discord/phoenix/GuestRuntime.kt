@@ -118,7 +118,7 @@ internal class EditedBridge(private val discord: WasmRuntime.Bridge) : WasmRunti
     }
 
     override fun applyOps(ops: ByteArray, length: Int) {
-        val edited = Views.render(ops, length)
+        val edited = RowOrder.apply(Views.render(ops, length))
         discord.applyOps(edited, edited.size)
     }
 }

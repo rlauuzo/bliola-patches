@@ -4,6 +4,7 @@ package app.bliola.extension.discord.media
 
 import app.bliola.extension.discord.phoenix.FakeDiscord
 import app.bliola.extension.discord.phoenix.OwnCalls
+import app.bliola.extension.discord.phoenix.RowOrder
 import app.bliola.extension.discord.phoenix.SameFrame
 import app.bliola.extension.discord.phoenix.ViewBatch
 import app.bliola.extension.discord.settings.Applies
@@ -13,10 +14,13 @@ import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.host.Clipboard
 import app.reseam.discord.phoenix.host.Host
+import app.reseam.discord.phoenix.host.MediaPicker
 import app.reseam.discord.phoenix.host.Networking
 import app.reseam.discord.phoenix.host.event.Http
+import app.reseam.discord.phoenix.host.event.Picked
 import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.Views
+import app.reseam.discord.phoenix.ui.on
 import app.reseam.discord.phoenix.ui.record
 import app.reseam.discord.phoenix.ui.view
 import app.reseam.discord.phoenix.wire
@@ -34,7 +38,11 @@ import org.junit.BeforeClass
 private const val EDIT_NODE = 1
 private const val COPY_LINK_NODE = 2
 private const val SEND_NODE = 5
+private const val FILES_NODE = 6
+private const val PLUS_NODE = 9
+private const val REPLACE_LABEL = "Replace Attachment"
 private const val SEND_ID = 7
+private const val PICK_ID = 70
 private const val MESSAGES = "https://discord.com/api/v9/channels/500/messages"
 
 class EditAttachmentsTest {
@@ -47,6 +55,11 @@ class EditAttachmentsTest {
     private val clipboard = mutableListOf<String>()
     private var messageOnServer = """{"id":"2001","content":"hi","attachments":[{"id":"81","filename":"old.jpg"}]}"""
     private var patchStatus = 200
+    private val told = mutableListOf<String>()
+    private var closePanel: (() -> Unit)? = null
+
+    /** The rows of the group with Edit Message, as drawn. */
+    private var drawnRows = emptyList<Int?>()
 
     @BeforeTest
     fun setUp() {
@@ -54,7 +67,8 @@ class EditAttachmentsTest {
         board.set(attachSwitch, true)
         EditedMessage.resetForTest()
         Views.reset()
-        EditedMessage.schedule = { _, task -> tasks += task }
+        EditedMessage.schedule = { delay, task -> if (delay == 600L) closePanel = task else tasks += task }
+        EditedMessage.tell = { told += it }
     }
 
     @AfterTest
@@ -322,6 +336,303 @@ class EditAttachmentsTest {
         assertEquals("nonce-1", JSONObject(reply.payload.decodeToString()).getString("nonce"))
     }
 
+    @Test
+    fun `replaces the long-pressed file of an album in its place with one picked file`() {
+        messageOnServer = album("image/jpeg", "image/png", "video/mp4")
+        longPressFile(files = 3, pressed = 1)
+        assertEquals(1, replaceAndPick())
+        stageAndLetPatchSend()
+
+        val (forwarded, reply) = sendFiles(content = "")
+        assertFalse(forwarded, "The send of the replacement must not create a new message")
+        assertEquals(listOf("90", "0", "92"), patchedIds())
+        assertEquals(200, assertNotNull(reply).status)
+        assertEquals(emptyList(), clipboard)
+    }
+
+    @Test
+    fun `tells the file by the link it shows when the message has files that show no photo`() {
+        messageOnServer = album("application/pdf", "image/png")
+        longPressFile(files = 1, pressed = 0, link = "https://media.discordapp.net/attachments/500/91/b.png")
+        replaceAndPick()
+        stageAndLetPatchSend()
+        sendFiles(content = "")
+        assertEquals(listOf("90", "0"), patchedIds())
+    }
+
+    @Test
+    fun `replaces nothing when the message has files that the position leaves out`() {
+        messageOnServer = album("application/pdf", "image/png")
+        longPressFile(files = 1, pressed = 0)
+        replaceAndPick()
+        stageAndLetPatchSend()
+        val (forwarded, reply) = sendFiles(content = "")
+        assertFalse(forwarded)
+        assertEquals(502, assertNotNull(reply).status)
+        assertEquals(listOf("GET"), requests.map { it.method })
+    }
+
+    @Test
+    fun `keeps the spoiler of the file it replaces`() {
+        messageOnServer = """{"id":"2001","attachments":[{"id":"81","filename":"SPOILER_old.jpg"}]}"""
+        longPressFile(files = 1, pressed = 0)
+        replaceAndPick()
+        stageAndLetPatchSend()
+        sendFiles(content = "")
+        assertEquals("SPOILER_new.jpg", patchedFiles().getJSONObject(0).getString("filename"))
+    }
+
+    @Test
+    fun `leaves a later pick alone when Discord's picker never opened`() {
+        var now = 1_000_000L
+        EditedMessage.clock = { now }
+        longPressFile(files = 1, pressed = 0)
+        pressReplace()
+        copyLink(link("2001"))
+        panel()
+        now += 5_000
+        assertEquals(10, pick())
+        answerPick()
+        assertEquals(0, tasks.size)
+    }
+
+    @Test
+    fun `closes the panel it opened when Discord leaves it open`() {
+        longPressFile(files = 1, pressed = 0)
+        replaceAndPick()
+        val presses = pressesSent()
+        closePanel!!()
+        assertEquals(listOf(PLUS_NODE), presses())
+    }
+
+    @Test
+    fun `does not open the panel again when Discord closed it`() {
+        longPressFile(files = 1, pressed = 0)
+        replaceAndPick()
+        messageBox(editing = false, waitingFiles = 1)
+        val presses = pressesSent()
+        closePanel!!()
+        assertEquals(emptyList(), presses())
+    }
+
+    @Test
+    fun `leaves a panel open that the user had opened`() {
+        longPressFile(files = 1, pressed = 0, box = { messageBox(editing = false, waitingFiles = 0); panel() })
+        pressReplace()
+        val presses = pressesSent()
+        copyLink(link("2001"))
+        assertEquals(listOf(FILES_NODE), presses())
+        assertEquals(1, pick())
+        answerPick()
+        assertEquals(null, closePanel)
+    }
+
+    @Test
+    fun `puts Replace under Modify Attachment`() {
+        longPressFile(files = 1, pressed = 0)
+        assertEquals(listOf(302, 306, replaceRow(), COPY_LINK_NODE), drawnRows)
+    }
+
+    @Test
+    fun `puts Replace under Edit Message in a menu without Modify Attachment`() {
+        longPressFile(files = 1, pressed = 0, modify = false)
+        assertEquals(listOf(302, replaceRow(), COPY_LINK_NODE), drawnRows)
+    }
+
+    @Test
+    fun `separates Replace as the menu separates its rows`() {
+        longPressFile(files = 1, pressed = 0, separated = true)
+        val separator = rendered.entries.single { it.value["accessibilityId"] == wire("bliola.message.replace_attachment.separator") }.key
+        assertEquals(listOf(302, 310, 306, separator, replaceRow(), 311, COPY_LINK_NODE), drawnRows)
+    }
+
+    @Test
+    fun `leaves later files to Discord after a cancelled pick`() {
+        longPressFile(files = 1, pressed = 0)
+        replaceAndPick()
+        assertEquals(1, tasks.size)
+        while (tasks.isNotEmpty()) runNextTask()
+        val (forwarded, _) = sendFiles(content = "")
+        assertTrue(forwarded)
+        assertEquals(emptyList(), requests)
+    }
+
+    @Test
+    fun `leaves a pick of the user's own alone when Discord never opened the patch's`() {
+        longPressFile(files = 1, pressed = 0)
+        var now = 1_000_000L
+        EditedMessage.clock = { now }
+        pressReplace()
+        copyLink(link("2001"))
+        now += 5_000
+        val presses = pressesSent()
+        panel()
+        assertEquals(emptyList(), presses(), "The user opened this panel")
+        assertEquals(10, pick())
+        answerPick()
+        assertEquals(0, tasks.size)
+    }
+
+    @Test
+    fun `opens no picker while the message box holds a draft, a file or a reply`() {
+        listOf<() -> Unit>(
+            { messageBox(editing = false, waitingFiles = 0, text = "half a message") },
+            { messageBox(editing = false, waitingFiles = 1) },
+            { messageBox(editing = true, waitingFiles = 0) }
+        ).forEach { box ->
+            longPressFile(files = 1, pressed = 0, box = box)
+            assertEquals(emptyList(), pressReplace())
+        }
+        assertEquals(List(3) { "Send or clear your draft first" }, told)
+    }
+
+    @Test
+    fun `offers Replace only when the press names one file`() {
+        longPressFile(files = 2, pressed = null)
+        assertEquals(null, replaceRow())
+        longPressFile(files = 1, pressed = null)
+        assertNotNull(replaceRow())
+        longPressFile(files = 0, pressed = null)
+        assertEquals(null, replaceRow())
+    }
+
+    /** Message 2001 with files 90, 91 and so on of these [types]. */
+    private fun album(vararg types: String) = JSONObject()
+        .put("id", "2001")
+        .put("attachments", JSONArray(types.mapIndexed { i, type ->
+            JSONObject().put("id", "9$i").put("filename", "file$i").put("content_type", type)
+        })).toString()
+
+    /**
+     * Long-presses the photo at position [pressed] of message 2001, or its row when null, in a chat that shows [files]
+     * of its files, then draws the action sheet. The views are as Discord 358.15 drew them on a phone: the pressed view
+     * has no id, holds the image a level down, and only its row is known by name.
+     */
+    private fun longPressFile(
+        files: Int,
+        pressed: Int?,
+        link: String? = null,
+        modify: Boolean = true,
+        separated: Boolean = false,
+        box: () -> Unit = { messageBox(editing = false, waitingFiles = 0) }
+    ) {
+        box()
+        val longPress = WireValue.Array(listOf(wire("longPress")))
+        val photos = (0 until files).map { 210 + it }
+        val batch = ViewBatch()
+            .create(200, "list", mapOf("on" to WireValue.Array(listOf(wire("rowLongPress"))), "first" to wire(0)))
+            .create(201, "view", mapOf("accessibilityId" to wire("message-row")))
+            .create(202, "image", mapOf("uri" to wire("https://cdn.discordapp.com/avatars/1/a.webp")))
+            .create(203, "view", emptyMap())
+        photos.forEachIndexed { i, photo ->
+            batch.create(photo, "stack", mapOf("on" to longPress))
+                .create(photo + 10, "stack", emptyMap())
+                .create(photo + 20, "image", mapOf("uri" to wire(link ?: "picked://p$i")))
+                .children(photo + 10, listOf(photo + 20))
+                .children(photo, listOf(photo + 10))
+        }
+        val bytes = batch.children(203, photos).children(201, listOf(202, 203)).children(200, listOf(201)).bytes()
+        Views.render(bytes, bytes.size)
+        if (pressed != null) {
+            fire(Views.all(view { kind("stack"); on("longPress") })[pressed], "longPress")
+        } else {
+            fire(Views.all(view { kind("list") }).single(), "rowLongPress", record("index" to wire(0)))
+        }
+        sheet(modify, separated)
+    }
+
+    /** The action sheet of a message of your own, with or without Modify Attachment and views between its rows. */
+    private fun sheet(modify: Boolean, separated: Boolean) {
+        val button = wire("button")
+        val batch = ViewBatch()
+            .create(300, "view", mapOf("accessibilityId" to wire("message.actions.root")))
+            .create(301, "view", emptyMap())
+            .create(305, "view", emptyMap())
+            .create(COPY_LINK_NODE, "view", mapOf("accessibilityId" to wire("message.actions.copy_link"), "role" to button, "on" to presses))
+        fun pencilRow(node: Int, id: String) = batch
+            .create(node, "view", mapOf("accessibilityId" to wire(id), "role" to button, "on" to presses))
+            .create(node + 20, "image", mapOf("uri" to wire("res://ic_mana_pencil")))
+            .create(node + 30, "text", mapOf("text" to wire(id)))
+            .children(node, listOf(node + 20, node + 30))
+        pencilRow(302, "message.actions.edit")
+        // Its id is its label, in the user's language.
+        if (modify) pencilRow(306, "Anhang bearbeiten")
+        var rows = listOfNotNull(302, 306.takeIf { modify }, COPY_LINK_NODE)
+        if (separated) {
+            (310..311).forEach { batch.create(it, "view", emptyMap()) }
+            rows = listOf(302, 310, 306, 311, COPY_LINK_NODE)
+        }
+        val bytes = batch.children(305, rows).children(301, listOf(305)).children(300, listOf(301)).bytes()
+        val drawn = RowOrder.apply(Views.render(bytes, bytes.size))
+        rendered = ViewBatch.props(drawn)
+        drawnRows = ViewBatch.children(drawn, 305)
+    }
+
+    private var rendered = emptyMap<Int, Map<String, WireValue>>()
+
+    private fun replaceRow(): Int? =
+        rendered.entries.firstOrNull { it.value["accessibilityId"] == wire("bliola.message.replace_attachment") }?.key
+
+    /** Taps Replace Attachment, and returns the views Phoenix is told were pressed. */
+    private fun pressReplace(): List<Int> {
+        assertTrue(rendered.values.any { it["text"] == wire(REPLACE_LABEL) }, "The menu lacks Replace Attachment")
+        val presses = pressesSent()
+        Views.emit(Views.all(view { accessibilityId("bliola.message.replace_attachment") }).single(), "press")
+        return presses()
+    }
+
+    /** Taps Replace Attachment through to Discord's picker, which answers, and returns the files it lets the user pick. */
+    private fun replaceAndPick(): Int? {
+        assertEquals(listOf(COPY_LINK_NODE), pressReplace())
+        val presses = pressesSent()
+        copyLink(link("2001"))
+        assertEquals(listOf(PLUS_NODE), presses())
+        panel()
+        assertEquals(listOf(PLUS_NODE, FILES_NODE), presses())
+        val max = pick()
+        answerPick()
+        return max
+    }
+
+    /** Discord draws the panel that the + button opens. */
+    private fun panel() {
+        val bytes = ViewBatch()
+            .create(FILES_NODE, "view", mapOf("on" to presses))
+            .create(8, "image", mapOf("uri" to wire("res://ic_mana_attachment")))
+            .children(FILES_NODE, listOf(8))
+            .bytes()
+        Views.render(bytes, bytes.size)
+    }
+
+    /** Discord opens its picker for up to ten files. Returns the limit that Android gets. */
+    private fun pick(): Int? {
+        val frame = FakeDiscord.phoenixCall(MediaPicker.Pick, MediaPicker.Pick(id = PICK_ID, kind = "files", max = 10))
+        return OwnCalls.pick(assertNotNull(Host.invoke(frame))).max
+    }
+
+    /** Android's picker closes, after a pick or a cancel. */
+    private fun answerPick() {
+        lateinit var answer: ByteArray
+        Phoenix.connect(enqueue = { answer = it }, call = { })
+        Host.send(Picked(id = PICK_ID, files = 1))
+        FakeDiscord.deliver(answer)
+    }
+
+    /** Discord puts the picked file in the message box, and the patch presses Send. */
+    private fun stageAndLetPatchSend() {
+        val presses = pressesSent()
+        runNextTask()
+        assertEquals(emptyList(), presses(), "Send must wait for the file")
+        messageBox(editing = false, waitingFiles = 1)
+        runNextTask()
+        assertEquals(listOf(SEND_NODE), presses())
+    }
+
+    private fun patchedFiles(): JSONArray =
+        JSONObject(requests.single { it.method == "PATCH" }.payload.decodeToString()).getJSONArray("attachments")
+
+    private fun patchedIds() = patchedFiles().let { files -> (0 until files.length()).map { files.getJSONObject(it).getString("id") } }
+
     /** Taps Edit Message for 2001, then Save with a file waiting in the message box. */
     private fun save() {
         startEditing("2001")
@@ -383,13 +694,14 @@ class EditAttachmentsTest {
             .create(1, "view", mapOf("accessibilityId" to wire("chat-input-container")))
             .create(4, "input", mapOf("accessibilityId" to wire("composer"), "value" to wire(text)))
             .create(SEND_NODE, "view", mapOf("accessibilityId" to wire(if (photoGrid) "mk-send-fab" else "send"), "on" to presses))
+            .create(PLUS_NODE, "stack", mapOf("accessibilityId" to wire("composer.attachments"), "on" to presses))
         // Staged images as Discord draws them: a preview of each picked file that offers Remove Attachment.
         val remove = WireValue.Array(listOf(record("name" to wire("remove"), "label" to wire("Remove Attachment"))))
         val files = (0 until waitingFiles).map { 100 + it }
         files.forEach { batch.create(it, "image", mapOf("uri" to wire("picked://p$it"), "accessibilityActions" to remove)) }
         if (editing) batch.create(3, "view", mapOf("accessibilityId" to wire("composer.context.cancel"), "on" to presses))
         val bytes = batch
-            .children(1, files + listOfNotNull(3.takeIf { editing }) + listOf(4, SEND_NODE))
+            .children(1, files + listOfNotNull(3.takeIf { editing }) + listOf(4, SEND_NODE, PLUS_NODE))
             .bytes()
         Views.render(bytes, bytes.size)
     }
@@ -437,10 +749,10 @@ class EditAttachmentsTest {
     }
 
     /** Fires [event] on [target] as Discord does, and returns what Phoenix gets, or null when nothing is left. */
-    private fun fire(target: View, event: String): ByteArray? {
+    private fun fire(target: View, event: String, value: WireValue = WireValue.Record()): ByteArray? {
         lateinit var frame: ByteArray
         Views.connect { frame = it }
-        Views.send(target, event, WireValue.Record())
+        Views.send(target, event, value)
         return SameFrame.dispatch(frame)
     }
 
@@ -457,6 +769,8 @@ class EditAttachmentsTest {
             FakeDiscord.install()
             attachSwitch = board.add("addAttachmentsWhenEditing", "Media", "Attach files when editing", "", default = true, Applies.AT_ONCE)
                 .also(::addAttachmentsWhenEditing)
+            board.add("replaceAttachment", "Media", "Replace attachments", "", default = true, Applies.AT_ONCE)
+                .also(::replaceAttachment)
             Phoenix.ungated { Host.onEvent(Http) { http -> current?.answers?.add(http) } }
         }
     }

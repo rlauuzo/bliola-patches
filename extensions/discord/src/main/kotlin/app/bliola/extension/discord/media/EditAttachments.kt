@@ -4,11 +4,17 @@
 
 package app.bliola.extension.discord.media
 
+import android.widget.Toast
+import app.bliola.extension.discord.layout.icon
 import app.bliola.extension.discord.phoenix.SameFrame
 import app.bliola.extension.discord.settings.Switch
+import app.bliola.extension.discord.settings.application
+import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.host.Clipboard
 import app.reseam.discord.phoenix.host.Host
+import app.reseam.discord.phoenix.host.MediaPicker
+import app.reseam.discord.phoenix.host.event.Picked
 import app.reseam.discord.phoenix.host.respond
 import app.reseam.discord.phoenix.rest.CreateMessage
 import app.reseam.discord.phoenix.rest.EditMessage
@@ -18,14 +24,16 @@ import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.accessibilityId
 import app.reseam.discord.phoenix.ui.hidden
+import app.reseam.discord.phoenix.ui.on
 import app.reseam.discord.phoenix.ui.view
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONArray
 import org.json.JSONObject
 
-private val EDIT_MESSAGE_ROW = view { accessibilityId("message.actions.edit") }
+internal val EDIT_MESSAGE_ROW = view { accessibilityId("message.actions.edit") }
 private val COPY_LINK_ROW = view { accessibilityId("message.actions.copy_link") }
 
 // Discord confirms a copied link with a banner, also when the copy never reached the clipboard. It draws a banner in
@@ -42,6 +50,13 @@ private val SEND = view { accessibilityId("send") }
 
 // While the photo grid is open, Discord draws the message box's Send as this view.
 private val GRID_SEND = view { accessibilityId("mk-send-fab") }
+
+// The + button opens the panel that holds Files, which Discord draws only while the panel is open.
+private val PLUS = view { accessibilityId("composer.attachments") }
+private val FILES = view {
+    on("press")
+    child(icon("ic_mana_attachment"))
+}
 private val WAITING_FILE = view {
     within(MESSAGE_BOX)
     offers("remove")
@@ -52,7 +67,10 @@ private val DRAFT = view {
     accessibilityId("composer")
     has({ node: View -> (node.prop("value") as? WireValue.Bytes)?.text?.isNotEmpty() == true }, true)
 }
-private val FAILED = """{"message":"Could not add the files to the edited message","code":0}""".toByteArray()
+
+// Discord hides a file behind a spoiler by this start of its name.
+private const val SPOILER = "SPOILER_"
+private val FAILED = """{"message":"Could not change the files of the message","code":0}""".toByteArray()
 
 /**
  * Adds the files attached while editing a message to that message when the edit is saved.
@@ -64,11 +82,24 @@ private val FAILED = """{"message":"Could not add the files to the edited messag
  * and the link Discord copies names the message. That link never reaches the clipboard.
  */
 fun addAttachmentsWhenEditing(switch: Switch) {
+    followEdits()
     switch.gated {
         Views.on(EDIT_MESSAGE_ROW, "press") { edit, _ ->
             EditedMessage.onEditStart(edit)
             true
         }
+    }
+}
+
+private val following = AtomicBoolean()
+
+/**
+ * Adds the hooks that carry a change of a message's files through, once for all features that start one. They act only
+ * on a change that a feature started.
+ */
+internal fun followEdits() {
+    if (!following.compareAndSet(false, true)) return
+    Phoenix.ungated {
         Host.on(Clipboard.SetString) { copy -> EditedMessage.onCopied(copy.payload.decodeToString()) }
         Views.edit(BANNER_CONTENT) { if (EditedMessage.hidesBanner(parent!!.id)) hidden = true }
         Views.on(BANNER_CANCEL, "press") { _, _ ->
@@ -84,19 +115,25 @@ fun addAttachmentsWhenEditing(switch: Switch) {
             true
         }
         Rest.on(CreateMessage) { request -> EditedMessage.passOn(request) }
+        Views.edit(FILES) { EditedMessage.onFilesShown(this) }
+        Host.edit(MediaPicker.Pick) { EditedMessage.onPick(it) }
+        Host.onEvent(Picked) { EditedMessage.onPicked(it.id) }
     }
 }
 
-/** Follows one edit from Save to the PATCH that adds its files. */
+/** Follows one change of a message's files, from the tap that starts it to the PATCH that makes it. */
 internal object EditedMessage {
     // Discord holds at most this many files on one message.
     private const val MAX_FILES = 10
     private const val ARMED_FOR_MS = 120_000L
-    private const val EDIT_END_POLL_MS = 100L
-    private const val EDIT_END_POLLS = 30
+    private const val READY_POLL_MS = 100L
+    private const val READY_POLLS = 30
 
-    // Discord copies the link and shows its banner within milliseconds of the press.
-    private const val COPY_WITHIN_MS = 1_000L
+    // Discord mostly closes the panel after a pick, but draws it anew after the first one since it started.
+    private const val PANEL_SETTLES_MS = 600L
+
+    // Discord copies the link, shows its banner and opens its picker within milliseconds of the press.
+    private const val ANSWER_WITHIN_MS = 1_000L
 
     // Discord shows the banner for about 3 s, then redraws it once to dismiss it.
     private const val BANNER_SHOWS_MS = 10_000L
@@ -104,7 +141,18 @@ internal object EditedMessage {
     // The message a copied link names.
     private data class Edited(val channelId: String, val messageId: String)
 
-    private class Armed(val edit: Edited, val at: Long)
+    /** A press of Copy Message Link, for an edit or to replace [file]. */
+    private class Copying(val file: PressedFile?, val at: Long)
+
+    /** The pick to replace [file]: [at] is when the patch pressed + or then Files, which the pick with this [id] answers. */
+    private class Picking(val edit: Edited, val file: PressedFile, var at: Long) {
+        var openedPanel = false
+        var filesPressed = false
+        var id: Int? = null
+    }
+
+    /** Waits for the send whose files [edit] gets, in place of [replaced] or after those it has. */
+    private class Armed(val edit: Edited, val at: Long, val replaced: PressedFile? = null)
 
     private val timer = Executors.newSingleThreadScheduledExecutor { runnable ->
         Thread(runnable, "bliola-edit-attachments").apply { isDaemon = true }
@@ -115,7 +163,10 @@ internal object EditedMessage {
     private var editing: Edited? = null
 
     @Volatile
-    private var copyPressedAt: Long? = null
+    private var copying: Copying? = null
+
+    // Used on the guest's thread alone.
+    private var picking: Picking? = null
 
     @Volatile
     private var copiedBanner: Int? = null
@@ -134,25 +185,66 @@ internal object EditedMessage {
 
     internal var schedule: (delayMs: Long, task: () -> Unit) -> Unit = ::onTimer
 
+    /** Shows a short text over Discord. */
+    internal var tell: (String) -> Unit = ::toast
+
     /** Presses Copy Message Link along with [edit], the Edit Message row, in the same frame so the sheet is still open. */
     fun onEditStart(edit: View) {
-        editing = null
-        armed.set(null)
+        endEdit()
         val copyLink = Views.all(COPY_LINK_ROW).firstOrNull() ?: return
         SameFrame.alsoSend(edit, copyLink)
-        copyPressedAt = clock()
+        copying = Copying(null, clock())
+    }
+
+    /** Starts replacing [file], whose message's action sheet is open. Discord's picker opens once the link is copied. */
+    fun onReplace(file: PressedFile) {
+        endEdit()
+        // The new file goes out with Send, which would take along whatever else the message box holds.
+        if (bannerShown() || hasWaitingFiles() || Views.all(DRAFT).isNotEmpty()) return tell("Send or clear your draft first")
+        val copyLink = Views.all(COPY_LINK_ROW).firstOrNull()
+        if (copyLink == null || Views.all(PLUS).isEmpty()) return tell("Can't replace this attachment here")
+        Views.send(copyLink, "press")
+        copying = Copying(file, clock())
+    }
+
+    /** Presses [files], Discord's Files button, when it shows because the patch pressed +. */
+    fun onFilesShown(files: View) {
+        val replacing = picking?.takeIf { !it.filesPressed && clock() - it.at <= ANSWER_WITHIN_MS } ?: return
+        replacing.filesPressed = true
+        replacing.at = clock()
+        Views.send(files, "press")
+    }
+
+    /** Limits the pick that the patch opened to one file. */
+    fun onPick(pick: MediaPicker.Pick) {
+        val replacing = picking?.takeIf { it.filesPressed && it.id == null } ?: return
+        if (clock() - replacing.at > ANSWER_WITHIN_MS) {
+            picking = null
+            return
+        }
+        replacing.id = pick.id
+        pick.max = 1
+    }
+
+    /** Sends the file of the pick [id] once it is in the message box, where a cancelled pick puts none. */
+    fun onPicked(id: Int) {
+        val replacing = picking?.takeIf { it.id == id } ?: return
+        picking = null
+        arm(Armed(replacing.edit, clock(), replacing.file))
+        if (replacing.openedPanel) schedule(PANEL_SETTLES_MS, ::closePanel)
     }
 
     /** Takes the edited message from the link Discord copies, and returns false when the link stays off the clipboard. */
     fun onCopied(text: String): Boolean {
-        val pressedAt = copyPressedAt ?: return true
-        copyPressedAt = null
+        val pressed = copying ?: return true
+        copying = null
         val link = MESSAGE_LINK.find(text)
-        if (link == null || clock() - pressedAt > COPY_WITHIN_MS) return true
+        if (link == null || clock() - pressed.at > ANSWER_WITHIN_MS) return true
         val (channelId, messageId) = link.destructured
-        editing = Edited(channelId, messageId)
+        val edited = Edited(channelId, messageId)
+        if (pressed.file == null) editing = edited else pickReplacement(edited, pressed.file)
         copiedBanner = null
-        bannerDueUntil = clock() + COPY_WITHIN_MS
+        bannerDueUntil = clock() + ANSWER_WITHIN_MS
         return false
     }
 
@@ -170,6 +262,8 @@ internal object EditedMessage {
     /** Ends any edit on its cancel, or on a Send of a new message, which no earlier edit may take over. */
     fun endEdit() {
         editing = null
+        copying = null
+        picking = null
         armed.set(null)
     }
 
@@ -179,9 +273,7 @@ internal object EditedMessage {
         val edit = editing
         editing = null
         if (edit == null || !hasWaitingFiles()) return
-        val token = Armed(edit, clock())
-        armed.set(token)
-        sendFilesOnceEditEnds(token, EDIT_END_POLLS)
+        arm(Armed(edit, clock()))
     }
 
     /** Ends any edit when Send from the photo grid posts a new message of the user's. */
@@ -211,14 +303,22 @@ internal object EditedMessage {
         Rest.get(ListMessages, channelId, query = mapOf("around" to messageId, "limit" to "1"))
             .thenCompose { read ->
                 val message = read.body.first { it.id == messageId }
-                if (message.attachments.size + uploads.length() > MAX_FILES) {
+                val added = (0 until uploads.length()).map(uploads::getJSONObject)
+                val replaced = target.replaced?.let {
+                    checkNotNull(it.among(message.attachments)) { "cannot tell which attachment to replace" }
+                }
+                if (replaced == null && message.attachments.size + added.size > MAX_FILES) {
                     // The files go out as a new message, as they would without the patch.
                     Rest.send(CreateMessage, CreateMessage.Body(body), channelId)
                 } else {
-                    val attachments = JSONArray()
-                    message.attachments.forEach { attachments.put(JSONObject().put("id", it.id)) }
-                    for (i in 0 until uploads.length()) attachments.put(uploads.getJSONObject(i))
-                    Rest.send(EditMessage, EditMessage.Body(JSONObject().put("attachments", attachments)), channelId, messageId)
+                    if (replaced?.filename?.startsWith(SPOILER) == true) {
+                        added.forEach { it.put("filename", SPOILER + it.getString("filename").removePrefix(SPOILER)) }
+                    }
+                    val attachments = message.attachments.flatMap { kept ->
+                        if (kept.id == replaced?.id) added else listOf(JSONObject().put("id", kept.id))
+                    } + if (replaced == null) added else emptyList()
+                    val body = JSONObject().put("attachments", JSONArray(attachments))
+                    Rest.send(EditMessage, EditMessage.Body(body), channelId, messageId)
                 }
             }
             .whenComplete { sent, error ->
@@ -235,21 +335,45 @@ internal object EditedMessage {
     }
 
     internal fun resetForTest() {
-        editing = null
-        armed.set(null)
-        copyPressedAt = null
+        endEdit()
         copiedBanner = null
         bannerDueUntil = null
         clock = System::currentTimeMillis
         schedule = ::onTimer
+        tell = ::toast
     }
 
-    private fun sendFilesOnceEditEnds(token: Armed, pollsLeft: Int) {
-        schedule(EDIT_END_POLL_MS) {
+    private fun pickReplacement(edit: Edited, file: PressedFile) {
+        val replacing = Picking(edit, file, clock())
+        picking = replacing
+        val files = Views.all(FILES).firstOrNull()
+        if (files != null) return onFilesShown(files)
+        replacing.openedPanel = true
+        togglePanel()
+    }
+
+    private fun togglePanel() {
+        Views.all(PLUS).firstOrNull()?.let { Views.send(it, "press") }
+    }
+
+    // A press of + would open a panel that Discord has closed itself.
+    private fun closePanel() {
+        if (Views.all(FILES).isNotEmpty()) togglePanel()
+    }
+
+    private fun arm(token: Armed) {
+        armed.set(token)
+        sendFilesOnceReady(token, READY_POLLS)
+    }
+
+    private fun sendFilesOnceReady(token: Armed, pollsLeft: Int) {
+        schedule(READY_POLL_MS) {
+            // An edit first has to end, and a replacement has to reach the message box.
+            val ready = if (token.replaced == null) !bannerShown() else hasWaitingFiles()
             when {
                 // A cancel, a new edit or another Save replaced this one.
                 armed.get() !== token -> Unit
-                bannerShown() -> if (pollsLeft > 0) sendFilesOnceEditEnds(token, pollsLeft - 1) else disarm(token)
+                !ready -> if (pollsLeft > 0) sendFilesOnceReady(token, pollsLeft - 1) else disarm(token)
                 // A draft back in the box would go out with the files, so they wait for the user instead.
                 !hasWaitingFiles() || Views.all(DRAFT).isNotEmpty() -> disarm(token)
                 else -> Views.all(SEND).firstOrNull()?.let { Views.send(it, "press", WireValue.Record()) } ?: disarm(token)
@@ -264,6 +388,9 @@ internal object EditedMessage {
     private fun onTimer(delayMs: Long, task: () -> Unit) {
         timer.schedule(task, delayMs, TimeUnit.MILLISECONDS)
     }
+
+    // The guest's thread, which takes the taps, has the looper a toast needs.
+    private fun toast(text: String) = Toast.makeText(application, text, Toast.LENGTH_SHORT).show()
 
     private fun bannerShown() = Views.all(BANNER_CANCEL).isNotEmpty()
 

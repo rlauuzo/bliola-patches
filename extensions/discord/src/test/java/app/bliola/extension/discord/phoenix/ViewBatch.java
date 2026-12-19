@@ -58,6 +58,17 @@ public final class ViewBatch {
         return views;
     }
 
+    /** The children view [parent] ends up with in a rendered batch, in order. */
+    public static List<Integer> children(byte[] rendered, int parent) {
+        List<Integer> children = List.of();
+        for (ViewOp op : ViewOpsKt.viewOps(rendered, rendered.length)) {
+            if (op instanceof ViewOp.Children && ((ViewOp.Children) op).getParent() == parent) {
+                children = ((ViewOp.Children) op).getChildren();
+            }
+        }
+        return children;
+    }
+
     /** The views a frame of view input sends the given event to, in order. */
     public static List<Integer> eventNodes(byte[] frame, String event) {
         List<Integer> nodes = new ArrayList<>();

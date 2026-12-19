@@ -12,7 +12,8 @@ import app.bliola.patches.discord.misc.phoenix.phoenixFeaturePatch
 val mediaPatch = phoenixFeaturePatch(
     name = "Media",
     description = "Adds switches in the Bliola menu to upload images and videos as they are or in higher quality, " +
-            "and to add files attached while editing a message to that message. Upload limits stay the same.",
+            "to add files attached while editing a message to that message, and to replace a photo or video you sent. " +
+            "Upload limits stay the same.",
     group = "Media",
     features = listOf(
         SwitchedFeature(
@@ -43,6 +44,12 @@ val mediaPatch = phoenixFeaturePatch(
             description = "Files you attach while editing a message are added to it when you save, " +
                     "instead of waiting for your next message.",
             feature = "media/EditAttachments;->addAttachmentsWhenEditing",
+            applies = Applies.AT_ONCE
+        ),
+        SwitchedFeature(
+            label = "Replace attachments",
+            description = "Adds Replace Attachment to the menu of a photo or video you sent, to swap it for another file.",
+            feature = "media/ReplaceAttachment;->replaceAttachment",
             applies = Applies.AT_ONCE
         )
     )
