@@ -2,18 +2,22 @@
 
 package app.bliola.extension.discord.media
 
-import app.bliola.extension.discord.chat.objects
 import app.bliola.extension.discord.phoenix.FakeDiscord
+import app.bliola.extension.discord.phoenix.ViewBatch
+import app.bliola.extension.discord.phoenix.node
+import app.bliola.extension.discord.phoenix.render
 import app.bliola.extension.discord.premium.LocalNitro
 import app.bliola.extension.discord.settings.Applies
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
 import app.reseam.discord.phoenix.Phoenix
+import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.MediaPicker
 import app.reseam.discord.phoenix.host.MediaTranscoder
 import app.reseam.discord.phoenix.host.event.Described
 import app.reseam.discord.phoenix.host.event.Transcode
+import app.reseam.discord.phoenix.wire
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -274,26 +278,22 @@ class MediaTest {
         }
     }
 
-    /** The flags Phoenix gets for an image marked as a spoiler, an unmarked one and a video. */
-    private fun mediaFlags(): List<Long> {
-        val message = FakeDiscord.received(
-            "MESSAGE_CREATE",
-            """{"id":"1","channel_id":"9","author":{"id":"3"},"content":"","attachments":[
-                {"id":"1","filename":"a.png","content_type":"image/png","flags":8},{"id":"2","filename":"b.jpg","content_type":"image/jpeg"},
-                {"id":"3","filename":"c.mp4","content_type":"video/mp4"}]}"""
-        )
-        return message.getJSONArray("attachments").objects().map { it.optLong("flags") }
+    /** The link Discord gets for a view of [kind] with [link]. */
+    private fun drawnLink(link: String, kind: String = "image"): WireValue? {
+        val drawn = ViewBatch.props(render(node(kind, "uri" to wire(link))))
+        return drawn.values.single()["uri"]
     }
 
     @Test
-    fun `marks uploaded images as animated, which gives them Discord's favorite star, and keeps their other flags`() {
-        assertEquals(listOf(8L, 0, 0), mediaFlags())
-        board.set(favoriteSwitch, true)
-        try {
-            assertEquals(listOf(40L, 32, 0), mediaFlags())
-        } finally {
-            board.set(favoriteSwitch, false)
-        }
+    fun `shows a still of a video that Discord draws as an image, and leaves every other link`() {
+        val video = "https://media.discordapp.net/attachments/1/2/clip.mp4"
+        val external = "https://images-ext-1.discordapp.net/external/hash/https/example.com/clip.webm"
+        assertEquals(wire("$video?ex=1&hm=2&format=webp"), drawnLink("$video?ex=1&hm=2"))
+        assertEquals(wire("$external?format=webp"), drawnLink(external))
+
+        val photo = "https://media.discordapp.net/attachments/1/2/photo.png?ex=1"
+        for (link in listOf("$video?ex=1&format=png", photo, "https://example.com/clip.mp4")) assertEquals(wire(link), drawnLink(link))
+        assertEquals(wire("$video?ex=1"), drawnLink("$video?ex=1", kind = "player"))
     }
 
     companion object {
@@ -301,7 +301,6 @@ class MediaTest {
         private lateinit var videoQualitySwitch: Switch
         private lateinit var originalVideosSwitch: Switch
         private lateinit var imageQualitySwitch: Switch
-        private lateinit var favoriteSwitch: Switch
         private var observedTranscodeQuality: String? = null
         private var observedSupportQuality: String? = null
         private var observedEncodeQuality: Double? = null
@@ -319,8 +318,7 @@ class MediaTest {
                 .also(::uploadOriginalVideos)
             imageQualitySwitch = board.add("betterImageQuality", "Media", "Better image quality", "", default = false, Applies.AT_ONCE)
                 .also(::betterImageQuality)
-            favoriteSwitch = board.add("favoriteAnyMedia", "Media", "Favorite any image", "", default = false, Applies.AT_ONCE)
-                .also(::favoriteAnyMedia)
+            showStillsOfVideos()
             Host.on(MediaTranscoder.TranscodeVideo) {
                 observedTranscodeQuality = it.config.quality
                 true

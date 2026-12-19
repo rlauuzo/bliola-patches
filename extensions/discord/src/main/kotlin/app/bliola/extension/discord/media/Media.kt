@@ -7,14 +7,16 @@ package app.bliola.extension.discord.media
 
 import app.bliola.extension.discord.premium.LocalNitro
 import app.bliola.extension.discord.settings.Switch
-import app.reseam.discord.phoenix.Messages
 import app.reseam.discord.phoenix.Phoenix
-import app.reseam.discord.phoenix.discord.AttachmentFlags.Companion.IS_ANIMATED
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.MediaPicker
 import app.reseam.discord.phoenix.host.MediaTranscoder
 import app.reseam.discord.phoenix.host.event.Described
 import app.reseam.discord.phoenix.host.event.Transcode
+import app.reseam.discord.phoenix.ui.View
+import app.reseam.discord.phoenix.ui.Views
+import app.reseam.discord.phoenix.ui.uri
+import app.reseam.discord.phoenix.ui.view
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
@@ -110,12 +112,16 @@ fun betterImageQuality(switch: Switch) {
     }
 }
 
-// Discord's media viewer offers its GIF favorites for an image only when the image is marked as animated.
-fun favoriteAnyMedia(switch: Switch) = switch.gated {
-    Messages.edit { message ->
-        message.attachments.filter { it.contentType?.startsWith("image/") == true }
-            .forEach { it.flags = it.flags?.or(IS_ANIMATED) ?: IS_ANIMATED }
-    }
+// Discord's media proxy answers for a video with a still of it when its link asks for an image format.
+private val PROXIED_VIDEO = Regex("""^https://(media|images-ext-\d+)\.discordapp\.net/[^?#]*\.(mp4|webm|mov)(\?|$)""", RegexOption.IGNORE_CASE)
+
+/**
+ * Shows a still of each video that Discord draws as an image. Its GIF picker does so with a favorite video, whose place
+ * stays empty otherwise.
+ */
+fun showStillsOfVideos() = Views.edit(view { kind("image"); has({ node: View -> node.uri?.contains(PROXIED_VIDEO) == true }, true) }) {
+    val link = uri!!
+    if ("format=" !in link) uri = link + (if ('?' in link) "&" else "?") + "format=webp"
 }
 
 // The least each plan may upload. Discord raises Nitro's limit to 1 GB account by account.
