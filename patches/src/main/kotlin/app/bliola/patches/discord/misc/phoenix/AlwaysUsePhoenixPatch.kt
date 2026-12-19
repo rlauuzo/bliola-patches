@@ -3,11 +3,9 @@
 package app.bliola.patches.discord.misc.phoenix
 
 import app.bliola.patches.discord.shared.Constants.COMPATIBILITY_DISCORD
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
-import app.morphe.patcher.util.getFreeRegisterProvider
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.returnEarly
 import app.morphe.patches.all.misc.hex.hexPatch
@@ -55,32 +53,6 @@ private val skipInvalidBorderWidthPatch = patch {
     }
 }
 
-/**
- * A video that goes fullscreen while it plays inline moves its player to the fullscreen view, which shows the
- * video's preview until the player reports a first frame. The fullscreen view then reuses the texture the player
- * already draws into, so no first frame is reported and the preview stays over the video until a seek.
- */
-private val hidePreviewOverPlayingVideoPatch = patch {
-    execute {
-        VideoViewAttachFingerprint.method.apply {
-            val preview = VideoViewAttachFingerprint.classDef.fields.single { it.type == "Landroid/widget/ImageView;" }
-            val afterShowTexture = VideoViewAttachFingerprint.instructionMatches.last().index + 1
-            val free = getFreeRegisterProvider(afterShowTexture, 2)
-            val view = free.getFreeRegister4Bit()
-            val visibility = free.getFreeRegister4Bit()
-
-            addInstructions(
-                afterShowTexture,
-                """
-                    iget-object v$view, p0, ${preview.definingClass}->${preview.name}:${preview.type}
-                    const/16 v$visibility, 0x8
-                    invoke-virtual { v$view, v$visibility }, Landroid/widget/ImageView;->setVisibility(I)V
-                """
-            )
-        }
-    }
-}
-
 @Suppress("unused")
 val alwaysUsePhoenixPatch = patch(
     name = "Always use Phoenix",
@@ -89,7 +61,7 @@ val alwaysUsePhoenixPatch = patch(
 ) {
     compatibleWith(COMPATIBILITY_DISCORD)
 
-    dependsOn(unlockPhoenixAccessPatch, skipInvalidBorderWidthPatch, hidePreviewOverPlayingVideoPatch)
+    dependsOn(unlockPhoenixAccessPatch, skipInvalidBorderWidthPatch)
 
     execute {
         RunsPhoenixFingerprint.method.returnEarly(true)
