@@ -32,6 +32,9 @@ class Switch internal constructor(
     @Volatile
     var onWhileUnavailable = true
 
+    /** Runs on the main thread after the menu saved a change, for a feature whose change Phoenix does not draw. */
+    var onChange: () -> Unit = {}
+
     /** Whether this switch can currently be toggled in the menu. */
     val available get() = unavailableReason() == null
 
@@ -94,6 +97,7 @@ class SwitchBoard(
     fun set(switch: Switch, on: Boolean) {
         switch.saved = on
         write(switch.key, on)
+        switch.onChange()
         if (switch.applies == Applies.AT_ONCE) refresh()
     }
 }

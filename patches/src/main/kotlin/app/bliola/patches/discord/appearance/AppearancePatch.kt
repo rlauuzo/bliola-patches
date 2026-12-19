@@ -29,9 +29,21 @@ private object LoadImageFingerprint : Fingerprint(
 
 val appearancePatch = phoenixFeaturePatch(
     name = "Appearance",
-    description = "Adds a switch in the Bliola menu to show your phone's own emoji.",
+    description = "Adds switches in the Bliola menu to show your phone's own emoji and to put the Bliola dog on seven of " +
+            "Discord's app icons. Before you patch again without this patch, turn the dog icons off, or Discord loses " +
+            "its launcher icon.",
     group = "Appearance",
     features = listOf(
+        SwitchedFeature(
+            label = "Dog icons",
+            description = "Puts the Bliola dog on the Default, Brand Inverted, Brand Dark, Matte Dark, Matte Light, " +
+                    "Cherry Blossom and Galaxy app icons. Discord may close when you change this, and your " +
+                    "launcher may move Discord's icon. Needs Android 8.",
+            feature = "appearance/DogIcons;->dogIcons",
+            default = false,
+            applies = Applies.AT_ONCE,
+            early = true
+        ),
         SwitchedFeature(
             label = "System emoji",
             description = "Shows your phone's own emoji instead of Discord's. Emoji your phone lacks keep Discord's image. " +
@@ -43,6 +55,8 @@ val appearancePatch = phoenixFeaturePatch(
         )
     )
 ) {
+    addDogIcons()
+
     LoadImageFingerprint.method.redirectCall(
         LoadImageFingerprint.instructionMatches.last().index,
         "${EXTENSION_PACKAGE}appearance/SystemEmoji;"

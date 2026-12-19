@@ -50,6 +50,18 @@ class SwitchBoardTest {
         assertFalse(giftButton.enabled)
     }
 
+    // The change can close Discord, which would lose a value not stored yet.
+    @Test
+    fun `tells the feature of a change once it is stored`() {
+        val giftButton = board.giftButton(default = true)
+        var storedAtChange: Boolean? = null
+        giftButton.onChange = { storedAtChange = stored["hideGiftButton"] }
+
+        board.set(giftButton, false)
+
+        assertEquals(false, storedAtChange)
+    }
+
     @Test
     fun `starts the next launch with the value set`() {
         board.set(board.reactions(default = false), true)
