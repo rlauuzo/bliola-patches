@@ -26,6 +26,7 @@ import app.reseam.discord.phoenix.ui.accessibilityId
 import app.reseam.discord.phoenix.ui.hidden
 import app.reseam.discord.phoenix.ui.on
 import app.reseam.discord.phoenix.ui.view
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -125,14 +126,17 @@ internal fun followEdits() {
 internal object EditedMessage {
     // Discord holds at most this many files on one message.
     private const val MAX_FILES = 10
-    private const val ARMED_FOR_MS = 120_000L
     private const val READY_POLL_MS = 100L
     private const val READY_POLLS = 30
 
     // Discord mostly closes the panel after a pick, but draws it anew after the first one since it started.
     private const val PANEL_SETTLES_MS = 600L
 
-    // Discord copies the link, shows its banner and opens its picker within milliseconds of the press.
+    // Discord's ids, a send's nonce too, start with their time in milliseconds since 2015.
+    private const val DISCORD_EPOCH_MS = 1_420_070_400_000L
+    private const val ID_TIME_SHIFT = 22
+
+    // Discord copies the link, shows its banner, opens its picker and makes a send's nonce within milliseconds of the press.
     private const val ANSWER_WITHIN_MS = 1_000L
 
     // Discord shows the banner for about 3 s, then redraws it once to dismiss it.
@@ -151,8 +155,11 @@ internal object EditedMessage {
         var id: Int? = null
     }
 
-    /** Waits for the send whose files [edit] gets, in place of [replaced] or after those it has. */
-    private class Armed(val edit: Edited, val at: Long, val replaced: PressedFile? = null)
+    /** Files in the message box that [edit] gets once the patch sends them, in place of [replaced] or after those it has. */
+    private class Armed(val edit: Edited, val replaced: PressedFile? = null)
+
+    /** A send the patch pressed [at] this time. Its upload may take minutes, while the user sends and edits other messages. */
+    private class Pressed(val files: Armed, val at: Long)
 
     private val timer = Executors.newSingleThreadScheduledExecutor { runnable ->
         Thread(runnable, "bliola-edit-attachments").apply { isDaemon = true }
@@ -181,6 +188,8 @@ internal object EditedMessage {
     // The timer thread clears it while Discord's thread may arm a newer edit.
     private val armed = AtomicReference<Armed?>()
 
+    private val sending = CopyOnWriteArrayList<Pressed>()
+
     internal var clock: () -> Long = System::currentTimeMillis
 
     internal var schedule: (delayMs: Long, task: () -> Unit) -> Unit = ::onTimer
@@ -207,7 +216,7 @@ internal object EditedMessage {
         copying = Copying(file, clock())
     }
 
-    /** Presses [files], Discord's Files button, when it shows because the patch pressed +. */
+    /** Presses [files], Discord's Files button, when a replacement waits for it. */
     fun onFilesShown(files: View) {
         val replacing = picking?.takeIf { !it.filesPressed && clock() - it.at <= ANSWER_WITHIN_MS } ?: return
         replacing.filesPressed = true
@@ -230,7 +239,7 @@ internal object EditedMessage {
     fun onPicked(id: Int) {
         val replacing = picking?.takeIf { it.id == id } ?: return
         picking = null
-        arm(Armed(replacing.edit, clock(), replacing.file))
+        arm(Armed(replacing.edit, replacing.file))
         if (replacing.openedPanel) schedule(PANEL_SETTLES_MS, ::closePanel)
     }
 
@@ -259,7 +268,7 @@ internal object EditedMessage {
         return true
     }
 
-    /** Ends any edit on its cancel, or on a Send of a new message, which no earlier edit may take over. */
+    /** Drops the edit or replacement in progress, unless the patch has already pressed Send for it. */
     fun endEdit() {
         editing = null
         copying = null
@@ -273,7 +282,7 @@ internal object EditedMessage {
         val edit = editing
         editing = null
         if (edit == null || !hasWaitingFiles()) return
-        arm(Armed(edit, clock()))
+        arm(Armed(edit))
     }
 
     /** Ends any edit when Send from the photo grid posts a new message of the user's. */
@@ -281,22 +290,20 @@ internal object EditedMessage {
         if (!bannerShown()) endEdit()
     }
 
-    /** Takes over the send of the waiting files, and returns false when it does so the send never reaches Discord. */
+    /** Takes over a send the patch pressed, and returns false when it does so the send never reaches Discord. */
     fun passOn(request: CreateMessage): Boolean {
-        val target = armed.get() ?: return true
-        if (clock() - target.at > ARMED_FOR_MS) {
-            disarm(target)
-            return true
-        }
-        if (request.channelId != target.edit.channelId) return true
+        if (sending.isEmpty()) return true
         val send = request.request
         val body = runCatching { JSONObject(send.payload.decodeToString()) }.getOrNull() ?: return true
+        val nonce = body.optString("nonce").toLongOrNull() ?: return true
+        val madeAt = (nonce ushr ID_TIME_SHIFT) + DISCORD_EPOCH_MS
+        val pressed = sending.firstOrNull { madeAt - it.at in 0..ANSWER_WITHIN_MS } ?: return true
+        val target = pressed.files
         val uploads = body.optJSONArray("attachments")
         // Only a plain send of files belongs to the edit; a reply carries a message reference.
         if (uploads == null || uploads.length() == 0 || body.optString("content").isNotEmpty() ||
             body.has("message_reference")
         ) return true
-        disarm(target)
         val (channelId, messageId) = target.edit
 
         // Discord serves the single-message route to bots only, so the message is read with `around`.
@@ -323,8 +330,10 @@ internal object EditedMessage {
             }
             .whenComplete { sent, error ->
                 if (error != null) {
+                    // A retry sends the same nonce, so the press stays.
                     send.respond(502, FAILED)
                 } else {
+                    sending -= pressed
                     // The send's nonce lets Discord swap its pending bubble for the edited or new message.
                     val message = sent.body.json
                     body.opt("nonce")?.let { message.put("nonce", it) }
@@ -336,6 +345,7 @@ internal object EditedMessage {
 
     internal fun resetForTest() {
         endEdit()
+        sending.clear()
         copiedBanner = null
         bannerDueUntil = null
         clock = System::currentTimeMillis
@@ -371,12 +381,18 @@ internal object EditedMessage {
             // An edit first has to end, and a replacement has to reach the message box.
             val ready = if (token.replaced == null) !bannerShown() else hasWaitingFiles()
             when {
-                // A cancel, a new edit or another Save replaced this one.
+                // A cancel, a new edit, another Save or another replacement ended this one.
                 armed.get() !== token -> Unit
                 !ready -> if (pollsLeft > 0) sendFilesOnceReady(token, pollsLeft - 1) else disarm(token)
                 // A draft back in the box would go out with the files, so they wait for the user instead.
                 !hasWaitingFiles() || Views.all(DRAFT).isNotEmpty() -> disarm(token)
-                else -> Views.all(SEND).firstOrNull()?.let { Views.send(it, "press", WireValue.Record()) } ?: disarm(token)
+                else -> {
+                    disarm(token)
+                    Views.all(SEND).firstOrNull()?.let { send ->
+                        sending += Pressed(token, clock())
+                        Views.send(send, "press", WireValue.Record())
+                    }
+                }
             }
         }
     }

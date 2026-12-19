@@ -30,7 +30,6 @@ import app.reseam.discord.phoenix.ui.view
 
 private const val REPLACE_ID = "bliola.message.replace_attachment"
 private const val LABEL = "Replace Attachment"
-
 private const val SEPARATOR_ID = "$REPLACE_ID.separator"
 
 // Only your own messages have Edit Message. Modify Attachment comes after it with the same pencil, under an id that is

@@ -58,7 +58,7 @@ public final class ViewBatch {
         return views;
     }
 
-    /** The children view [parent] ends up with in a rendered batch, in order. */
+    /** The children the given view ends up with in a rendered batch, in order. */
     public static List<Integer> children(byte[] rendered, int parent) {
         List<Integer> children = List.of();
         for (ViewOp op : ViewOpsKt.viewOps(rendered, rendered.length)) {

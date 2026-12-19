@@ -56,6 +56,7 @@ class EditAttachmentsTest {
     private var messageOnServer = """{"id":"2001","content":"hi","attachments":[{"id":"81","filename":"old.jpg"}]}"""
     private var patchStatus = 200
     private val told = mutableListOf<String>()
+    private var now = 1_797_000_000_000L
     private var closePanel: (() -> Unit)? = null
 
     /** The rows of the group with Edit Message, as drawn. */
@@ -69,6 +70,7 @@ class EditAttachmentsTest {
         Views.reset()
         EditedMessage.schedule = { delay, task -> if (delay == 600L) closePanel = task else tasks += task }
         EditedMessage.tell = { told += it }
+        EditedMessage.clock = { now }
     }
 
     @AfterTest
@@ -101,7 +103,7 @@ class EditAttachmentsTest {
         assertEquals(200, assertNotNull(reply).status)
         val answered = JSONObject(reply.payload.decodeToString())
         assertEquals("2001", answered.getString("id"))
-        assertEquals("nonce-1", answered.getString("nonce"))
+        assertEquals(nonce(now), answered.getString("nonce"))
     }
 
     @Test
@@ -121,8 +123,6 @@ class EditAttachmentsTest {
 
     @Test
     fun `takes no message from a link copied long after the Edit Message tap`() {
-        var now = 0L
-        EditedMessage.clock = { now }
         tapEdit()
         now += 2_000
         copyLink(link("2001"))
@@ -144,8 +144,6 @@ class EditAttachmentsTest {
 
     @Test
     fun `hides the banner Discord shows for the link it copied and no other`() {
-        var now = 0L
-        EditedMessage.clock = { now }
         assertFalse(bannerHidden(50))
 
         startEditing("2001")
@@ -156,8 +154,6 @@ class EditAttachmentsTest {
 
     @Test
     fun `keeps the copied link's banner hidden while it shows, and no longer`() {
-        var now = 0L
-        EditedMessage.clock = { now }
         startEditing("2001")
         assertTrue(bannerHidden(51))
         // Discord redraws the banner about 3 s later to dismiss it.
@@ -195,24 +191,70 @@ class EditAttachmentsTest {
     }
 
     @Test
-    fun `lets the send through when it is too late or carries text`() {
-        startEditing("2001")
-        messageBox(editing = true, waitingFiles = 1)
-        var now = 0L
-        EditedMessage.clock = { now }
-        fire(send(), "press")
+    fun `lets the send through when a draft went out with it`() {
+        saveAndLetPatchSend()
 
         assertTrue(sendFiles(content = "a caption").first)
-
-        save()
-        now += 121_000L
-        assertTrue(sendFiles(content = "").first)
         assertEquals(emptyList(), requests)
     }
 
     @Test
+    fun `adds files whose upload takes minutes while the user sends and edits other messages`() {
+        saveAndLetPatchSend()
+        val pressedAt = now
+
+        now += 60_000
+        messageBox(editing = false, waitingFiles = 1)
+        fire(send(), "press")
+        assertTrue(sendFiles(content = "").first, "The user's own files are a new message")
+        now += 60_000
+        messageBox(editing = false, waitingFiles = 1, photoGrid = true)
+        fire(Views.all(view { accessibilityId("mk-send-fab") }).single(), "press")
+        now += 60_000
+        startEditing("2002")
+        assertEquals(emptyList(), requests)
+
+        assertFalse(sendFiles(content = "", pressedAt = pressedAt).first)
+        assertEquals("PATCH" to "$MESSAGES/2001", requests.last().let { it.method to it.url })
+    }
+
+    @Test
+    fun `adds each of several uploads to its own message in whatever order they are done`() {
+        val pressedAt = listOf("2001", "2002", "2003").associateWith { id ->
+            now += 20_000
+            startEditing(id)
+            messageBox(editing = true, waitingFiles = 1)
+            fire(send(), "press")
+            messageBox(editing = false, waitingFiles = 1)
+            runNextTask()
+            now
+        }
+        // The middle one first, so neither the oldest nor the newest press will do.
+        val done = listOf("2002", "2003", "2001")
+        done.forEach { id ->
+            messageOnServer = """{"id":"$id","attachments":[]}"""
+            assertFalse(sendFiles(content = "", pressedAt = pressedAt.getValue(id)).first)
+        }
+        assertEquals(done.map { "$MESSAGES/$it" }, requests.filter { it.method == "PATCH" }.map { it.url })
+    }
+
+    @Test
+    fun `adds the files on a retry of a failed send, and only once`() {
+        saveAndLetPatchSend()
+        val pressedAt = now
+        patchStatus = 500
+        assertEquals(502, assertNotNull(sendFiles(content = "").second).status)
+
+        now += 30_000
+        patchStatus = 200
+        assertFalse(sendFiles(content = "", pressedAt = pressedAt).first)
+        assertEquals(listOf("GET", "PATCH", "GET", "PATCH"), requests.map { it.method })
+        assertTrue(sendFiles(content = "", pressedAt = pressedAt).first)
+    }
+
+    @Test
     fun `fails the send instead of posting the files when the message is gone`() {
-        save()
+        saveAndLetPatchSend()
         messageOnServer = """{"id":"2002","attachments":[]}"""
 
         val (forwarded, reply) = sendFiles(content = "")
@@ -224,7 +266,7 @@ class EditAttachmentsTest {
 
     @Test
     fun `fails the send instead of posting the files when Discord rejects the edit`() {
-        save()
+        saveAndLetPatchSend()
         patchStatus = 400
 
         val (forwarded, reply) = sendFiles(content = "")
@@ -294,6 +336,7 @@ class EditAttachmentsTest {
     @Test
     fun `leaves a later send of the user's alone when the patch's own send never came`() {
         saveAndLetPatchSend()
+        now += 5_000
         // The user cancels the upload, so the send the patch pressed never comes. Then they send a new file.
         messageBox(editing = false, waitingFiles = 1)
         fire(send(), "press")
@@ -305,21 +348,12 @@ class EditAttachmentsTest {
     @Test
     fun `leaves a later send from the photo grid alone when the patch's own send never came`() {
         saveAndLetPatchSend()
+        now += 5_000
         messageBox(editing = false, waitingFiles = 1, photoGrid = true)
         fire(Views.all(view { accessibilityId("mk-send-fab") }).single(), "press")
 
         assertTrue(sendFiles(content = "").first)
         assertEquals(emptyList(), requests)
-    }
-
-    @Test
-    fun `takes over only a send in the edited message's channel`() {
-        saveAndLetPatchSend()
-
-        assertTrue(sendFiles(content = "", channel = "600").first)
-        assertEquals(emptyList(), requests)
-        assertFalse(sendFiles(content = "").first)
-        assertEquals(listOf("GET", "PATCH"), requests.map { it.method })
     }
 
     @Test
@@ -333,7 +367,7 @@ class EditAttachmentsTest {
         val posted = JSONObject(requests[1].payload.decodeToString())
         assertEquals("up/new.jpg", posted.getJSONArray("attachments").getJSONObject(0).getString("uploaded_filename"))
         assertEquals(200, assertNotNull(reply).status)
-        assertEquals("nonce-1", JSONObject(reply.payload.decodeToString()).getString("nonce"))
+        assertEquals(nonce(now), JSONObject(reply.payload.decodeToString()).getString("nonce"))
     }
 
     @Test
@@ -348,6 +382,20 @@ class EditAttachmentsTest {
         assertEquals(listOf("90", "0", "92"), patchedIds())
         assertEquals(200, assertNotNull(reply).status)
         assertEquals(emptyList(), clipboard)
+    }
+
+    @Test
+    fun `replaces a file whose upload takes minutes while the user sends another`() {
+        longPressFile(files = 1, pressed = 0)
+        replaceAndPick()
+        stageAndLetPatchSend()
+        val pressedAt = now
+        now += 300_000
+        messageBox(editing = false, waitingFiles = 1)
+        fire(send(), "press")
+        assertTrue(sendFiles(content = "").first)
+        assertFalse(sendFiles(content = "", pressedAt = pressedAt).first)
+        assertEquals(listOf("0"), patchedIds())
     }
 
     @Test
@@ -384,8 +432,6 @@ class EditAttachmentsTest {
 
     @Test
     fun `leaves a later pick alone when Discord's picker never opened`() {
-        var now = 1_000_000L
-        EditedMessage.clock = { now }
         longPressFile(files = 1, pressed = 0)
         pressReplace()
         copyLink(link("2001"))
@@ -460,8 +506,6 @@ class EditAttachmentsTest {
     @Test
     fun `leaves a pick of the user's own alone when Discord never opened the patch's`() {
         longPressFile(files = 1, pressed = 0)
-        var now = 1_000_000L
-        EditedMessage.clock = { now }
         pressReplace()
         copyLink(link("2001"))
         now += 5_000
@@ -506,7 +550,7 @@ class EditAttachmentsTest {
     /**
      * Long-presses the photo at position [pressed] of message 2001, or its row when null, in a chat that shows [files]
      * of its files, then draws the action sheet. The views are as Discord 358.15 drew them on a phone: the pressed view
-     * has no id, holds the image a level down, and only its row is known by name.
+     * has no id, holds the image two levels down, and only its row is known by name.
      */
     private fun longPressFile(
         files: Int,
@@ -708,21 +752,21 @@ class EditAttachmentsTest {
 
     /**
      * Discord's send of the waiting files, with the server answering each request the patch makes. Returns whether
-     * the send went on to Discord's server, and the answer Discord got back.
+     * the send went on to Discord's server, and the answer Discord got back. The send's nonce holds when its Send was
+     * pressed, however long the upload took.
      */
-    private fun sendFiles(content: String, replyTo: String? = null, channel: String = "500"): Pair<Boolean, Http?> {
+    private fun sendFiles(content: String, replyTo: String? = null, pressedAt: Long = now): Pair<Boolean, Http?> {
         val frames = ArrayDeque<ByteArray>()
         val body = JSONObject()
             .put("content", content)
-            .put("nonce", "nonce-1")
+            .put("nonce", nonce(pressedAt))
             .put("attachments", JSONArray().put(JSONObject("""{"id":"0","filename":"new.jpg","uploaded_filename":"up/new.jpg"}""")))
         if (replyTo != null) body.put("message_reference", JSONObject().put("message_id", replyTo))
-        val url = "https://discord.com/api/v9/channels/$channel/messages"
-        val send = Networking.Request(SEND_ID, "POST", url, listOf("Authorization" to "token"), payload = body.toString().toByteArray())
+        val send = Networking.Request(SEND_ID, "POST", MESSAGES, listOf("Authorization" to "token"), payload = body.toString().toByteArray())
         val call = FakeDiscord.phoenixCall(Networking.Request, send)
         Phoenix.connect(enqueue = { frames += it }, call = { frame -> requests += OwnCalls.request(frame) })
+        var answered = requests.size
         val forwarded = Host.invoke(call) != null
-        var answered = 0
         while (true) {
             val frame = frames.removeFirstOrNull()
             if (frame != null) {
@@ -736,6 +780,9 @@ class EditAttachmentsTest {
         }
         return forwarded to answers.lastOrNull { it.id == SEND_ID }
     }
+
+    /** Discord's nonce for a send pressed at [time]: an id that starts with its time since 2015. */
+    private fun nonce(time: Long) = ((time - 1_420_070_400_000L) shl 22 or 5).toString()
 
     private fun runNextTask() = tasks.removeFirst().invoke()
 
