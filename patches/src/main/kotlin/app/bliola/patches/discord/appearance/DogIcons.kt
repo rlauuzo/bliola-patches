@@ -30,10 +30,10 @@ private object LauncherEntryFingerprint : Fingerprint(
 /** The dog version of the icon that [entry] shows, on Discord's own [background] unless the icon has Bliola's color. */
 internal class DogIcon(val entry: String, val name: String, val background: String, val foreground: String)
 
+// The artwork's source is .github/assets/bliola-app-icons.svg.
 private fun ownDog(entry: String, name: String, background: String) =
     DogIcon(entry, name, background, "@mipmap/ic_dog_${name}_foreground")
 
-// The artwork's source is .github/assets/bliola-app-icons.svg.
 internal val DOG_ICONS = listOf(
     DogIcon("MainDefault", "default", "@drawable/ic_bliola_launcher_background", WHITE_DOG),
     DogIcon("MainBrandDark", "brand_dark", "@color/brand_dark_background", WHITE_DOG),

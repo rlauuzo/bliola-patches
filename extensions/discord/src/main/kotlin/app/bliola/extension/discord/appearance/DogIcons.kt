@@ -14,15 +14,14 @@ import app.bliola.extension.discord.settings.application
 /** The patch names the launcher entry of a dog icon as Discord's entry with this after it. */
 private const val DOG = "Dog"
 
-/** Every launcher entry of the app, also those Android has turned off. Empty where the dog icons cannot show. */
 @Volatile
 private var entries = emptySet<String>()
 
-private lateinit var dogIcons: Switch
+@Volatile
+private var dogIcons: Switch? = null
 
 // An early feature, as Discord can look up its icon before Phoenix starts.
 fun dogIcons(switch: Switch) {
-    dogIcons = switch
     // The dog icons are adaptive icons, which Android 7 cannot draw.
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
         switch.unavailableReason = { "Needs Android 8." }
@@ -30,16 +29,16 @@ fun dogIcons(switch: Switch) {
         return
     }
     entries = launcherEntries(PackageManager.MATCH_DISABLED_COMPONENTS).toSet()
+    dogIcons = switch
     switch.onChange = ::showChosenIcon
     // Android keeps the shown icon when the app's data is cleared, while the switch goes back to off.
     showChosenIcon()
 }
 
-/** The patch passes every launcher entry Discord names through this, so Discord's icon settings act on the dog icons. */
-fun launcherEntry(entry: String): String =
-    if (entries.isEmpty()) entry else entryToShow(entry, entries, dogIcons.enabled)
+/** The patch passes every launcher entry Phoenix names through this, so its icon settings act on the dog icons. */
+fun launcherEntry(entry: String): String = entryToShow(entry, entries, dogIcons?.enabled == true)
 
-/** The entry of [entries] for the icon of [entry], with the dog when [dogs] and that icon has one. */
+/** The entry to show in place of [entry], which is its dog's when [dogs] and [entries] has one, or else Discord's. */
 internal fun entryToShow(entry: String, entries: Set<String>, dogs: Boolean): String {
     val discord = entry.removeSuffix(DOG)
     val dog = discord + DOG

@@ -8,12 +8,10 @@
     <path id="face" transform="translate(15.6 16.125) scale(.15)" d="M 201 209 C 189.13 209 179.50 220.19 179.50 234 C 179.50 247.81 189.13 259 201 259 C 212.87 259 222.50 247.81 222.50 234 C 222.50 220.19 212.87 209 201 209 Z M 311 209 C 299.13 209 289.50 220.19 289.50 234 C 289.50 247.81 299.13 259 311 259 C 322.87 259 332.50 247.81 332.50 234 C 332.50 220.19 322.87 209 311 209 Z M 256 268 C 240.50 268 229 273 229 282 C 229 292 241.50 302 248.50 303.50 C 248 305.50 247.80 307.50 247.50 310 C 244.50 326.50 226 340 199 342 C 191 343 190 354 199 355 C 228 358 247 345 256 330 C 265 345 284 358 313 355 C 322 354 321 343 313 342 C 286 340 267.50 326.50 264.50 310 C 264.20 307.50 264 305.50 263.50 303.50 C 270.50 302 283 292 283 282 C 283 273 271.50 268 256 268 Z"/>
     <clipPath id="face-clip"><use href="#face"/></clipPath>
 
-    <!-- Brand Inverted -->
-    <filter id="soft" x="-25%" y="-25%" width="150%" height="160%">
+    <filter id="brand-inverted-shadow" x="-25%" y="-25%" width="150%" height="160%">
       <feDropShadow dx="0" dy="1.15" stdDeviation="1.05" flood-color="#000" flood-opacity=".21"/>
     </filter>
 
-    <!-- Matte Dark: soft neumorphic lift matching Discord's #282b32 -->
     <linearGradient id="matte-dark-fill" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#2b2e36"/>
       <stop offset=".5" stop-color="#282b32"/>
@@ -44,7 +42,6 @@
       <feDropShadow dx=".75" dy=".85" stdDeviation=".35" flood-color="#000" flood-opacity=".95"/>
     </filter>
 
-    <!-- Matte Light: silky soft neumorphic lift on #e8e8e8 -->
     <linearGradient id="matte-light-fill" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#efefef"/>
       <stop offset=".55" stop-color="#ebebeb"/>
@@ -75,7 +72,6 @@
       <feDropShadow dx=".75" dy=".85" stdDeviation=".35" flood-color="#000" flood-opacity=".5"/>
     </filter>
 
-    <!-- Cherry Blossom: matches Discord's background sakura illustration -->
     <radialGradient id="sakura-petal" cx="0" cy="0" r="10.2" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#ff69b4"/>
       <stop offset=".28" stop-color="#ff79be"/>
@@ -124,7 +120,6 @@
       </g>
     </g>
 
-    <!-- Galaxy: 80s synthwave chrome with neon aura, crisp metallic bevel & specular star flares -->
     <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#1024bc"/>
       <stop offset=".16" stop-color="#223fe0"/>
@@ -187,12 +182,10 @@
     </g>
   </defs>
 
-  <!-- 1. Brand Inverted -->
   <svg id="brand_inverted" x="0" width="108" height="108">
-    <use href="#dog" fill="#6138ff" filter="url(#soft)"/>
+    <use href="#dog" fill="#6138ff" filter="url(#brand-inverted-shadow)"/>
   </svg>
 
-  <!-- 2. Matte Dark -->
   <svg id="matte_dark" x="108" width="108" height="108">
     <g filter="url(#raised-dark)"><use href="#dog" fill="url(#matte-dark-fill)"/></g>
     <g clip-path="url(#face-clip)">
@@ -201,7 +194,6 @@
     </g>
   </svg>
 
-  <!-- 3. Matte Light -->
   <svg id="matte_light" x="216" width="108" height="108">
     <g filter="url(#raised-light)"><use href="#dog" fill="url(#matte-light-fill)"/></g>
     <g clip-path="url(#face-clip)">
@@ -210,13 +202,11 @@
     </g>
   </svg>
 
-  <!-- 4. Cherry Blossom -->
   <svg id="cherry_blossom" x="324" width="108" height="108">
     <use href="#dog" fill="#fff"/>
     <use href="#flower" transform="translate(71 38) rotate(-11)"/>
   </svg>
 
-  <!-- 5. Galaxy -->
   <svg id="galaxy" x="432" width="108" height="108">
     <g mask="url(#around-face)"><use href="#dog" fill="#4733ff" opacity=".62" filter="url(#galaxy-aura)"/></g>
     <g clip-path="url(#dog-clip)">
