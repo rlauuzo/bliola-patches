@@ -56,6 +56,7 @@ val appearancePatch = phoenixFeaturePatch(
     )
 ) {
     addDogIcons()
+    addNotificationIcons()
 
     LoadImageFingerprint.method.redirectCall(
         LoadImageFingerprint.instructionMatches.last().index,

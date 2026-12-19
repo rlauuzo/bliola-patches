@@ -4,6 +4,7 @@
 
 package app.bliola.extension.discord.appearance
 
+import android.app.Notification
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -43,6 +44,31 @@ internal fun entryToShow(entry: String, entries: Set<String>, dogs: Boolean): St
     val discord = entry.removeSuffix(DOG)
     val dog = discord + DOG
     return if (dogs && dog in entries) dog else discord
+}
+
+/** The patch calls these in place of [Notification.Builder.setSmallIcon], so notifications show the logo of the app icon. */
+fun setSmallIcon(builder: Notification.Builder, icon: Int): Notification.Builder = builder.setSmallIcon(notificationIcon(icon))
+
+fun setSmallIcon(builder: Notification.Builder, icon: Int, level: Int): Notification.Builder =
+    builder.setSmallIcon(notificationIcon(icon), level)
+
+private fun notificationIcon(icon: Int): Int {
+    // Discord sets no resource before it sets an icon it has drawn itself.
+    if (icon == 0) return icon
+    val prefix = launcherEntries(0).firstOrNull()?.let(::notificationPrefix) ?: return icon
+    val resources = application.resources
+    val name = prefix + resources.getResourceEntryName(icon)
+    return resources.getIdentifier(name, "drawable", resources.getResourcePackageName(icon)).takeIf { it != 0 } ?: icon
+}
+
+/**
+ * What the patch puts before the name of a notification icon for the version with the logo of [entry]. Null for the
+ * default icon, as Use Bliola icons gives that one and the notification icons the same logo.
+ */
+internal fun notificationPrefix(entry: String): String? = when {
+    entry.endsWith(DOG) -> "dog_"
+    entry.endsWith(".MainDefault") -> null
+    else -> "discord_"
 }
 
 private fun showChosenIcon() = launcherEntries(0).forEach { shown ->

@@ -27,4 +27,12 @@ class DogIconsTest {
     fun `keeps Discord's icon when it has no dog`() {
         assertEquals("main.MainPastel", shown("main.MainPastel", dogs = true))
     }
+
+    // Use Bliola icons also puts the dog on the notification icons, which only the default icon should keep.
+    @Test
+    fun `gives notifications the logo of the app icon`() {
+        assertEquals("dog_", notificationPrefix("main.MainGalaxyDog"))
+        assertEquals("discord_", notificationPrefix("main.MainGalaxy"))
+        assertEquals(null, notificationPrefix("main.MainDefault"))
+    }
 }
