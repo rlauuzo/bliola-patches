@@ -1,3 +1,5 @@
+## [1.0.0-dev.38](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.37...v1.0.0-dev.38) (2026-12-19)
+
 ## [1.0.0-dev.37](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.36...v1.0.0-dev.37) (2026-12-19)
 
 ### 🐛 Bug Fixes
