@@ -1,3 +1,9 @@
+## [1.0.0-dev.39](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.38...v1.0.0-dev.39) (2026-12-19)
+
+### ✨ New Features
+
+* **Discord:** Offer Discord's favorites star for videos ([#63](https://github.com/rlauuzo/bliola-patches/issues/63)) ([f94f056](https://github.com/rlauuzo/bliola-patches/commit/f94f05628b9d5c7d724c1457a5af2499597ca8b8))
+
 ## [1.0.0-dev.38](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.37...v1.0.0-dev.38) (2026-12-19)
 
 ## [1.0.0-dev.37](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.36...v1.0.0-dev.37) (2026-12-19)

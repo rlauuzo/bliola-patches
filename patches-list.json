@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file. If you are not using semantic release, then on every release regenerate this file by running \"./gradlew generatePatchesList\" and commit patches-list.json with patches-bundle.json",
-  "version": "1.0.0-dev.38",
+  "version": "1.0.0-dev.39",
   "patches": [
     {
       "name": "Always use Phoenix",
@@ -167,8 +167,8 @@
       "options": []
     },
     {
-      "name": "Favorite any image",
-      "description": "Shows Discord's GIF favorites star for every uploaded image in the media viewer. Discord then treats these images as animated, and this is experimental.",
+      "name": "Favorite any media",
+      "description": "Shows Discord's GIF favorites star for every image and video in the media viewer, not only for GIFs. A favorite video shows as a still in the GIF picker.",
       "default": false,
       "category": null,
       "compatiblePackages": [
