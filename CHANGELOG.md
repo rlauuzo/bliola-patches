@@ -1,3 +1,9 @@
+## [1.0.0-dev.34](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.33...v1.0.0-dev.34) (2026-12-19)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Match the small notification icon to the app icon ([#57](https://github.com/rlauuzo/bliola-patches/issues/57)) ([05fb5f6](https://github.com/rlauuzo/bliola-patches/commit/05fb5f6f05d56f6b15e6f82dc71ca03a6c92ab9d))
+
 ## [1.0.0-dev.33](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.32...v1.0.0-dev.33) (2026-12-19)
 
 ### ✨ New Features
