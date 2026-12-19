@@ -27,7 +27,7 @@
 package app.bliola.patches.discord.misc.updates
 
 import app.bliola.patches.discord.misc.phoenix.EXTENSION_PACKAGE
-import app.bliola.patches.discord.misc.phoenix.phoenixBridgePatch
+import app.bliola.patches.discord.misc.phoenix.extensionPatch
 import app.bliola.patches.discord.shared.Constants.COMPATIBILITY_DISCORD
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionFilter
@@ -59,7 +59,7 @@ val disablePlayStoreUpdatesPatch = patch(
 ) {
     compatibleWith(COMPATIBILITY_DISCORD)
 
-    dependsOn(phoenixBridgePatch)
+    dependsOn(extensionPatch)
 
     execute {
         resourceXml("AndroidManifest.xml").use { manifest ->
@@ -80,11 +80,11 @@ val disablePlayStoreUpdatesPatch = patch(
         }
 
         readsOutsideExtension(
-            methodCall(opcode = Opcode.INVOKE_VIRTUAL, smali = "$PACKAGE_INFO->getLongVersionCode()J")
+            methodCall(smali = "$PACKAGE_INFO->getLongVersionCode()J")
         ).matchAllMethodIndicesForEach { index ->
             val packageInfo = getInstruction(index).registersUsed.single()
 
-            replaceInstruction(index, "invoke-static { v$packageInfo }, $VERSION_CODE->getLong($PACKAGE_INFO)J")
+            replaceInstruction(index, "invoke-static/range { v$packageInfo .. v$packageInfo }, $VERSION_CODE->getLong($PACKAGE_INFO)J")
         }
     }
 }

@@ -34,7 +34,9 @@ val clonePatch = patch(
         title = "App name",
         description = "The name of the clone on the home screen.",
         required = true
-    )
+    ) {
+        !it.isNullOrBlank()
+    }
 
     execute {
         resourceXml("AndroidManifest.xml").use { manifest ->
