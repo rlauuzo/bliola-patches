@@ -11,7 +11,6 @@ import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.resourceFile
-import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.matchAllMethodIndicesForEach
 import app.morphe.util.ResourceGroup
 import app.morphe.util.asSequence
@@ -19,7 +18,6 @@ import app.morphe.util.copyResources
 import app.morphe.util.inputStreamFromBundledResource
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
-import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import org.w3c.dom.Document
 import org.w3c.dom.Element
 
@@ -110,13 +108,15 @@ internal fun addNotificationIcons() {
         }
     }
 
-    Fingerprint(
-        filters = listOf(methodCall(definingClass = "Landroid/app/Notification\$Builder;", name = "setSmallIcon")),
-        // The extension makes the real calls.
-        custom = { _, classDef -> !classDef.type.startsWith(EXTENSION_PACKAGE) }
-    ).matchAllMethodIndicesForEach { index ->
-        val takesResource = getInstruction(index).getReference<MethodReference>()!!.parameterTypes.first() == "I"
-        if (takesResource) redirectCall(index, DOG_ICONS_CLASS)
+    // One fingerprint each, so a Discord upgrade that drops either call fails to patch.
+    listOf(listOf("I"), listOf("I", "I")).forEach { parameters ->
+        Fingerprint(
+            filters = listOf(
+                methodCall(definingClass = "Landroid/app/Notification\$Builder;", name = "setSmallIcon", parameters = parameters)
+            ),
+            // The extension makes the real calls.
+            custom = { _, classDef -> !classDef.type.startsWith(EXTENSION_PACKAGE) }
+        ).matchAllMethodIndicesForEach { index -> redirectCall(index, DOG_ICONS_CLASS) }
     }
 }
 
