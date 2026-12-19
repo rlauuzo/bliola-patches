@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file. If you are not using semantic release, then on every release regenerate this file by running \"./gradlew generatePatchesList\" and commit patches-list.json with patches-bundle.json",
-  "version": "1.0.0-dev.34",
+  "version": "1.0.0-dev.35",
   "patches": [
     {
       "name": "Always use Phoenix",
@@ -63,6 +63,83 @@
     {
       "name": "Calls",
       "description": "Adds switches in the Bliola menu to stay in DM calls nobody joins and to talk through your phone's microphone while Bluetooth headphones play in media quality.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.discord",
+          "name": "Discord",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#5865F2",
+          "signatures": [
+            "3c39d23cf9367849a5c699395647fe0e5bfea5a1f1f40d8c717ddc70f8bfa113"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "358.15 - Stable",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Clone",
+      "description": "Changes the package name and the app name, so the patched app installs alongside Discord. Purchases and linking a Samsung account may not work in the clone.",
+      "default": false,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.discord",
+          "name": "Discord",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#5865F2",
+          "signatures": [
+            "3c39d23cf9367849a5c699395647fe0e5bfea5a1f1f40d8c717ddc70f8bfa113"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "358.15 - Stable",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": [
+        {
+          "key": "packageName",
+          "title": "Package name",
+          "description": "The package name of the clone. Each clone on a phone needs its own.",
+          "required": true,
+          "type": "kotlin.String",
+          "default": "com.discord.bliola",
+          "values": null
+        },
+        {
+          "key": "appName",
+          "title": "App name",
+          "description": "The name of the clone on the home screen.",
+          "required": true,
+          "type": "kotlin.String",
+          "default": "Bliola",
+          "values": null
+        }
+      ]
+    },
+    {
+      "name": "Disable Play Store updates",
+      "description": "Keeps the Play Store from offering updates, and lets you install an older version of Discord over a newer one. To go back to an app without this patch, uninstall this one first.",
       "default": true,
       "category": null,
       "compatiblePackages": [

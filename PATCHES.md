@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v1.0.0-dev.34** (`dev`) · **21 patches** across **1 app** · back to [README](README.md)
+> Generated from `patches-list.json` — **v1.0.0-dev.35** (`dev`) · **23 patches** across **1 app** · back to [README](README.md)
 
 ---
 
@@ -13,6 +13,8 @@
 | **Always use Phoenix** | Always starts Phoenix, Discord's new native client, including on accounts without access to it. This patch requires an arm64-v8a device. |
 | **Appearance** | Adds switches in the Bliola menu to show your phone's own emoji and to put the Bliola dog on seven of Discord's app icons. Before you patch again without this patch, turn the dog icons off, or Discord loses its launcher icon. |
 | **Calls** | Adds switches in the Bliola menu to stay in DM calls nobody joins and to talk through your phone's microphone while Bluetooth headphones play in media quality. |
+| **Clone** | Changes the package name and the app name, so the patched app installs alongside Discord. Purchases and linking a Samsung account may not work in the clone.<br><sub>Options: Package name, App name</sub> |
+| **Disable Play Store updates** | Keeps the Play Store from offering updates, and lets you install an older version of Discord over a newer one. To go back to an app without this patch, uninstall this one first. |
 | **Favorite any image** | Shows Discord's GIF favorites star for every uploaded image in the media viewer. Discord then treats these images as animated, and this is experimental. |
 | **Fix sharing with Phoenix** | Loads your channels when you share to Discord, and opens the one you shared to. Discord's share page does not use Phoenix, so this keeps a second copy of your login in the app's private storage until you log out. |
 | **Hide Phoenix switches** | Hides the settings that switch back to the old app, as they do nothing with Always use Phoenix. |

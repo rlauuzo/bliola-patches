@@ -1,3 +1,9 @@
+## [1.0.0-dev.35](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.34...v1.0.0-dev.35) (2026-12-19)
+
+### ✨ New Features
+
+* **Discord:** Add `Clone` and `Disable Play Store updates` ([#58](https://github.com/rlauuzo/bliola-patches/issues/58)) ([b09542b](https://github.com/rlauuzo/bliola-patches/commit/b09542bf3930f2a5cf62673b9f47731f2795bc4f))
+
 ## [1.0.0-dev.34](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.33...v1.0.0-dev.34) (2026-12-19)
 
 ### 🐛 Bug Fixes
