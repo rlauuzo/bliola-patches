@@ -20,7 +20,6 @@ val tweakChatPatch = phoenixFeaturePatch(
             label = "Colored names",
             description = "Colors mentions with the member's role color.",
             feature = "chat/ColoredNames;->coloredNames",
-            default = false,
             applies = Applies.AFTER_RESTART
         ),
         SwitchedFeature(
@@ -48,7 +47,6 @@ val tweakChatPatch = phoenixFeaturePatch(
             label = "Draft preview",
             description = "Shows your draft as a message only you can see when you long-press Send.",
             feature = "chat/DraftPreview;->draftPreview",
-            default = false,
             applies = Applies.AT_ONCE
         ),
         SwitchedFeature(
@@ -75,14 +73,12 @@ val tweakChatPatch = phoenixFeaturePatch(
             label = "Jump to first message",
             description = "Adds a button above Jump To Present that jumps to the first message of a chat.",
             feature = "chat/JumpToFirstMessage;->jumpToFirstMessage",
-            default = false,
             applies = Applies.AT_ONCE
         ),
         SwitchedFeature(
             label = "Moderator badges",
             description = "Marks the owner, admins and moderators next to their names in chat.",
             feature = "chat/ModeratorBadges;->moderatorBadges",
-            default = false,
             applies = Applies.AFTER_RESTART
         ),
         SwitchedFeature(
