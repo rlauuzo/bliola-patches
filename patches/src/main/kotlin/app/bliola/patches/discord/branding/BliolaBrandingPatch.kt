@@ -70,12 +70,13 @@ internal val BRANDING_RESOURCES = listOf(
 
 val useBliolaIconsPatch = patch(
     name = "Use Bliola icons",
-    description = "Replaces Discord's app icon, splash screen, and notification icons with the Bliola dog.",
+    description = "Replaces Discord's default app icon, splash screen, and notification icons with the Bliola dog.",
     default = false
 ) {
     compatibleWith(COMPATIBILITY_DISCORD)
 
-    execute {
+    // Appearance first keeps a copy of Discord's own notification icons.
+    finalize {
         copyResources(BRANDING_RESOURCE_DIR, *BRANDING_RESOURCES.toTypedArray())
     }
 }

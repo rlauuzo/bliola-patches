@@ -3,21 +3,36 @@
 package app.bliola.patches.discord.appearance
 
 import app.bliola.patches.discord.misc.phoenix.EXTENSION_PACKAGE
+import app.bliola.patches.discord.misc.phoenix.redirectCall
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.resourceFile
+import app.morphe.patcher.util.getReference
+import app.morphe.patcher.util.matchAllMethodIndicesForEach
 import app.morphe.util.ResourceGroup
 import app.morphe.util.asSequence
 import app.morphe.util.copyResources
+import app.morphe.util.inputStreamFromBundledResource
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import org.w3c.dom.Document
 import org.w3c.dom.Element
 
+private const val DOG_ICONS_CLASS = "${EXTENSION_PACKAGE}appearance/DogIcons;"
 private const val WHITE_DOG = "@drawable/ic_bliola_launcher_foreground"
+
+/** The notification icons that show a logo. */
+private val NOTIFICATION_ICONS = listOf(
+    "ic_notification_24dp.xml",
+    "ic_notification_call_24dp.xml",
+    "ic_notification_friends_24dp.xml",
+    "ic_notification_message_24dp.xml"
+)
 
 /** The full name of the launcher entry that shows an app icon, given the end of its name. */
 private object LauncherEntryFingerprint : Fingerprint(
@@ -79,10 +94,29 @@ internal fun addDogIcons() {
         addInstructions(
             index,
             """
-                invoke-static { v$entry }, ${EXTENSION_PACKAGE}appearance/DogIcons;->launcherEntry(Ljava/lang/String;)Ljava/lang/String;
+                invoke-static { v$entry }, $DOG_ICONS_CLASS->launcherEntry(Ljava/lang/String;)Ljava/lang/String;
                 move-result-object v$entry
             """
         )
+    }
+}
+
+/** Adds each of the [NOTIFICATION_ICONS] with either logo, and lets the extension's `DogIcons` choose by the app icon. */
+internal fun addNotificationIcons() {
+    NOTIFICATION_ICONS.forEach { icon ->
+        resourceFile("res/drawable/$icon").copyTo(resourceFile("res/drawable/discord_$icon", copy = false))
+        resourceFile("res/drawable/dog_$icon", copy = false).outputStream().use { dog ->
+            inputStreamFromBundledResource("branding", "drawable/$icon")!!.use { it.copyTo(dog) }
+        }
+    }
+
+    Fingerprint(
+        filters = listOf(methodCall(definingClass = "Landroid/app/Notification\$Builder;", name = "setSmallIcon")),
+        // The extension makes the real calls.
+        custom = { _, classDef -> !classDef.type.startsWith(EXTENSION_PACKAGE) }
+    ).matchAllMethodIndicesForEach { index ->
+        val takesResource = getInstruction(index).getReference<MethodReference>()!!.parameterTypes.first() == "I"
+        if (takesResource) redirectCall(index, DOG_ICONS_CLASS)
     }
 }
 
