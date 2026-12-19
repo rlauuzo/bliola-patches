@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v1.0.0-dev.32** (`dev`) · **21 patches** across **1 app** · back to [README](README.md)
+> Generated from `patches-list.json` — **v1.0.0-dev.33** (`dev`) · **21 patches** across **1 app** · back to [README](README.md)
 
 ---
 
@@ -11,7 +11,7 @@
 | Patch | Details |
 |---|---|
 | **Always use Phoenix** | Always starts Phoenix, Discord's new native client, including on accounts without access to it. This patch requires an arm64-v8a device. |
-| **Appearance** | Adds a switch in the Bliola menu to show your phone's own emoji. |
+| **Appearance** | Adds switches in the Bliola menu to show your phone's own emoji and to put the Bliola dog on seven of Discord's app icons. Before you patch again without this patch, turn the dog icons off, or Discord loses its launcher icon. |
 | **Calls** | Adds switches in the Bliola menu to stay in DM calls nobody joins and to talk through your phone's microphone while Bluetooth headphones play in media quality. |
 | **Favorite any image** | Shows Discord's GIF favorites star for every uploaded image in the media viewer. Discord then treats these images as animated, and this is experimental. |
 | **Fix sharing with Phoenix** | Loads your channels when you share to Discord, and opens the one you shared to. Discord's share page does not use Phoenix, so this keeps a second copy of your login in the app's private storage until you log out. |

@@ -1,3 +1,10 @@
+## [1.0.0-dev.33](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.32...v1.0.0-dev.33) (2026-12-19)
+
+### ✨ New Features
+
+* **Discord:** Add Dog icons to `Appearance` ([#55](https://github.com/rlauuzo/bliola-patches/issues/55)) ([d26807a](https://github.com/rlauuzo/bliola-patches/commit/d26807a022735cd8975d410a5050e34431b9e9fa))
+* **Discord:** Turn on four `Tweak chat` switches by default ([#56](https://github.com/rlauuzo/bliola-patches/issues/56)) ([12b32a4](https://github.com/rlauuzo/bliola-patches/commit/12b32a440a5911deb41f790d1b1c7b601dd5c285))
+
 ## [1.0.0-dev.32](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.31...v1.0.0-dev.32) (2026-12-18)
 
 ### ✨ New Features
