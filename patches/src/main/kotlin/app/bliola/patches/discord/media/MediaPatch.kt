@@ -54,24 +54,3 @@ val mediaPatch = phoenixFeaturePatch(
         )
     )
 )
-
-private const val FAVORITE_IMAGE_DESCRIPTION =
-    "Shows Discord's GIF favorites star for every uploaded image in the media viewer. Discord then treats these " +
-            "images as animated, and this is experimental."
-
-val favoriteImagePatch = phoenixFeaturePatch(
-    name = "Favorite any image",
-    description = FAVORITE_IMAGE_DESCRIPTION,
-    group = "Media",
-    // Opt-in at patch time; once included, its menu switch starts on.
-    default = false,
-    features = listOf(
-        SwitchedFeature(
-            label = "Favorite any image",
-            description = FAVORITE_IMAGE_DESCRIPTION,
-            feature = "media/Media;->favoriteAnyMedia",
-            default = true,
-            applies = Applies.AT_ONCE
-        )
-    )
-)
