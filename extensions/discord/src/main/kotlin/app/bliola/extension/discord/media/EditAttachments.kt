@@ -161,6 +161,9 @@ internal object EditedMessage {
     /** A send the patch pressed [at] this time. Its upload may take minutes, while the user sends and edits other messages. */
     private class Pressed(val files: Armed, val at: Long)
 
+    /** The banner for the link the patch copied, hidden [until] then. Its [node] is null until Discord draws it. */
+    private class CopiedBanner(val node: Int?, val until: Long)
+
     private val timer = Executors.newSingleThreadScheduledExecutor { runnable ->
         Thread(runnable, "bliola-edit-attachments").apply { isDaemon = true }
     }
@@ -176,14 +179,7 @@ internal object EditedMessage {
     private var picking: Picking? = null
 
     @Volatile
-    private var copiedBanner: Int? = null
-
-    // Node ids start over when Discord re-creates its guest, so the copied banner's id is only its own this long.
-    @Volatile
-    private var copiedBannerUntil = 0L
-
-    @Volatile
-    private var bannerDueUntil: Long? = null
+    private var copiedBanner: CopiedBanner? = null
 
     // The timer thread clears it while Discord's thread may arm a newer edit.
     private val armed = AtomicReference<Armed?>()
@@ -254,19 +250,17 @@ internal object EditedMessage {
         val (channelId, messageId) = link.destructured
         val edited = Edited(channelId, messageId)
         if (pressed.file == null) editing = edited else pickReplacement(edited, pressed.file)
-        copiedBanner = null
-        bannerDueUntil = clock() + ANSWER_WITHIN_MS
+        copiedBanner = CopiedBanner(null, clock() + ANSWER_WITHIN_MS)
         return false
     }
 
     /** Whether the banner [node] is the one Discord shows for the link the patch copied. */
     fun hidesBanner(node: Int): Boolean {
-        if (node == copiedBanner && clock() <= copiedBannerUntil) return true
-        val due = bannerDueUntil ?: return false
-        if (clock() > due) return false
-        copiedBanner = node
-        copiedBannerUntil = clock() + BANNER_SHOWS_MS
-        bannerDueUntil = null
+        val banner = copiedBanner ?: return false
+        if (clock() > banner.until) return false
+        if (banner.node != null) return banner.node == node
+        // Node ids start over when Discord re-creates its guest, so the id is only this banner's while it shows.
+        copiedBanner = CopiedBanner(node, clock() + BANNER_SHOWS_MS)
         return true
     }
 
@@ -331,8 +325,8 @@ internal object EditedMessage {
                     val attachments = message.attachments.flatMap { kept ->
                         if (kept.id == replaced?.id) added else listOf(JSONObject().put("id", kept.id))
                     } + if (replaced == null) added else emptyList()
-                    val body = JSONObject().put("attachments", JSONArray(attachments))
-                    Rest.send(EditMessage, EditMessage.Body(body), channelId, messageId)
+                    val edit = JSONObject().put("attachments", JSONArray(attachments))
+                    Rest.send(EditMessage, EditMessage.Body(edit), channelId, messageId)
                 }
             }
             .whenComplete { sent, error ->
@@ -354,7 +348,6 @@ internal object EditedMessage {
         endEdit()
         sending.clear()
         copiedBanner = null
-        bannerDueUntil = null
         clock = System::currentTimeMillis
         schedule = ::onTimer
         tell = ::toast

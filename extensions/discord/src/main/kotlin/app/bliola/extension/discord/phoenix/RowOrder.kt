@@ -21,8 +21,8 @@ internal object RowOrder {
 
     /** Adds the order to the rendered [ops], until the copies are gone. */
     fun apply(ops: ByteArray): ByteArray {
-        val (after, ids) = move?.let { it.after to it.copies } ?: return ops
-        val copies = ids.flatMap { id -> Views.all(view { accessibilityId(id) }) }
+        val wanted = move ?: return ops
+        val copies = wanted.copies.flatMap { id -> Views.all(view { accessibilityId(id) }) }
         val list = copies.firstOrNull()?.parent
         if (list == null) {
             move = null
@@ -30,7 +30,7 @@ internal object RowOrder {
         }
         val moved = copies.map { it.id }
         val others = list.children.map { it.id } - moved.toSet()
-        val at = others.indexOf(after) + 1
+        val at = others.indexOf(wanted.after) + 1
         if (at == 0) return ops
         // The later of two child lists for one view wins, as it does for phoenix-runtime's own.
         return ops + ViewOrder.children(list.id, others.take(at) + moved + others.drop(at))
