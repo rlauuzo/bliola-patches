@@ -14,6 +14,8 @@ Bliola is licensed under the GNU Affero General Public License, version 3 or lat
   (https://creativecommons.org/licenses/by-sa/4.0/).
 - Features ported from https://git.reseam.app/reseam/patches, in the files that name Reseam contributors.
   Copyright (C) 2026 Reseam contributors, licensed under AGPL-3.0-or-later.
+- Disable Play Store updates from https://github.com/MorpheApp/morphe-patches, in the files that name Morphe,
+  licensed under the GNU General Public License, version 3, with the terms of the Morphe NOTICE below.
 
 
 Morphe NOTICE

@@ -28,12 +28,17 @@ internal fun guestRuntimeMethod(name: String) = Fingerprint(definingClass = GUES
 internal fun runtimeNames() = object {}.javaClass.getResource("/META-INF/phoenix/host-names.txt")!!
     .readText().lines().filter(String::isNotEmpty)
 
+/** Adds the extension to the app. A patch that needs nothing of Phoenix can depend on this alone. */
+internal val extensionPatch = patch {
+    compatibleWith(COMPATIBILITY_DISCORD)
+
+    extendWith("extensions/discord.mpe")
+}
+
 internal val phoenixBridgePatch = patch {
     compatibleWith(COMPATIBILITY_DISCORD)
 
-    dependsOn(alwaysUsePhoenixPatch)
-
-    extendWith("extensions/discord.mpe")
+    dependsOn(alwaysUsePhoenixPatch, extensionPatch)
 
     execute {
         val bridgeNames = BridgeNamesFingerprint.method.implementation!!.instructions
