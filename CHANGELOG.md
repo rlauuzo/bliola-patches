@@ -1,3 +1,9 @@
+## [1.0.0-dev.37](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.36...v1.0.0-dev.37) (2026-12-19)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Clarify the `Tweak chat` description and simplify banner tracking ([#60](https://github.com/rlauuzo/bliola-patches/issues/60)) ([bfd3614](https://github.com/rlauuzo/bliola-patches/commit/bfd3614ba3576c224b843d0985a1af87b8cc4547))
+
 ## [1.0.0-dev.36](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.35...v1.0.0-dev.36) (2026-12-19)
 
 ### ✨ New Features
