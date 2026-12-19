@@ -6,14 +6,14 @@ and videos, and block analytics.
 
 The name joins *blu* and *viola*, Italian for blurple. This project is not affiliated with Discord, Morphe or Reseam.
 
-### Before you start
+## Before you start
 
 - You need an arm64-v8a phone for every patch except `Clone`, `Disable Play Store updates` and `Use Bliola icons`.
 - You need an APKM file of the Discord version in the table below.
 - [Discord's policy](https://discord.com/safety/platform-manipulation-policy-explainer) does not allow modified clients.
   Discord may act against your account if you use Bliola.
 
-### How to use these patches
+## How to use these patches
 
 Click the button below, or add this URL to Morphe Manager: https://github.com/rlauuzo/bliola-patches
 
@@ -21,7 +21,8 @@ Click the button below, or add this URL to Morphe Manager: https://github.com/rl
   <img src=".github/assets/add-to-morphe.svg" alt="Add to Morphe" height="48">
 </a>
 
-Most features have a switch. To find them, open your profile in Discord and tap **Bliola**, next to the settings button.
+Most features have a switch. To find them, open your profile in Discord and tap the **Bliola** icon next to the settings
+button.
 
 ## Patches list
 
