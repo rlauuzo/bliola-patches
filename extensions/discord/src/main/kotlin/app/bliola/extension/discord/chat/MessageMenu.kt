@@ -33,7 +33,7 @@ internal class MenuRow(val id: String, val icon: String, val label: (message: St
  * A chat row that shows media alone gets none, since the same media may be another message's, in another chat.
  */
 internal fun addToMessageMenu(rows: List<MenuRow>) {
-    val opened = OpenedMenu()
+    val opened = OpenedMenu<String>()
     // The menu itself does not say whose it is, so the long press that opens it does. A long press on anything
     // else, such as a channel, makes that no message.
     Views.on(view { on("rowLongPress") }, "rowLongPress") { list, row ->
@@ -45,11 +45,11 @@ internal fun addToMessageMenu(rows: List<MenuRow>) {
         true
     }
     Views.append(GROUPS) { groups ->
-        opened.messageOf(groups)?.let { message -> group(groups, rows.mapNotNull { row -> row.label(message)?.let { row to it } }) }
+        opened.subjectOf(groups)?.let { message -> group(groups, rows.mapNotNull { row -> row.label(message)?.let { row to it } }) }
     }
     rows.forEach { row ->
         Views.on(view { accessibilityId(row.id) }, "press") { pressed, _ ->
-            opened.messageOf(pressed)?.let(row.press)
+            opened.subjectOf(pressed)?.let(row.press)
             Views.all(MENU).forEach { Views.send(it, "dismiss") }
             Views.refresh()
             false
@@ -57,23 +57,23 @@ internal fun addToMessageMenu(rows: List<MenuRow>) {
     }
 }
 
-/** Which message the open menu is about. It is used on the guest's thread alone. */
-private class OpenedMenu {
-    private var message: String? = null
+/** What the open message menu is about, such as a message or one of its files. It is used on the guest's thread alone. */
+internal class OpenedMenu<T : Any> {
+    private var subject: T? = null
     private var pressedAt = 0L
     private var menu: Int? = null
 
-    fun longPressed(message: String?) {
-        this.message = message
+    fun longPressed(subject: T?) {
+        this.subject = subject
         pressedAt = System.nanoTime()
         menu = null
     }
 
-    /** The message whose menu [view] is in, or null for a menu that no long press on a message opened. */
-    fun messageOf(view: View): String? {
+    /** What was long-pressed to open the menu [view] is in, or null for a menu that no such press opened. */
+    fun subjectOf(view: View): T? {
         val shown = view.ancestors.firstOrNull { it.kind == "sheet" }?.id ?: return null
         if (menu == null && System.nanoTime() - pressedAt < MENU_DELAY_NS) menu = shown
-        return message.takeIf { menu == shown }
+        return subject.takeIf { menu == shown }
     }
 }
 

@@ -493,7 +493,72 @@ class EditAttachmentsTest {
     }
 
     @Test
-    fun `leaves later files to Discord after a cancelled pick`() {
+    fun `waits for no file after a cancelled pick, and still closes the panel`() {
+        longPressFile(files = 1, pressed = 0)
+        replaceAndPick(picked = 0)
+        assertEquals(0, tasks.size)
+        assertNotNull(closePanel)
+    }
+
+    @Test
+    fun `sends nothing when a reply or an edit starts before the file is in the message box`() {
+        longPressFile(files = 1, pressed = 0)
+        replaceAndPick()
+        messageBox(editing = true, waitingFiles = 1)
+        val presses = pressesSent()
+        runNextTask()
+        assertEquals(emptyList(), presses())
+    }
+
+    @Test
+    fun `fails its own send in another channel instead of posting the file there`() {
+        saveAndLetPatchSend()
+        val (forwarded, reply) = sendFiles(content = "", channel = "600")
+        assertFalse(forwarded)
+        assertEquals(502, assertNotNull(reply).status)
+        assertEquals(emptyList(), requests)
+    }
+
+    @Test
+    fun `knows its send by the nearest press`() {
+        saveAndLetPatchSend()
+        now += 300
+        startEditing("2002")
+        messageBox(editing = true, waitingFiles = 1)
+        fire(send(), "press")
+        messageBox(editing = false, waitingFiles = 1)
+        runNextTask()
+
+        messageOnServer = """{"id":"2002","attachments":[]}"""
+        assertFalse(sendFiles(content = "").first)
+        assertEquals("PATCH" to "$MESSAGES/2002", requests.last().let { it.method to it.url })
+    }
+
+    @Test
+    fun `offers no Replace in a menu that the long press did not open`() {
+        longPressFile(files = 1, pressed = 0)
+        assertNotNull(replaceRow())
+        messageBox(editing = false, waitingFiles = 0)
+        sheet(menu = 341)
+        assertEquals(null, replaceRow())
+    }
+
+    @Test
+    fun `offers no Replace when the menu's rows show another icon`() {
+        longPressFile(files = 1, pressed = 0, pencil = "ic_mana_other")
+        assertEquals(null, replaceRow())
+    }
+
+    @Test
+    fun `never moves Replace to the top when the row above it goes`() {
+        longPressFile(files = 1, pressed = 0)
+        val bytes = ViewBatch().children(305, listOf(302, COPY_LINK_NODE)).bytes()
+        val drawn = ViewBatch.children(RowOrder.apply(Views.render(bytes, bytes.size)), 305)
+        assertEquals(302, drawn.first(), "$drawn")
+    }
+
+    @Test
+    fun `leaves later files to Discord when it refuses the picked file`() {
         longPressFile(files = 1, pressed = 0)
         replaceAndPick()
         assertEquals(1, tasks.size)
@@ -558,6 +623,7 @@ class EditAttachmentsTest {
         link: String? = null,
         modify: Boolean = true,
         separated: Boolean = false,
+        pencil: String = "ic_mana_pencil",
         box: () -> Unit = { messageBox(editing = false, waitingFiles = 0) }
     ) {
         box()
@@ -582,20 +648,21 @@ class EditAttachmentsTest {
         } else {
             fire(Views.all(view { kind("list") }).single(), "rowLongPress", record("index" to wire(0)))
         }
-        sheet(modify, separated)
+        sheet(modify, separated, pencil)
     }
 
     /** The action sheet of a message of your own, with or without Modify Attachment and views between its rows. */
-    private fun sheet(modify: Boolean, separated: Boolean) {
+    private fun sheet(modify: Boolean = true, separated: Boolean = false, pencil: String = "ic_mana_pencil", menu: Int = 340) {
         val button = wire("button")
         val batch = ViewBatch()
+            .create(menu, "sheet", emptyMap())
             .create(300, "view", mapOf("accessibilityId" to wire("message.actions.root")))
             .create(301, "view", emptyMap())
             .create(305, "view", emptyMap())
             .create(COPY_LINK_NODE, "view", mapOf("accessibilityId" to wire("message.actions.copy_link"), "role" to button, "on" to presses))
         fun pencilRow(node: Int, id: String) = batch
             .create(node, "view", mapOf("accessibilityId" to wire(id), "role" to button, "on" to presses))
-            .create(node + 20, "image", mapOf("uri" to wire("res://ic_mana_pencil")))
+            .create(node + 20, "image", mapOf("uri" to wire("res://$pencil")))
             .create(node + 30, "text", mapOf("text" to wire(id)))
             .children(node, listOf(node + 20, node + 30))
         pencilRow(302, "message.actions.edit")
@@ -606,7 +673,7 @@ class EditAttachmentsTest {
             (310..311).forEach { batch.create(it, "view", emptyMap()) }
             rows = listOf(302, 310, 306, 311, COPY_LINK_NODE)
         }
-        val bytes = batch.children(305, rows).children(301, listOf(305)).children(300, listOf(301)).bytes()
+        val bytes = batch.children(305, rows).children(301, listOf(305)).children(300, listOf(301)).children(menu, listOf(300)).bytes()
         val drawn = RowOrder.apply(Views.render(bytes, bytes.size))
         rendered = ViewBatch.props(drawn)
         drawnRows = ViewBatch.children(drawn, 305)
@@ -626,7 +693,7 @@ class EditAttachmentsTest {
     }
 
     /** Taps Replace Attachment through to Discord's picker, which answers, and returns the files it lets the user pick. */
-    private fun replaceAndPick(): Int? {
+    private fun replaceAndPick(picked: Int = 1): Int? {
         assertEquals(listOf(COPY_LINK_NODE), pressReplace())
         val presses = pressesSent()
         copyLink(link("2001"))
@@ -634,7 +701,7 @@ class EditAttachmentsTest {
         panel()
         assertEquals(listOf(PLUS_NODE, FILES_NODE), presses())
         val max = pick()
-        answerPick()
+        answerPick(picked)
         return max
     }
 
@@ -654,11 +721,14 @@ class EditAttachmentsTest {
         return OwnCalls.pick(assertNotNull(Host.invoke(frame))).max
     }
 
-    /** Android's picker closes, after a pick or a cancel. */
-    private fun answerPick() {
+    /** Android's picker closes with [files] picked files, or none after a cancel. Discord answers with a list of them. */
+    private fun answerPick(files: Int = 1) {
         lateinit var answer: ByteArray
         Phoenix.connect(enqueue = { answer = it }, call = { })
-        Host.send(Picked(id = PICK_ID, files = 1))
+        val list = WireValue.Array(List(files) { WireValue.Record() })
+        // phoenix-runtime writes a number where Discord has the list.
+        val fields = Picked(id = PICK_ID, files = 0).record.fields.mapValues { (_, value) -> if (value == wire(0)) list else value }.toMutableMap()
+        Host.send(Picked(WireValue.Record(fields)))
         FakeDiscord.deliver(answer)
     }
 
@@ -755,14 +825,15 @@ class EditAttachmentsTest {
      * the send went on to Discord's server, and the answer Discord got back. The send's nonce holds when its Send was
      * pressed, however long the upload took.
      */
-    private fun sendFiles(content: String, replyTo: String? = null, pressedAt: Long = now): Pair<Boolean, Http?> {
+    private fun sendFiles(content: String, replyTo: String? = null, pressedAt: Long = now, channel: String = "500"): Pair<Boolean, Http?> {
         val frames = ArrayDeque<ByteArray>()
         val body = JSONObject()
             .put("content", content)
             .put("nonce", nonce(pressedAt))
             .put("attachments", JSONArray().put(JSONObject("""{"id":"0","filename":"new.jpg","uploaded_filename":"up/new.jpg"}""")))
         if (replyTo != null) body.put("message_reference", JSONObject().put("message_id", replyTo))
-        val send = Networking.Request(SEND_ID, "POST", MESSAGES, listOf("Authorization" to "token"), payload = body.toString().toByteArray())
+        val url = "https://discord.com/api/v9/channels/$channel/messages"
+        val send = Networking.Request(SEND_ID, "POST", url, listOf("Authorization" to "token"), payload = body.toString().toByteArray())
         val call = FakeDiscord.phoenixCall(Networking.Request, send)
         Phoenix.connect(enqueue = { frames += it }, call = { frame -> requests += OwnCalls.request(frame) })
         var answered = requests.size

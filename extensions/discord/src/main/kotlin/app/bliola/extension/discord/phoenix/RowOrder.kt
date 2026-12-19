@@ -31,6 +31,7 @@ internal object RowOrder {
         val moved = copies.map { it.id }
         val others = list.children.map { it.id } - moved.toSet()
         val at = others.indexOf(after) + 1
+        if (at == 0) return ops
         // The later of two child lists for one view wins, as it does for phoenix-runtime's own.
         return ops + ViewOrder.children(list.id, others.take(at) + moved + others.drop(at))
     }

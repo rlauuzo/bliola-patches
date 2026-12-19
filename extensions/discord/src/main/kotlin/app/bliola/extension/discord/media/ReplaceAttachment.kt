@@ -5,6 +5,7 @@
 package app.bliola.extension.discord.media
 
 import app.bliola.extension.discord.chat.IMAGE
+import app.bliola.extension.discord.chat.OpenedMenu
 import app.bliola.extension.discord.chat.TEXT
 import app.bliola.extension.discord.chat.messageRow
 import app.bliola.extension.discord.layout.ROW
@@ -46,12 +47,12 @@ private val View.mediaUri get() = (uri ?: src)?.takeIf { it.startsWith("picked:/
 /** Adds Replace Attachment to the menu of a photo or video you sent. It swaps it for one file from Discord's own picker. */
 fun replaceAttachment(switch: Switch) {
     followEdits()
-    var file: PressedFile? = null
+    val opened = OpenedMenu<PressedFile>()
 
     // A message with several files leaves open which one is meant when the press hits none of them.
     fun pressed(view: View?, row: View?) {
         val shown = row?.media().orEmpty()
-        file = (view?.media()?.singleOrNull() ?: shown.singleOrNull())?.let { PressedFile(it, shown) }
+        opened.longPressed((view?.media()?.singleOrNull() ?: shown.singleOrNull())?.let { PressedFile(it, shown) })
     }
 
     switch.gated {
@@ -65,13 +66,13 @@ fun replaceAttachment(switch: Switch) {
         }
         // Where views separate the rows, the new one needs its own.
         Views.append(GROUP) { group ->
-            if (file == null) return@append null
-            val separator = group.findAll(PENCIL_ROW).last().next?.takeIf { it.role == null } ?: return@append null
+            opened.subjectOf(group) ?: return@append null
+            val separator = group.findAll(PENCIL_ROW).lastOrNull()?.next?.takeIf { it.role == null } ?: return@append null
             copy(separator) { edit(separator) { accessibilityId = SEPARATOR_ID } }
         }
         Views.append(GROUP) { group ->
-            if (file == null) return@append null
-            val row = group.findAll(PENCIL_ROW).last()
+            opened.subjectOf(group) ?: return@append null
+            val row = group.findAll(PENCIL_ROW).lastOrNull() ?: return@append null
             RowOrder.moveAfter(row, SEPARATOR_ID, REPLACE_ID)
             copy(row) {
                 edit(row) {
@@ -84,8 +85,8 @@ fun replaceAttachment(switch: Switch) {
                 edit(TEXT) { text = LABEL }
             }
         }
-        Views.on(view { accessibilityId(REPLACE_ID) }, "press") { _, _ ->
-            file?.let(EditedMessage::onReplace)
+        Views.on(view { accessibilityId(REPLACE_ID) }, "press") { row, _ ->
+            opened.subjectOf(row)?.let(EditedMessage::onReplace)
             false
         }
     }
@@ -103,7 +104,7 @@ internal class PressedFile(private val uri: String, private val shown: List<Stri
             link != null -> files.firstOrNull { it.id == link.groupValues[1] }
             files.size == 1 -> files.single()
             // A picked copy has no id. Its position tells the file only when the message shows each of its files.
-            files.size == shown.size -> files[shown.indexOf(uri)]
+            files.size == shown.size -> files.getOrNull(shown.indexOf(uri))
             else -> null
         }
     }

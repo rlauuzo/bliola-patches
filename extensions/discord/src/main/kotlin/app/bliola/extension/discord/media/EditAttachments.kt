@@ -118,7 +118,7 @@ internal fun followEdits() {
         Rest.on(CreateMessage) { request -> EditedMessage.passOn(request) }
         Views.edit(FILES) { EditedMessage.onFilesShown(this) }
         Host.edit(MediaPicker.Pick) { EditedMessage.onPick(it) }
-        Host.onEvent(Picked) { EditedMessage.onPicked(it.id) }
+        Host.onEvent(Picked) { EditedMessage.onPicked(it) }
     }
 }
 
@@ -235,11 +235,13 @@ internal object EditedMessage {
         pick.max = 1
     }
 
-    /** Sends the file of the pick [id] once it is in the message box, where a cancelled pick puts none. */
-    fun onPicked(id: Int) {
-        val replacing = picking?.takeIf { it.id == id } ?: return
+    /** Sends the [picked] file once it is in the message box. */
+    fun onPicked(picked: Picked) {
+        val replacing = picking?.takeIf { it.id == picked.id } ?: return
         picking = null
-        arm(Armed(replacing.edit, replacing.file))
+        // Discord answers with a list, which phoenix-runtime's own getter fails on. A cancelled pick has none.
+        val files = picked.record.fields.values.firstNotNullOfOrNull { it as? WireValue.Array }?.items
+        if (!files.isNullOrEmpty()) arm(Armed(replacing.edit, replacing.file))
         if (replacing.openedPanel) schedule(PANEL_SETTLES_MS, ::closePanel)
     }
 
@@ -297,7 +299,7 @@ internal object EditedMessage {
         val body = runCatching { JSONObject(send.payload.decodeToString()) }.getOrNull() ?: return true
         val nonce = body.optString("nonce").toLongOrNull() ?: return true
         val madeAt = (nonce ushr ID_TIME_SHIFT) + DISCORD_EPOCH_MS
-        val pressed = sending.firstOrNull { madeAt - it.at in 0..ANSWER_WITHIN_MS } ?: return true
+        val pressed = sending.lastOrNull { madeAt - it.at in 0..ANSWER_WITHIN_MS } ?: return true
         val target = pressed.files
         val uploads = body.optJSONArray("attachments")
         // Only a plain send of files belongs to the edit; a reply carries a message reference.
@@ -305,6 +307,11 @@ internal object EditedMessage {
             body.has("message_reference")
         ) return true
         val (channelId, messageId) = target.edit
+        if (request.channelId != channelId) {
+            // Passing it on would post the files in a chat they are not for.
+            send.respond(502, FAILED)
+            return false
+        }
 
         // Discord serves the single-message route to bots only, so the message is read with `around`.
         Rest.get(ListMessages, channelId, query = mapOf("around" to messageId, "limit" to "1"))
@@ -384,8 +391,8 @@ internal object EditedMessage {
                 // A cancel, a new edit, another Save or another replacement ended this one.
                 armed.get() !== token -> Unit
                 !ready -> if (pollsLeft > 0) sendFilesOnceReady(token, pollsLeft - 1) else disarm(token)
-                // A draft back in the box would go out with the files, so they wait for the user instead.
-                !hasWaitingFiles() || Views.all(DRAFT).isNotEmpty() -> disarm(token)
+                // Send would take along a draft or reply now in the box, so the files wait for the user instead.
+                !hasWaitingFiles() || bannerShown() || Views.all(DRAFT).isNotEmpty() -> disarm(token)
                 else -> {
                     disarm(token)
                     Views.all(SEND).firstOrNull()?.let { send ->
