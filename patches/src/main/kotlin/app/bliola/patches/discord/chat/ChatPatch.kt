@@ -10,10 +10,10 @@ import app.bliola.patches.discord.misc.phoenix.phoenixFeaturePatch
 
 val tweakChatPatch = phoenixFeaturePatch(
     name = "Tweak chat",
-    description = "Adds switches in the Bliola menu to copy profile text, delete messages and open masked links " +
-            "without asking, hide or show blocked messages, show seconds and full search dates, reveal " +
-            "spoilers, jump without scrolling or to the first message, preview drafts, color mentions by role, " +
-            "mark server staff, turn off message swipes and reply to or delete your messages with taps.",
+    description = "Adds switches in the Bliola menu for what chats show: role colors on mentions, staff badges, draft " +
+            "previews, seconds, full search dates, spoilers and blocked messages. Others jump without scrolling or to " +
+            "the first message, reply or delete with taps, turn off message swipes, copy profile text, and skip the " +
+            "prompts for deleting messages and opening masked links.",
     group = "Chat",
     features = listOf(
         SwitchedFeature(
