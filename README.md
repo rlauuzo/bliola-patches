@@ -1,17 +1,19 @@
 # Bliola
 
-Patches for Phoenix, Discord's new native Android client, for use with [Morphe](https://morphe.software). They turn on
-Phoenix for every account. They can also hide promotions, keep deleted messages, translate chats, upload original images
-and videos, and block analytics.
+Bliola adds features to Phoenix, Discord's new native Android client. You can hide promotions, keep deleted messages,
+translate chats, upload original images and videos, and block analytics. It also turns Phoenix on if your account doesn't
+have it yet.
 
-The name joins *blu* and *viola*, Italian for blurple. This project is not affiliated with Discord, Morphe or Reseam.
+You apply Bliola with [Morphe](https://morphe.software). The name is *blu* plus *viola*, Italian for blurple. This
+project is not affiliated with Discord, Morphe or Reseam.
 
 ## Before you start
 
-- You need an arm64-v8a phone for every patch except `Clone`, `Disable Play Store updates` and `Use Bliola icons`.
-- You need an APKM file of the Discord version in the table below.
-- [Discord's policy](https://discord.com/safety/platform-manipulation-policy-explainer) does not allow modified clients.
-  Discord may act against your account if you use Bliola.
+- Check that your phone is arm64-v8a, as most recent Android phones are. Only `Clone`, `Disable Play Store updates` and
+  `Use Bliola icons` don't need it.
+- Download the Discord version in the table below as an APKM file.
+- Know the risk: [Discord doesn't allow modified clients](https://discord.com/safety/platform-manipulation-policy-explainer),
+  so it may act against your account.
 
 ## How to use these patches
 
