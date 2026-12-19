@@ -1,3 +1,9 @@
+## [1.0.0-dev.36](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.35...v1.0.0-dev.36) (2026-12-19)
+
+### ✨ New Features
+
+* **Discord:** Add Replace attachments to `Media` ([#59](https://github.com/rlauuzo/bliola-patches/issues/59)) ([ad144d1](https://github.com/rlauuzo/bliola-patches/commit/ad144d189184bae4344e9356767315a2e085bc71))
+
 ## [1.0.0-dev.35](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.34...v1.0.0-dev.35) (2026-12-19)
 
 ### ✨ New Features

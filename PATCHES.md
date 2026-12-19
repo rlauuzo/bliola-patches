@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v1.0.0-dev.35** (`dev`) · **23 patches** across **1 app** · back to [README](README.md)
+> Generated from `patches-list.json` — **v1.0.0-dev.36** (`dev`) · **23 patches** across **1 app** · back to [README](README.md)
 
 ---
 
@@ -25,7 +25,7 @@
 | **Hide upload menu items** | Adds switches in the Bliola menu to hide items in the upload menus of the message box. |
 | **Keep message history** | Adds switches in the Bliola menu to keep messages that others delete and to show earlier versions of edited messages. This saves both in the app's private storage until you log out. |
 | **Log Phoenix bridge** | Logs Phoenix's requests, gateway events and views to logcat, for finding what a patch can match after a Discord update. The log holds links, messages and other account data. |
-| **Media** | Adds switches in the Bliola menu to upload images and videos as they are or in higher quality, and to add files attached while editing a message to that message. Upload limits stay the same. |
+| **Media** | Adds switches in the Bliola menu to upload images and videos as they are or in higher quality, to add files attached while editing a message to that message, and to replace a photo or video you sent. Upload limits stay the same. |
 | **Privacy** | Blocks analytics, crash reports and tracking in links you send, and adds switches in the Bliola menu to lock the app, keep your status from going idle, hide your typing indicator and keep read state local. |
 | **Servers** | Adds switches in the Bliola menu to mark every server as read from a server's menu and to show a server's creation date, members, roles and boosts in its options. |
 | **Share media as file** | Sends the picture or video itself, not its link, when you share from the full-screen viewer. Discord is still testing this feature. |

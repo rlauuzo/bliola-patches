@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file. If you are not using semantic release, then on every release regenerate this file by running \"./gradlew generatePatchesList\" and commit patches-list.json with patches-bundle.json",
-  "version": "1.0.0-dev.35",
+  "version": "1.0.0-dev.36",
   "patches": [
     {
       "name": "Always use Phoenix",
@@ -458,7 +458,7 @@
     },
     {
       "name": "Media",
-      "description": "Adds switches in the Bliola menu to upload images and videos as they are or in higher quality, and to add files attached while editing a message to that message. Upload limits stay the same.",
+      "description": "Adds switches in the Bliola menu to upload images and videos as they are or in higher quality, to add files attached while editing a message to that message, and to replace a photo or video you sent. Upload limits stay the same.",
       "default": true,
       "category": null,
       "compatiblePackages": [
