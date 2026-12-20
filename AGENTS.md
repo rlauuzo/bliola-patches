@@ -1,5 +1,9 @@
 # Bliola Patches
 
+## Building
+
+- Always build the patches file with `./gradlew buildAndroid`, and run it last: `checkApk` and `check` can overwrite `patches/build/libs/patches-*.mpp` with one that lacks the Android code.
+
 ## Adding patches
 
 - Group switchable features by domain into a shared `phoenixFeaturePatch` (e.g., `Hide promotions`, `Hide chat components`), with `default = true` on the patch and per-switch defaults on each `SwitchedFeature`.
