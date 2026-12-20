@@ -45,7 +45,7 @@ class GiftCardsTest {
 
     @Test
     fun `hides a card with gift art and keeps the text of its message`() =
-        assertEquals(setOf("row", "body", "content", "text"), visible(mapOf("uri" to wire("res://rn_gift_embed_bg_dark"))))
+        assertEquals(setOf("row", "body", "content", "text"), visible(mapOf("uri" to wire("res://rn_media_poop_dark"))))
 
     @Test
     fun `hides a card with a gift id and keeps the text of its message`() =
