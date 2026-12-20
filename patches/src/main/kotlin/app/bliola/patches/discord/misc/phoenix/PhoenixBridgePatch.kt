@@ -102,15 +102,14 @@ internal fun MutableMethod.redirectCall(index: Int, extensionClass: String) {
 
 /**
  * A patch that runs [feature] before Phoenix starts. It names a static method of the extension that takes
- * nothing and returns nothing, as `sharing/Sharing;->fixSharing`. The feature is on while the patch is
- * included. [changes] makes any other change it needs.
+ * nothing and returns nothing, as `layout/Layout;->hidePhoenixSwitches`. The feature is on while the patch is
+ * included.
  */
 internal fun phoenixFeaturePatch(
     name: String,
     description: String,
     feature: String,
-    default: Boolean = true,
-    changes: () -> Unit = {}
+    default: Boolean = true
 ) = patch(name = name, description = description, default = default) {
     compatibleWith(COMPATIBILITY_DISCORD)
 
@@ -121,8 +120,6 @@ internal fun phoenixFeaturePatch(
             0,
             "invoke-static { }, $EXTENSION_PACKAGE$feature()V"
         )
-
-        changes()
     }
 }
 

@@ -28,7 +28,7 @@ private val SETTINGS = view { accessibilityId("settings-phone") }
 private val NITRO_ICON = icon("ic_mana_nitro_wheel")
 private val SHOP_ICON = icon("ic_mana_shop")
 private val QUESTS_ICON = icon("ic_mana_quests")
-private val GIFT_ART = listOf("rn_gift_embed_bg_light", "rn_gift_embed_bg_dark", "rn_media_poop_light", "rn_media_poop_dark").map(::icon)
+private val GIFT_ART = listOf("rn_media_poop_light", "rn_media_poop_dark").map(::icon)
 private val MESSAGE_CONTENT = view { accessibilityIdStartingWith("message.content:") }
 private val EMOJI_OR_STICKER = Regex("^https://(cdn|media)\\.discordapp\\.(com|net)/(emojis|stickers)/")
 
@@ -111,10 +111,9 @@ fun hideShopButtons(switch: Switch) {
     ProfileUpsell.hide("profile-upsell-shop", switch)
 }
 
-/** Hides the settings that choose between Phoenix and React Native. */
+/** Hides the setting that chooses between Phoenix and React Native. */
 fun hidePhoenixSwitches() {
     hideRow(view { matching(ROW); accessibilityId("Phoenix"); within(SETTINGS) })
-    hideRow(view { accessibilityId("build-status-launch-client") })
 }
 
 /** Hides the row in settings and the tab on your profile that show [icon] while [switch] is on. */

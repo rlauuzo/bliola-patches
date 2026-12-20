@@ -112,6 +112,6 @@ val hideChatComponentsPatch = phoenixFeaturePatch(
 
 val hidePhoenixSwitchesPatch = phoenixFeaturePatch(
     name = "Hide Phoenix switches",
-    description = "Hides the settings that switch back to the old app, as they do nothing with Always use Phoenix.",
+    description = "Hides the setting that switches back to the old app, as it does nothing with Always use Phoenix.",
     feature = "layout/Layout;->hidePhoenixSwitches"
 )

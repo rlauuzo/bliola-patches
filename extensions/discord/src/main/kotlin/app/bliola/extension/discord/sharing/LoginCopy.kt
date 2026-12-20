@@ -2,23 +2,19 @@
 
 package app.bliola.extension.discord.sharing
 
-/** Follows the account Phoenix sends its requests as, and [store]s its token, or null once it logs out. */
-internal class LoginCopy(private val store: (String?) -> Unit) {
-    private var stored: String? = null
-    private var loggedOut: String? = null
+import android.content.Context
+import app.bliola.extension.discord.settings.application
+import app.reseam.discord.phoenix.gateway.Gateway
+import app.reseam.discord.phoenix.gateway.Ready
 
-    @Synchronized
-    fun onRequest(url: String, headers: List<Pair<String, String>>) {
-        if (!url.startsWith("https://discord.com/api/")) return
-        // A value with a scheme, such as Bearer, is an app's token and not the account's.
-        val token = headers.firstOrNull { it.first.equals("Authorization", ignoreCase = true) }?.second?.takeIf { ' ' !in it } ?: return
-        if (url.substringBefore('?').endsWith("/auth/logout")) {
-            loggedOut = token
-            stored = null
-            store(null)
-        } else if (token != stored && token != loggedOut) {
-            stored = token
-            store(token)
-        }
+/**
+ * Deletes the login that releases before Discord 359.20 copied for React Native's share page. Call it before Phoenix
+ * starts.
+ */
+internal fun deleteLoginCopy() {
+    // Phoenix imports a login React Native left in the same place, so it goes only once Phoenix is signed in.
+    Gateway.on(Ready) {
+        application.getSharedPreferences("FastCacheStore", Context.MODE_PRIVATE).edit().remove("token").apply()
+        true
     }
 }

@@ -17,7 +17,7 @@ internal object RunsPhoenixFingerprint : Fingerprint(
     returnType = "Z",
     filters = listOf(
         string("launch_client"),
-        string("Phoenix didn't stay up for 3 launches; launching React Native")
+        string("Phoenix didn't stay up for ")
     )
 )
 
