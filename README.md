@@ -1,3 +1,5 @@
+<img src=".github/assets/bliola-icon.png" alt="The Bliola dog" width="96">
+
 # Bliola
 
 Bliola adds features to Phoenix, Discord's new native Android client. You can hide promotions, keep deleted messages,
