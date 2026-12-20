@@ -23,6 +23,9 @@ Click the button below, or add this URL to Morphe Manager: https://github.com/rl
   <img src=".github/assets/add-to-morphe.svg" alt="Add to Morphe" height="48">
 </a>
 
+Some patches are off by default, such as `Keep message history`, which keeps deleted messages, and `Translate messages`.
+Select the ones you want in Morphe before you patch.
+
 Most features have a switch. To find them, open your profile in Discord and tap the **Bliola** icon next to the settings
 button.
 
