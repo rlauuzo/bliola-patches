@@ -10,19 +10,27 @@ plugins {
     alias(libs.plugins.animalsniffer)
 }
 
-group = "app.template"
+group = "app.bliola"
 
 patches {
-    // TODO: Update this section with your project details.
     about {
-        name = "UserXYZ Patches"
-        description = "Patches for apps I like"
-        source = "git@github.com:UserXYZ/morphe-patches.git"
-        author = "Awesome dev"
+        name = "Bliola"
+        description = "Patches for Discord's new native client"
+        source = "git@github.com:rlauuzo/bliola-patches.git"
+        author = "rlauuzo"
         contact = "na"
-        website = "na"
-        license = "GPLv3"
+        website = "https://github.com/rlauuzo/bliola-patches"
+        license = "AGPL-3.0-or-later"
     }
+}
+
+// The patches file bundles its dependencies whole, so only the runtime's list of names ships here.
+val phoenixRuntime = configurations.create("phoenixRuntime") { isTransitive = false }
+
+// checkApk runs on a developer's machine only, since Discord APKs stay out of the repository.
+val checkApkSourceSet = sourceSets.create("checkApk") {
+    compileClasspath += sourceSets.main.get().compileClasspath
+    runtimeClasspath += sourceSets.main.get().runtimeClasspath
 }
 
 // Separate configuration so gson is available at runtime for the
@@ -30,12 +38,26 @@ patches {
 val patchListGeneratorClasspath = configurations.create("patchListGeneratorClasspath")
 
 dependencies {
+    implementation(libs.morphe.patches.library)
+
     compileOnly(libs.gson)
     patchListGeneratorClasspath(libs.gson)
 
     // Android API level 26 is the minimum API the patches are compiled for (see buildAndroid).
     signature(libs.android.api.signature) { artifact { type = "signature" } }
+
+    testImplementation(kotlin("test-junit"))
+
+    phoenixRuntime(libs.phoenix.runtime)
+    "checkApkImplementation"(libs.kotlinx.coroutines)
 }
+
+val phoenixNames = tasks.register<Sync>("phoenixNames") {
+    from({ phoenixRuntime.map(::zipTree) }) { include("META-INF/phoenix/host-names.txt") }
+    into(layout.buildDirectory.dir("generated/phoenix-names"))
+}
+
+sourceSets.main { resources.srcDir(phoenixNames) }
 
 animalsniffer {
     // Checking only the compiled sources would miss bundled dependencies,
@@ -45,6 +67,26 @@ animalsniffer {
 
 tasks {
     val patchesFile = jar.flatMap { it.archiveFile }
+
+    register<JavaExec>("checkApk") {
+        description = "Applies every Discord patch to the newest APKM in local/, or to the APK or APKM -Papk names."
+        group = "verification"
+
+        dependsOn(jar)
+
+        val apk = providers.gradleProperty("apk").map { rootProject.file(it) }.orElse(provider {
+            rootProject.file("local").listFiles { file -> file.extension == "apkm" }?.maxByOrNull { it.lastModified() }
+                ?: throw GradleException("Put a Discord APKM in local/, or pass -Papk=<path>.")
+        })
+        val workDir = layout.buildDirectory.dir("checkApk")
+
+        classpath = checkApkSourceSet.runtimeClasspath
+        mainClass.set("CheckApkKt")
+        maxHeapSize = "4g"
+        argumentProviders.add(CommandLineArgumentProvider {
+            listOf(patchesFile.get().asFile.absolutePath, apk.get().absolutePath, workDir.get().asFile.absolutePath)
+        })
+    }
 
     register<JavaExec>("generatePatchesList") {
         description = "Build patch with patch list"
@@ -108,6 +150,8 @@ tasks {
 
     check {
         dependsOn(checkAndroidApi)
+        // checkApk needs an APK that CI lacks, so CI only compiles it.
+        dependsOn(checkApkSourceSet.classesTaskName)
     }
 
     // buildAndroid does not depend on check.

@@ -5,13 +5,38 @@ on:
   push:
 
 jobs:
+  check:
+    name: Check
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Run tests, lint, build, and the patch list generator
+        run: ./gradlew test check :patches:buildAndroid :patches:generatePatchesList --no-daemon
+
   release:
     name: Release
+    needs: check
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev'
     permissions:
       contents: write
       packages: write
       id-token: write
       attestations: write
+      # semantic-release looks up the released commits' pull requests and issues.
+      issues: read
+      pull-requests: read
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -43,20 +68,13 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MORPHE_SIGNING_KEY: ${{ secrets.MORPHE_SIGNING_KEY }}
 
+      # GitHub does not store attestations for private repositories that a user owns.
       - name: Attest
-        if: steps.release.outputs.new_release_published == 'true'
+        if: steps.release.outputs.new_release_published == 'true' && !github.event.repository.private
         uses: actions/attest-build-provenance@v4
         with:
-          subject-name: 'Morphe Patches ${{ steps.release.outputs.new_release_git_tag }}'
+          subject-name: 'Bliola Patches ${{ steps.release.outputs.new_release_git_tag }}'
           subject-path: patches/build/libs/patches-*.mpp
-
-      # Always verify compilation when semantic-release did not publish a release.
-      # This covers non-main/dev branches, chore commits, docs commits, etc.
-      - name: Verify project compiles
-        if: steps.release.outputs.new_release_published != 'true'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./gradlew :patches:buildAndroid clean --no-daemon
 
   # Keeps dev in sync with every change to main, with or without a release.
   # This must run after the release job, because release commits do not trigger workflows.
