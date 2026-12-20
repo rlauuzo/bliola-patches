@@ -54,7 +54,7 @@ private fun nativeCode(app: File): String = ZipFile(app).use { zip ->
             .filter { it.name.startsWith("lib/arm64-v8a/") }
             .joinToString("") { String(apk.readBytes(), Charsets.ISO_8859_1) }
     }
-}
+}.also { check(it.isNotEmpty()) { "${app.name} has no arm64 libraries" } }
 
 /**
  * Applies every Discord patch in the patches file args[0] to the APK or APKM args[1], working in args[2], and checks
@@ -105,7 +105,8 @@ fun main(args: Array<String>) {
         println("No older APKM next to ${input.name} to compare its native code with")
         return
     }
+    println("Comparing its native code with ${older.name}")
     val gone = nativeCode(input).let { now -> strings.filterNot(now::contains) }
     val before = nativeCode(older)
-    gone.filter(before::contains).forEach { println("Discord no longer has \"$it\", which it had in ${older.name}") }
+    gone.filter(before::contains).forEach { println("Discord no longer has \"$it\"") }
 }

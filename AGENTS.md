@@ -10,7 +10,7 @@
 ## Upgrading Discord
 
 - Put the new version's APKM in `local/` and run `./gradlew :patches:checkApk` until every patch applies. The bridge patch also fails when Discord's bridge lacks a name that phoenix-runtime uses.
-- Keep the previous version's APKM in `local/` too: `checkApk` then lists the extension's view ids and icons that Discord no longer has. They don't fail it, so look each one up and remove or replace it.
+- Keep the previous version's APKM in `local/` too: `checkApk` then lists the extension's view ids and Phoenix icons that Discord no longer has. They don't fail it, so look each one up and remove or replace it.
 - Once it passes, test the patched app signed in on a device before you release.
 
 ## Releases and PRs
