@@ -6,8 +6,7 @@ Bliola adds features to Phoenix, Discord's new native Android client. You can hi
 translate chats, upload original images and videos, and block analytics. It also turns Phoenix on if your account doesn't
 have it yet.
 
-You apply Bliola with [Morphe](https://morphe.software). The name is *blu* plus *viola*, Italian for blurple. This
-project is not affiliated with Discord, Morphe or Reseam.
+You apply Bliola with [Morphe](https://morphe.software).
 
 ## Before you start
 
