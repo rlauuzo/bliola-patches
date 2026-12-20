@@ -1,3 +1,9 @@
+## [1.0.0-dev.40](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.39...v1.0.0-dev.40) (2026-12-20)
+
+### ✨ New Features
+
+* **Discord:** Support Discord 359.20 ([#66](https://github.com/rlauuzo/bliola-patches/issues/66)) ([d55597e](https://github.com/rlauuzo/bliola-patches/commit/d55597ef4eda11a065b01dac83f71b0a328f005c))
+
 ## [1.0.0-dev.39](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0-dev.38...v1.0.0-dev.39) (2026-12-19)
 
 ### ✨ New Features
