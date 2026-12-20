@@ -4,6 +4,7 @@ package app.bliola.extension.discord.phoenix
 
 import android.os.Handler
 import android.os.Looper
+import app.bliola.extension.discord.sharing.deleteLoginCopy
 import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.ui.Views
@@ -35,6 +36,7 @@ object GuestRuntime {
         if (!Phoenix.installed) {
             Phoenix.install(bridgeNames(), viewProps())
             handleGatewayFrames()
+            deleteLoginCopy()
             registerFeatures()
         }
         Views.reset()
