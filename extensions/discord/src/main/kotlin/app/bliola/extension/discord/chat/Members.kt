@@ -11,6 +11,10 @@ import app.reseam.discord.phoenix.gateway.Gateway
 import app.reseam.discord.phoenix.gateway.GatewayEvent
 import app.reseam.discord.phoenix.gateway.GuildMemberUpdate
 import app.reseam.discord.phoenix.gateway.GuildMembersChunk
+import app.reseam.discord.phoenix.gateway.GuildRoleCreate
+import app.reseam.discord.phoenix.gateway.GuildRoleDelete
+import app.reseam.discord.phoenix.gateway.GuildRoleUpdate
+import app.reseam.discord.phoenix.gateway.GuildUpdate
 import app.reseam.discord.phoenix.gateway.PassiveUpdateV2
 import app.reseam.discord.phoenix.gateway.Ready
 import app.reseam.discord.phoenix.gateway.ReadySupplemental
@@ -139,6 +143,22 @@ internal object Members {
                 stored(list.json.opt("guild_id"), items.mapNotNull { it.optJSONObject("member") })
                 true
             }
+            Gateway.on(GuildRoleCreate) { event ->
+                event.json.optJSONObject("role")?.let { role -> changed(event.json.opt("guild_id")) { it.withRole(role) } }
+                true
+            }
+            Gateway.on(GuildRoleUpdate) { event ->
+                event.json.optJSONObject("role")?.let { role -> changed(event.json.opt("guild_id")) { it.withRole(role) } }
+                true
+            }
+            Gateway.on(GuildRoleDelete) { event ->
+                (event.json.opt("role_id") as? String)?.let { id -> changed(event.json.opt("guild_id")) { it.withoutRole(id) } }
+                true
+            }
+            Gateway.on(GuildUpdate) { event ->
+                (event.json.opt("owner_id") as? String)?.let { owner -> changed(event.json.opt("id")) { it.withOwner(owner) } }
+                true
+            }
         }
     }
 
@@ -157,6 +177,13 @@ internal object Members {
             }
         }
         return null
+    }
+
+    // A server's roles fetched this session follow the changes Discord's gateway sends. Roles not fetched yet come
+    // with their changes when they are.
+    private fun changed(server: Any?, change: (ServerRoles) -> ServerRoles) {
+        if (server !is String) return
+        if (session.roles.computeIfPresent(server) { _, roles -> change(roles) } != null) Views.refresh()
     }
 
     // Discord asks the gateway for the authors of messages it loads, but a restarted Discord takes the members of the
@@ -249,18 +276,22 @@ internal object Members {
     }
 }
 
-/** A server's owner and roles, read from its guild object, each field optional. */
-internal class ServerRoles(guild: JSONObject) {
+/** A server's owner and roles, read from its guild object and changed by role and owner updates, each field optional. */
+internal class ServerRoles private constructor(val owner: String?, private val everyone: String?, private val roles: Map<String, Role>) {
     private class Role(val color: Int, val position: Int, val permissions: Long)
 
-    val owner = guild.opt("owner_id") as? String
-    private val everyone = guild.opt("id") as? String
-    private val roles: Map<String, Role> = guild.optJSONArray("roles").objects().mapNotNull { role ->
-        val id = role.opt("id") as? String ?: return@mapNotNull null
-        // Discord sends permissions as a decimal string, since they outgrow a JSON number.
-        val permissions = (role.opt("permissions") as? String)?.toULongOrNull()?.toLong() ?: 0L
-        id to Role(role.optInt("color"), role.optInt("position"), permissions)
-    }.toMap()
+    constructor(guild: JSONObject) : this(
+        guild.opt("owner_id") as? String,
+        guild.opt("id") as? String,
+        guild.optJSONArray("roles").objects().mapNotNull(::role).toMap()
+    )
+
+    /** These roles with [role], a role object, added or replaced, or unchanged when it names no role. */
+    fun withRole(role: JSONObject): ServerRoles = role(role)?.let { ServerRoles(owner, everyone, roles + it) } ?: this
+
+    fun withoutRole(id: String) = ServerRoles(owner, everyone, roles - id)
+
+    fun withOwner(owner: String) = ServerRoles(owner, everyone, roles)
 
     /** The color of the highest of [member]'s roles that has one, as Discord colors names, or null. */
     fun color(member: List<String>): Int? = member.mapNotNull(roles::get).filter { it.color != 0 }.maxByOrNull { it.position }?.color
@@ -268,4 +299,13 @@ internal class ServerRoles(guild: JSONObject) {
     /** What [member]'s roles and the server's @everyone role allow. */
     fun permissions(member: List<String>) =
         BitwisePermissionFlags((member + listOfNotNull(everyone)).mapNotNull(roles::get).fold(0L) { bits, role -> bits or role.permissions })
+
+    private companion object {
+        fun role(role: JSONObject): Pair<String, Role>? {
+            val id = role.opt("id") as? String ?: return null
+            // Discord sends permissions as a decimal string, since they outgrow a JSON number.
+            val permissions = (role.opt("permissions") as? String)?.toULongOrNull()?.toLong() ?: 0L
+            return id to Role(role.optInt("color"), role.optInt("position"), permissions)
+        }
+    }
 }

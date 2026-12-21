@@ -127,6 +127,36 @@ class RoleMarksTest {
     }
 
     @Test
+    fun `drops a badge when its role loses its permissions`() {
+        message()
+        renderChat()
+        answer()
+        renderChat()
+        FakeDiscord.received("GUILD_ROLE_UPDATE", """{"guild_id":"$SERVER","role":{"id":"5","position":3,"permissions":"0"}}""")
+        assertTrue(renderChat().badges().isEmpty())
+    }
+
+    @Test
+    fun `drops a badge when its role is deleted`() {
+        message()
+        renderChat()
+        answer()
+        renderChat()
+        FakeDiscord.received("GUILD_ROLE_DELETE", """{"guild_id":"$SERVER","role_id":"5"}""")
+        assertTrue(renderChat().badges().isEmpty())
+    }
+
+    @Test
+    fun `marks the new owner when the server changes hands`() {
+        message()
+        renderChat()
+        answer()
+        renderChat()
+        FakeDiscord.received("GUILD_UPDATE", """{"id":"$SERVER","owner_id":"7"}""")
+        assertEquals(listOf(wire(StaffTag.OWNER.name)), renderNothing().badges().map { it["text"] })
+    }
+
+    @Test
     fun `drops the roles of a server fetched for the session before`() {
         message()
         renderChat()
