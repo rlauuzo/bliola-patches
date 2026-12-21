@@ -67,15 +67,14 @@ internal object Members {
     private val following = AtomicBoolean()
     private val worker = Executors.newSingleThreadScheduledExecutor { task -> Thread(task, "bliola-members").apply { isDaemon = true } }
 
-    // The members to ask for, and when each member was last asked for on the open connection, both guarded by
-    // [wanted]. A request is due when the first member is wanted and when a connection opens.
+    // Both guarded by [wanted]. [askedAt] holds only requests on the open connection.
     private val wanted = LinkedHashSet<Pair<String, String>>()
     private val askedAt = latest<Pair<String, String>, Long>(MAX_MEMBERS)
 
     @Volatile
     private var session = Session()
 
-    // The id of Discord's gateway connection, null until Discord opens one.
+    // The WebSocket id of Discord's gateway connection, null while none is open.
     @Volatile
     private var gateway: Int? = null
 
@@ -102,9 +101,10 @@ internal object Members {
         Phoenix.ungated {
             Messages.edit { message -> read(message.json) }
             Host.on(WebSocket.SendText) { send ->
-                if (send.payload.decodeToString(endIndex = minOf(send.payload.size, GATEWAY_OPENINGS[0].length)) in GATEWAY_OPENINGS) {
+                val opening = send.payload.decodeToString(endIndex = minOf(send.payload.size, GATEWAY_OPENINGS[0].length))
+                if (opening in GATEWAY_OPENINGS) {
                     gateway = send.id
-                    // Requests on the connection before may have gone unanswered.
+                    // Requests sent on the previous connection may have gone unanswered.
                     synchronized(wanted) {
                         askedAt.clear()
                         if (wanted.isNotEmpty()) askSoon()
@@ -160,8 +160,8 @@ internal object Members {
     }
 
     // Discord asks the gateway for the authors of messages it loads, but a restarted Discord takes the members of the
-    // messages it saved from its own cache, unseen. So a member a view still waits for a moment later is asked for as
-    // Discord asks, and comes as a chunk of members.
+    // messages it saved from its own cache, unseen. So a member a view still waits for is asked for after a moment, the
+    // way Discord asks, and arrives in a member chunk.
     private fun want(server: String, user: String) {
         synchronized(wanted) { if (wanted.add(server to user) && wanted.size == 1) askSoon() }
     }
@@ -176,7 +176,7 @@ internal object Members {
         val gateway = gateway ?: return
         val now = System.nanoTime()
         val asked = synchronized(wanted) {
-            wanted.filter { key -> memberOf(key.first, key.second) == null && askedAt[key]?.let { now - it > REFETCH_NS } != false }
+            wanted.filter { key -> memberOf(key.first, key.second) == null && askedAt[key].let { it == null || now - it > REFETCH_NS } }
                 .onEach { askedAt[it] = now }
                 .also { wanted.clear() }
         }
