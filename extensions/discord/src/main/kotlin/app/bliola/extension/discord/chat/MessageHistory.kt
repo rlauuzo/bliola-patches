@@ -166,6 +166,7 @@ internal fun JSONObject.isEphemeral() = MessageFlags.EPHEMERAL in MessageFlags(o
 
 /** Shows the last versions of an edited message this phone saw under its text, newest first, as Discord draws a quote. */
 internal fun localEditHistory(switch: Switch, archive: MessageArchive) = switch.gated {
+    val mutedColor = followTimestampColor()
     val shown = latest<String, String>(MAX_MESSAGES)
     Messages.edit { message ->
         if (message.json.isEphemeral()) return@edit
@@ -176,12 +177,12 @@ internal fun localEditHistory(switch: Switch, archive: MessageArchive) = switch.
         Views.refresh()
     }
     Views.append(MessageContent) { content, message ->
-        archive.edits(message).ifEmpty { null }?.let { quote(content, it.asReversed().joinToString("\n")) }
+        archive.edits(message).ifEmpty { null }?.let { quote(content, it.asReversed().joinToString("\n"), mutedColor) }
     }
 }
 
 // A copy of the message's text, in the muted color of Discord's timestamps.
-private fun quote(content: View, quoted: String): Copy? {
+private fun quote(content: View, quoted: String, mutedColor: (View) -> Long?): Copy? {
     val text = content.find(TEXT) ?: return null
     val muted = mutedColor(text) ?: return null
     return copy(text) {

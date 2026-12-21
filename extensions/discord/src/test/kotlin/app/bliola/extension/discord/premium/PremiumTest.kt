@@ -4,6 +4,8 @@ package app.bliola.extension.discord.premium
 
 import app.bliola.extension.discord.phoenix.FakeDiscord
 import app.bliola.extension.discord.phoenix.ViewBatch
+import app.bliola.extension.discord.phoenix.node
+import app.bliola.extension.discord.phoenix.render
 import app.bliola.extension.discord.settings.Applies
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
@@ -290,6 +292,14 @@ class PremiumTest {
         themeCard(syncChecked = true)
         assertEquals(emptyList(), presses())
         assertFalse(themeCard(syncChecked = false).grayed(SYNC_ROW))
+    }
+
+    @Test
+    fun `hides the banner that offers every app icon with Nitro and keeps the icons`() {
+        val icons = node("scroll", children = listOf(node("view", "accessibilityId" to wire("app-icon-AppIcon"), "role" to wire("radio"))))
+        val banner = node("stack", children = listOf(node("stack", "accessibilityId" to wire("app-icons-nitro-upsell"), "role" to wire("button"))))
+        val hidden = ViewBatch.props(render(node("view", children = listOf(icons, banner)))).filterValues { it["hidden"] == wire(true) }.keys
+        assertEquals(setOf(4), hidden)
     }
 
     /** The views Discord is told were pressed, from this call on. */

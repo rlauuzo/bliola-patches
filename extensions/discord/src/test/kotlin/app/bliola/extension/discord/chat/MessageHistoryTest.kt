@@ -283,6 +283,15 @@ class MessageHistoryTest {
     }
 
     @Test
+    fun `quotes earlier versions in the color of Discord's timestamps`() {
+        create(5, content = "a")
+        update(5, """"content":"b"""")
+        val timestamp = node("text", "accessibilityId" to wire("message.timestamp:${first + 5}"), "color" to wire(0xFF445566L))
+        val quote = chat(row(timestamp, content(5))).single { it["paragraphs"] != null }
+        assertEquals(0xFF445566L.toDouble(), ViewProps.Span((quote["spans"] as WireValue.Array).items.single() as WireValue.Record).color)
+    }
+
+    @Test
     fun `takes no update that leaves the text as it was for an edit`() {
         create(5, content = "a")
         update(5, """"content":"a","embeds":[]""")

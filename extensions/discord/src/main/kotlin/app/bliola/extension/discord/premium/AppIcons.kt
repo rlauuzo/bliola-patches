@@ -5,7 +5,6 @@ package app.bliola.extension.discord.premium
 
 import android.util.Log
 import app.bliola.extension.discord.chat.TEXT
-import app.bliola.extension.discord.layout.icon
 import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.host.AppIcon
 import app.reseam.discord.phoenix.host.Host
@@ -42,7 +41,7 @@ internal object AppIcons {
     private val radio = AppIconRow.part(view { follows(label) })
 
     fun install() {
-        Views.hide(view { kind("stack"); follows(view { contains(AppIconRow.match) }); contains(icon("ic_mana_nitro_wheel")) })
+        Views.hide(view { kind("stack"); child(view { accessibilityId("app-icons-nitro-upsell") }) })
         Views.on(AppIconRow, "press") { _, id, _ ->
             select(id, onError = { Log.w("Bliola", "app icon: $it") }) { onResult ->
                 Host.request(AppIcon.Set, AppIconResult, AppIconResult::id, { request -> AppIcon.Set(id, request) }) { result ->
