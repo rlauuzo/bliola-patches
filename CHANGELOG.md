@@ -1,3 +1,9 @@
+## [1.0.1-dev.2](https://github.com/rlauuzo/bliola-patches/compare/v1.0.1-dev.1...v1.0.1-dev.2) (2026-12-21)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Match views with cheaper tests on every render ([#71](https://github.com/rlauuzo/bliola-patches/issues/71)) ([af3b1d8](https://github.com/rlauuzo/bliola-patches/commit/af3b1d84dbf97d4fcaff9d9185ee86a6b40ad239))
+
 ## [1.0.1-dev.1](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0...v1.0.1-dev.1) (2026-12-21)
 
 ### 🐛 Bug Fixes
