@@ -87,7 +87,8 @@ fun hideGroupChatPromotion(switch: Switch) = switch.gated {
 
 fun hidePickerPromotions(switch: Switch) = switch.gated {
     val expressions = view { kind("list"); contains(view { accessibilityIdStartingWith("expression.") }) }
-    Views.hide(view { child(view { on("press"); contains(NITRO_ICON) }); within(expressions) })
+    // The promotion is an item of the list. Testing that first passes over the list itself and every view outside one.
+    Views.hide(view { has({ it.parent?.kind }, "list"); child(view { on("press"); contains(NITRO_ICON) }); within(expressions) })
 }
 
 // The picker shows a server's top emoji only when Discord returns some.

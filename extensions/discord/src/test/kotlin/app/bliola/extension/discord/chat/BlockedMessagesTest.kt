@@ -4,6 +4,7 @@ package app.bliola.extension.discord.chat
 
 import app.bliola.extension.discord.phoenix.FakeDiscord
 import app.bliola.extension.discord.phoenix.ViewBatch
+import app.bliola.extension.discord.phoenix.forgetViews
 import app.bliola.extension.discord.settings.Applies
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
@@ -124,6 +125,16 @@ class BlockedMessagesTest {
     @Test
     fun `opens a collapsed row and never a label inside a message`() = withSwitches(show) {
         ready()
+        assertEquals(listOf("collapsed"), pressedInChat())
+    }
+
+    @Test
+    fun `opens a collapsed row again in a new guest that numbers its views the same`() = withSwitches(show) {
+        ready()
+        val ids = nextNode
+        assertEquals(listOf("collapsed"), pressedInChat())
+        forgetViews()
+        nextNode = ids
         assertEquals(listOf("collapsed"), pressedInChat())
     }
 

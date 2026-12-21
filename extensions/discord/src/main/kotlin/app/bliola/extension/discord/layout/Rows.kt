@@ -7,12 +7,14 @@ import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.ui.CloneEdit
 import app.reseam.discord.phoenix.ui.Copy
 import app.reseam.discord.phoenix.ui.View
+import app.reseam.discord.phoenix.ui.ViewProps.FloatOrString
 import app.reseam.discord.phoenix.ui.ViewMatch
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.borderColor
 import app.reseam.discord.phoenix.ui.borderSides
 import app.reseam.discord.phoenix.ui.borderWidth
 import app.reseam.discord.phoenix.ui.copy
+import app.reseam.discord.phoenix.ui.height
 import app.reseam.discord.phoenix.ui.hidden
 import app.reseam.discord.phoenix.ui.radius
 import app.reseam.discord.phoenix.ui.radiusBottomLeft
@@ -23,11 +25,11 @@ import app.reseam.discord.phoenix.ui.role
 import app.reseam.discord.phoenix.ui.uri
 import app.reseam.discord.phoenix.ui.view
 
-// Discord's grouped lists, in settings, sheets and menus. A row has a role, and rows are separated by a view
-// between them or by their bottom border.
+// Discord's grouped lists, in settings, sheets and menus. A row has a role, and rows are separated by a view one
+// point high between them or by their bottom border.
 internal val ROW = view { has(View::role, "button") }
 
-private val SEPARATOR = view { has(View::role, null) }
+private val SEPARATOR = view { has(View::height, FloatOrString.Float(1f)); has(View::role, null) }
 
 internal fun iconUri(name: String) = "res://$name"
 

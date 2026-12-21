@@ -10,6 +10,7 @@ import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.ui.Views
 import com.discord.nativeapp.leyline.bridge.WasmRuntime
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Stands between Discord's Java code and Phoenix, its native guest. The bridge patch redirects Discord's
@@ -39,7 +40,7 @@ object GuestRuntime {
             deleteLoginCopy()
             registerFeatures()
         }
-        Views.reset()
+        forgetViews()
         val handler = Handler(Looper.myLooper()!!)
         val edited = EditedBridge(bridge)
         val created = GuestPoster(
@@ -66,6 +67,17 @@ object GuestRuntime {
         val events = editEvents(frame) { event -> Host.deliver(event).also { Host.delivered() } } ?: return true
         return WasmRuntime.nativeDispatch(handle, SameFrame.dispatch(events) ?: return true)
     }
+}
+
+private val viewIdSets = CopyOnWriteArrayList<MutableSet<Int>>()
+
+/** A set of view ids that [forgetViews] empties, since a guest that starts may number its views afresh. */
+internal fun viewIdSet(): MutableSet<Int> = ConcurrentHashMap.newKeySet<Int>().also(viewIdSets::add)
+
+/** Resets [Views] and empties every [viewIdSet], for a guest that starts. */
+internal fun forgetViews() {
+    Views.reset()
+    viewIdSets.forEach { it.clear() }
 }
 
 /** Tracks live guests by handle so tearing down an old host still zeroes its poster after a newer one starts. */

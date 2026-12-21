@@ -5,6 +5,7 @@
 
 package app.bliola.extension.discord.chat
 
+import app.bliola.extension.discord.phoenix.viewIdSet
 import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.Messages
 import app.reseam.discord.phoenix.discord.RelationshipType
@@ -46,7 +47,7 @@ internal fun hidesMessagesOf(author: String) = hiding?.enabled == true && author
 fun showBlockedMessages(switch: Switch) {
     BlockedUsers.follow()
     switch.gated {
-        val opened = ConcurrentHashMap.newKeySet<Int>()
+        val opened = viewIdSet()
         Views.edit(COLLAPSED) {
             if (hiding?.enabled != true && BlockedUsers.any && opened.add(id)) Views.send(this, "press")
         }

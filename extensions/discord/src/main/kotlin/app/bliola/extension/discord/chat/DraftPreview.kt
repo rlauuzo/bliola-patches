@@ -119,7 +119,14 @@ private fun remove(preview: Preview) {
 }
 
 // The id is ASCII digits, so a JSON or form body holds its bytes as they are, and an upload is never decoded.
-private fun ByteArray.contains(part: ByteArray) = (0..size - part.size).any { at -> part.indices.all { this[at + it] == part[it] } }
+private fun ByteArray.contains(part: ByteArray): Boolean {
+    for (at in 0..size - part.size) {
+        var matched = 0
+        while (matched < part.size && this[at + matched] == part[matched]) matched++
+        if (matched == part.size) return true
+    }
+    return false
+}
 
 private fun isoTime(time: Long): String =
     SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(time))
