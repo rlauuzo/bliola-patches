@@ -3,6 +3,12 @@
 package app.bliola.extension.discord.chat
 
 import app.bliola.extension.discord.phoenix.FakeDiscord
+import app.bliola.extension.discord.phoenix.OwnCalls
+import app.reseam.discord.phoenix.Phoenix
+import app.reseam.discord.phoenix.host.Host
+import app.reseam.discord.phoenix.host.WebSocket
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -115,6 +121,27 @@ class MembersTest {
         FakeDiscord.received("MESSAGE_CREATE", """{"id":"33","channel_id":"9","guild_id":"22","author":{"id":"7"},"webhook_id":null}""")
         assertNull(Members.usersOf("32")?.author)
         assertEquals("7", Members.usersOf("33")?.author)
+    }
+
+    // Member 8 of server 47 comes meanwhile, as Discord's own request brings it, so it is not asked for again.
+    @Test
+    fun `asks the gateway Discord opened for the members views wait for, a server at a time`() {
+        Host.invoke(FakeDiscord.phoenixCall(WebSocket.SendText, WebSocket.SendText(3, """{"op":2,"d":{}}""".toByteArray())))
+        Members.inServer("47", "7")
+        Members.inServer("47", "8")
+        Members.inServer("48", "7")
+        FakeDiscord.received("GUILD_MEMBERS_CHUNK", """{"guild_id":"47","members":[{"user":{"id":"8"},"roles":[]}]}""")
+        val calls = LinkedBlockingQueue<ByteArray>()
+        Phoenix.connect(enqueue = { }, call = { calls += it })
+        // The servers' roles are fetched too, by requests that send nothing.
+        val sent = generateSequence { calls.poll(3, TimeUnit.SECONDS) }.map(OwnCalls::sendText).filter { it.payload.isNotEmpty() }.take(2).toList()
+        assertEquals(listOf(3, 3), sent.map { it.id })
+        val requests = sent.map { JSONObject(it.payload.decodeToString()) }
+        assertEquals(listOf(8, 8), requests.map { it.getInt("op") })
+        assertEquals(
+            listOf("[\"47\"] [\"7\"] false", "[\"48\"] [\"7\"] false"),
+            requests.map { it.getJSONObject("d").run { "${getJSONArray("guild_id")} ${getJSONArray("user_ids")} ${getBoolean("presences")}" } }
+        )
     }
 
     companion object {

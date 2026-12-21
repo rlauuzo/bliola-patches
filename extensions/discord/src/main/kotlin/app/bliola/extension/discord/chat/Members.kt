@@ -15,15 +15,27 @@ import app.reseam.discord.phoenix.gateway.PassiveUpdateV2
 import app.reseam.discord.phoenix.gateway.Ready
 import app.reseam.discord.phoenix.gateway.ReadySupplemental
 import app.reseam.discord.phoenix.gateway.VoiceStateUpdate
+import app.reseam.discord.phoenix.host.Host
+import app.reseam.discord.phoenix.host.WebSocket
 import app.reseam.discord.phoenix.json.RawObject
 import app.reseam.discord.phoenix.ui.Views
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import org.json.JSONArray
 import org.json.JSONObject
 
 private const val MAX_MEMBERS = 5000
 private const val MAX_MESSAGES = 1000
 private const val REFETCH_NS = 30_000_000_000L
+private const val GATHER_MS = 1000L
+
+// Discord's gateway takes up to 100 users in a request for members.
+private const val MAX_REQUESTED = 100
+
+// Discord's identify and resume, the first message it sends on each gateway connection.
+private val GATEWAY_OPENINGS = listOf("{\"op\":2,", "{\"op\":6,")
 
 // The member list Discord shows beside a chat, which the runtime has no event for.
 private val GuildMemberListUpdate = GatewayEvent("GUILD_MEMBER_LIST_UPDATE", ::RawObject)
@@ -43,24 +55,41 @@ internal data class MessageUsers(val author: String?, val mentions: List<Mention
  * in, and views are drawn again once it comes or changes.
  */
 internal object Members {
-    // A session's server roles and when each was last fetched. A new session replaces them, so a fetch the last one
-    // started keeps its roles to itself.
+    // A session's server roles, and when each server's roles or member was last asked for, keyed by the server or the
+    // server and user. A new session replaces them, so a fetch the last one started keeps its roles to itself.
     private class Session {
         val roles = ConcurrentHashMap<String, ServerRoles>()
-        val fetchedAt = ConcurrentHashMap<String, Long>()
+        val fetchedAt = ConcurrentHashMap<Any, Long>()
+
+        // Whether to ask for [key] now: an unanswered request is made again after a while, not at every draw.
+        fun due(key: Any): Boolean {
+            val now = System.nanoTime()
+            var due = false
+            fetchedAt.compute(key) { _, at -> if (at == null || now - at > REFETCH_NS) now.also { due = true } else at }
+            return due
+        }
     }
 
     private val members = Recent<Pair<String, String>, Member>(MAX_MEMBERS)
     private val messages = Recent<String, MessageUsers>(MAX_MESSAGES)
     private val following = AtomicBoolean()
+    private val worker = Executors.newSingleThreadScheduledExecutor { task -> Thread(task, "bliola-members").apply { isDaemon = true } }
+
+    // The members to ask for at the next request, which is due exactly while this is not empty.
+    private val wanted = LinkedHashSet<Pair<String, String>>()
 
     @Volatile
     private var session = Session()
 
+    // The id of Discord's gateway connection, null until Discord opens one.
+    @Volatile
+    private var gateway: Int? = null
+
     /** [server]'s roles and [user]'s membership of it. */
     fun inServer(server: String, user: String): Pair<ServerRoles, Member>? {
-        val member = memberOf(server, user) ?: return null
-        return rolesOf(server)?.let { it to member }
+        val roles = rolesOf(server)
+        val member = memberOf(server, user) ?: return null.also { want(server, user) }
+        return roles?.let { it to member }
     }
 
     fun memberOf(server: String, user: String): Member? = members[server to user]
@@ -78,6 +107,11 @@ internal object Members {
         // optional.
         Phoenix.ungated {
             Messages.edit { message -> read(message.json) }
+            Host.on(WebSocket.SendText) { send ->
+                val opening = send.payload.copyOf(minOf(send.payload.size, GATEWAY_OPENINGS[0].length)).decodeToString()
+                if (opening in GATEWAY_OPENINGS) gateway = send.id
+                true
+            }
             Gateway.on(Ready) { ready ->
                 // A new session may be another account's, and the servers' roles may have changed meanwhile.
                 members.clear()
@@ -103,21 +137,42 @@ internal object Members {
         }
     }
 
-    // Null until the server's roles are in, which draws the views again. A failed fetch is tried again after a while,
-    // not at every draw.
+    // Null until the server's roles are in, which draws the views again.
     private fun rolesOf(server: String): ServerRoles? {
         val session = session
         session.roles[server]?.let { return it }
-        val now = System.nanoTime()
-        var due = false
-        session.fetchedAt.compute(server) { _, at -> if (at == null || now - at > REFETCH_NS) now.also { due = true } else at }
-        if (due) {
+        if (session.due(server)) {
             GuildData.guild(server).thenAccept { guild ->
                 session.roles[server] = ServerRoles(guild.json)
                 Views.refresh()
             }
         }
         return null
+    }
+
+    // Discord asks the gateway for the authors of messages it loads, but a restarted Discord takes the members of the
+    // messages it saved from its own cache, unseen. So a member a view still waits for a moment later is asked for as
+    // Discord asks, and comes as a chunk of members.
+    private fun want(server: String, user: String) {
+        if (!session.due(server to user)) return
+        synchronized(wanted) {
+            if (wanted.isEmpty()) worker.schedule(::ask, GATHER_MS, TimeUnit.MILLISECONDS)
+            wanted += server to user
+        }
+    }
+
+    private fun ask() {
+        val asked = synchronized(wanted) { wanted.toList().also { wanted.clear() } }
+        val gateway = gateway ?: return
+        asked.filter { (server, user) -> memberOf(server, user) == null }.groupBy({ it.first }, { it.second }).forEach { (server, users) ->
+            users.chunked(MAX_REQUESTED).forEach { ids ->
+                val request = JSONObject().put("op", 8).put(
+                    "d",
+                    JSONObject().put("guild_id", JSONArray().put(server)).put("user_ids", JSONArray(ids)).put("presences", false)
+                )
+                Host.call(WebSocket.SendText, WebSocket.SendText(gateway, request.toString().toByteArray()))
+            }
+        }
     }
 
     // A message in a server carries its author's membership and that of each user it mentions, without their users.
