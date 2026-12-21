@@ -149,7 +149,7 @@ class RoleMarksTest {
         assertEquals(listOf(wire(StaffTag.MANAGER.name)), renderNothing().badges().map { it["text"] })
     }
 
-    // Server details fetched the server before its roles changed, so the badges fetch it again.
+    // Server details fetched the server before its roles changed.
     @Test
     fun `fetches a server again when its roles change before the badges read them`() {
         Phoenix.connect(enqueue = { queued += it }, call = { requests += OwnCalls.request(it) })

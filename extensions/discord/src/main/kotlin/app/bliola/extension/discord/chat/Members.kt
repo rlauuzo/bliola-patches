@@ -180,8 +180,8 @@ internal object Members {
     }
 
     // A server's roles fetched this session follow the changes Discord's gateway sends, and the open server's views are
-    // drawn again when they change. A server whose roles are not in yet is fetched again when they are read, since server
-    // details may have fetched it before the change.
+    // drawn again when they change. A server whose roles are not in yet loses its cached fetch, since server details may
+    // have fetched it before the change.
     private fun changed(server: Any?, change: (ServerRoles) -> ServerRoles) {
         if (server !is String) return
         var changed = false
