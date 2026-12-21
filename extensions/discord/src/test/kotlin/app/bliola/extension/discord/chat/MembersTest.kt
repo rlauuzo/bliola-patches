@@ -3,6 +3,12 @@
 package app.bliola.extension.discord.chat
 
 import app.bliola.extension.discord.phoenix.FakeDiscord
+import app.bliola.extension.discord.phoenix.OwnCalls
+import app.reseam.discord.phoenix.Phoenix
+import app.reseam.discord.phoenix.host.Host
+import app.reseam.discord.phoenix.host.WebSocket
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -115,6 +121,34 @@ class MembersTest {
         FakeDiscord.received("MESSAGE_CREATE", """{"id":"33","channel_id":"9","guild_id":"22","author":{"id":"7"},"webhook_id":null}""")
         assertNull(Members.usersOf("32")?.author)
         assertEquals("7", Members.usersOf("33")?.author)
+    }
+
+    // The members are wanted before Discord opens its gateway connection, and member 8 of server 47 comes meanwhile,
+    // as Discord's own request brings it, so it is not asked for again. Every frame is made before the calls are
+    // collected, since making one connects the fake's own collector.
+    @Test
+    fun `asks the gateway Discord opens for the members views wait for, a server at a time`() {
+        val opening = FakeDiscord.phoenixCall(WebSocket.SendText, WebSocket.SendText(3, """{"op":2,"d":{}}""".toByteArray()))
+        val closing = FakeDiscord.phoenixCall(WebSocket.Close, WebSocket.Close(3, 1000))
+        val chunk = FakeDiscord.gatewayFrame("""{"t":"GUILD_MEMBERS_CHUNK","s":1,"op":0,"d":{"guild_id":"47","members":[{"user":{"id":"8"},"roles":[]}]}}""")
+        val calls = LinkedBlockingQueue<ByteArray>()
+        Phoenix.connect(enqueue = { }, call = { calls += it })
+        Members.inServer("47", "7")
+        Members.inServer("47", "8")
+        Members.inServer("48", "7")
+        FakeDiscord.deliver(chunk)
+        // Past the second a request waits for more members, so the first try finds no connection.
+        Thread.sleep(1500)
+        Host.invoke(opening)
+        val sent = generateSequence { calls.poll(3, TimeUnit.SECONDS) }.mapNotNull(OwnCalls::sendText).take(2).toList()
+        Host.invoke(closing)
+        assertEquals(listOf(3, 3), sent.map { it.id })
+        val requests = sent.map { JSONObject(it.payload.decodeToString()) }
+        assertEquals(listOf(8, 8), requests.map { it.getInt("op") })
+        assertEquals(
+            listOf("[\"47\"] [\"7\"] false", "[\"48\"] [\"7\"] false"),
+            requests.map { it.getJSONObject("d").run { "${getJSONArray("guild_id")} ${getJSONArray("user_ids")} ${getBoolean("presences")}" } }
+        )
     }
 
     companion object {
