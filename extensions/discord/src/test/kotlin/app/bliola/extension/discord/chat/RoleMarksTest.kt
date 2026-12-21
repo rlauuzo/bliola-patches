@@ -7,6 +7,7 @@ import app.bliola.extension.discord.phoenix.OwnCalls
 import app.bliola.extension.discord.phoenix.ViewBatch
 import app.bliola.extension.discord.phoenix.node
 import app.bliola.extension.discord.phoenix.render
+import app.bliola.extension.discord.servers.GuildData
 import app.bliola.extension.discord.settings.Applies
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
@@ -126,14 +127,38 @@ class RoleMarksTest {
         assertEquals(1, chat.withProp("accessibilityId") { it == wire("message.timestamp:60") }.size)
     }
 
+    // Role 5 trades administrator for managing the server, 32.
     @Test
-    fun `drops a badge when its role loses its permissions`() {
+    fun `relabels a badge when its role's permissions change`() {
         message()
         renderChat()
         answer()
         renderChat()
+        FakeDiscord.received("GUILD_ROLE_UPDATE", """{"guild_id":"$SERVER","role":{"id":"5","position":3,"permissions":"32"}}""")
+        assertEquals(listOf(wire(StaffTag.MANAGER.name)), renderNothing().badges().map { it["text"] })
+    }
+
+    @Test
+    fun `marks a member with a role created after the server's roles were fetched`() {
+        message()
+        renderChat()
+        answer()
+        renderChat()
+        FakeDiscord.received("GUILD_ROLE_CREATE", """{"guild_id":"$SERVER","role":{"id":"6","position":4,"permissions":"32"}}""")
+        FakeDiscord.received("GUILD_MEMBER_UPDATE", """{"guild_id":"$SERVER","user":{"id":"7"},"roles":["6"]}""")
+        assertEquals(listOf(wire(StaffTag.MANAGER.name)), renderNothing().badges().map { it["text"] })
+    }
+
+    // Server details fetched the server before its roles changed, so the badges fetch it again.
+    @Test
+    fun `fetches a server again when its roles change before the badges read them`() {
+        Phoenix.connect(enqueue = { queued += it }, call = { requests += OwnCalls.request(it) })
+        GuildData.guild(SERVER)
+        answer()
         FakeDiscord.received("GUILD_ROLE_UPDATE", """{"guild_id":"$SERVER","role":{"id":"5","position":3,"permissions":"0"}}""")
-        assertTrue(renderChat().badges().isEmpty())
+        message()
+        renderChat()
+        assertEquals(listOf("/guilds/$SERVER"), requests.map { it.url.substringAfter("/v9").substringBefore("?") })
     }
 
     @Test

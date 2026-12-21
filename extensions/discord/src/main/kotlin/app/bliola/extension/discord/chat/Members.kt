@@ -179,11 +179,14 @@ internal object Members {
         return null
     }
 
-    // A server's roles fetched this session follow the changes Discord's gateway sends. Roles not fetched yet come
-    // with their changes when they are.
+    // A server's roles fetched this session follow the changes Discord's gateway sends, and the open server's views are
+    // drawn again when they change. A server whose roles are not in yet is fetched again when they are read, since server
+    // details may have fetched it before the change.
     private fun changed(server: Any?, change: (ServerRoles) -> ServerRoles) {
         if (server !is String) return
-        if (session.roles.computeIfPresent(server) { _, roles -> change(roles) } != null) Views.refresh()
+        var changed = false
+        val roles = session.roles.computeIfPresent(server) { _, roles -> change(roles).also { changed = it !== roles } }
+        if (roles == null) GuildData.forgetGuild(server) else if (changed && server == OpenServer.id) Views.refresh()
     }
 
     // Discord asks the gateway for the authors of messages it loads, but a restarted Discord takes the members of the
@@ -276,9 +279,12 @@ internal object Members {
     }
 }
 
-/** A server's owner and roles, read from its guild object and changed by role and owner updates, each field optional. */
+/**
+ * A server's owner and roles, read from its guild object and changed by role and owner updates, each field optional. A
+ * change that alters nothing these roles hold returns them, the same object.
+ */
 internal class ServerRoles private constructor(val owner: String?, private val everyone: String?, private val roles: Map<String, Role>) {
-    private class Role(val color: Int, val position: Int, val permissions: Long)
+    private data class Role(val color: Int, val position: Int, val permissions: Long)
 
     constructor(guild: JSONObject) : this(
         guild.opt("owner_id") as? String,
@@ -286,12 +292,15 @@ internal class ServerRoles private constructor(val owner: String?, private val e
         guild.optJSONArray("roles").objects().mapNotNull(::role).toMap()
     )
 
-    /** These roles with [role], a role object, added or replaced, or unchanged when it names no role. */
-    fun withRole(role: JSONObject): ServerRoles = role(role)?.let { ServerRoles(owner, everyone, roles + it) } ?: this
+    /** These roles with [role], a role object, added or replaced. */
+    fun withRole(role: JSONObject): ServerRoles {
+        val (id, parsed) = role(role) ?: return this
+        return if (roles[id] == parsed) this else ServerRoles(owner, everyone, roles + (id to parsed))
+    }
 
-    fun withoutRole(id: String) = ServerRoles(owner, everyone, roles - id)
+    fun withoutRole(id: String) = if (id in roles) ServerRoles(owner, everyone, roles - id) else this
 
-    fun withOwner(owner: String) = ServerRoles(owner, everyone, roles)
+    fun withOwner(owner: String) = if (owner == this.owner) this else ServerRoles(owner, everyone, roles)
 
     /** The color of the highest of [member]'s roles that has one, as Discord colors names, or null. */
     fun color(member: List<String>): Int? = member.mapNotNull(roles::get).filter { it.color != 0 }.maxByOrNull { it.position }?.color
