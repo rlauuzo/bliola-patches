@@ -1,3 +1,10 @@
+## [1.0.1-dev.1](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0...v1.0.1-dev.1) (2026-12-21)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Show Moderator badges after a restart ([#68](https://github.com/rlauuzo/bliola-patches/issues/68)) ([227d800](https://github.com/rlauuzo/bliola-patches/commit/227d800d296f5db05be7d4d2d13b061108a5b46b))
+* **Discord:** Update Moderator badges when roles or the owner change ([#69](https://github.com/rlauuzo/bliola-patches/issues/69)) ([2dd08dc](https://github.com/rlauuzo/bliola-patches/commit/2dd08dc9a7df51c8cfb1bb4276f8ff50fc603073))
+
 ## 1.0.0 (2026-12-20)
 
 ### ✨ New Features
