@@ -42,7 +42,7 @@ internal val CONFIRMATION = view { matching(ALERT); contains(view { accessibilit
 internal fun followTimestampColor(): (text: View) -> Long? {
     // Views.render both sets and reads it, under its lock.
     var timestamp: Long? = null
-    Views.edit(MessageTimestamp) { timestamp = color }
+    Views.edit(MessageTimestamp) { timestamp = color ?: timestamp }
     return { text -> timestamp ?: text.color }
 }
 
