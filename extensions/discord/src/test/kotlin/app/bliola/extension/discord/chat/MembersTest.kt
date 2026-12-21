@@ -123,18 +123,25 @@ class MembersTest {
         assertEquals("7", Members.usersOf("33")?.author)
     }
 
-    // Member 8 of server 47 comes meanwhile, as Discord's own request brings it, so it is not asked for again.
+    // The members are wanted before Discord opens its gateway connection, and member 8 of server 47 comes meanwhile,
+    // as Discord's own request brings it, so it is not asked for again. Every frame is made before the calls are
+    // collected, since making one connects the fake's own collector.
     @Test
-    fun `asks the gateway Discord opened for the members views wait for, a server at a time`() {
-        Host.invoke(FakeDiscord.phoenixCall(WebSocket.SendText, WebSocket.SendText(3, """{"op":2,"d":{}}""".toByteArray())))
+    fun `asks the gateway Discord opens for the members views wait for, a server at a time`() {
+        val opening = FakeDiscord.phoenixCall(WebSocket.SendText, WebSocket.SendText(3, """{"op":2,"d":{}}""".toByteArray()))
+        val closing = FakeDiscord.phoenixCall(WebSocket.Close, WebSocket.Close(3, 1000))
+        val chunk = FakeDiscord.gatewayFrame("""{"t":"GUILD_MEMBERS_CHUNK","s":1,"op":0,"d":{"guild_id":"47","members":[{"user":{"id":"8"},"roles":[]}]}}""")
+        val calls = LinkedBlockingQueue<ByteArray>()
+        Phoenix.connect(enqueue = { }, call = { calls += it })
         Members.inServer("47", "7")
         Members.inServer("47", "8")
         Members.inServer("48", "7")
-        FakeDiscord.received("GUILD_MEMBERS_CHUNK", """{"guild_id":"47","members":[{"user":{"id":"8"},"roles":[]}]}""")
-        val calls = LinkedBlockingQueue<ByteArray>()
-        Phoenix.connect(enqueue = { }, call = { calls += it })
-        // The servers' roles are fetched too, by requests that send nothing.
-        val sent = generateSequence { calls.poll(3, TimeUnit.SECONDS) }.map(OwnCalls::sendText).filter { it.payload.isNotEmpty() }.take(2).toList()
+        FakeDiscord.deliver(chunk)
+        // Past the second a request waits for more members, so the first try finds no connection.
+        Thread.sleep(1500)
+        Host.invoke(opening)
+        val sent = generateSequence { calls.poll(3, TimeUnit.SECONDS) }.mapNotNull(OwnCalls::sendText).take(2).toList()
+        Host.invoke(closing)
         assertEquals(listOf(3, 3), sent.map { it.id })
         val requests = sent.map { JSONObject(it.payload.decodeToString()) }
         assertEquals(listOf(8, 8), requests.map { it.getInt("op") })

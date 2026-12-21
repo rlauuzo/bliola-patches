@@ -55,19 +55,11 @@ internal data class MessageUsers(val author: String?, val mentions: List<Mention
  * in, and views are drawn again once it comes or changes.
  */
 internal object Members {
-    // A session's server roles, and when each server's roles or member was last asked for, keyed by the server or the
-    // server and user. A new session replaces them, so a fetch the last one started keeps its roles to itself.
+    // A session's server roles and when each was last fetched. A new session replaces them, so a fetch the last one
+    // started keeps its roles to itself.
     private class Session {
         val roles = ConcurrentHashMap<String, ServerRoles>()
-        val fetchedAt = ConcurrentHashMap<Any, Long>()
-
-        // Whether to ask for [key] now: an unanswered request is made again after a while, not at every draw.
-        fun due(key: Any): Boolean {
-            val now = System.nanoTime()
-            var due = false
-            fetchedAt.compute(key) { _, at -> if (at == null || now - at > REFETCH_NS) now.also { due = true } else at }
-            return due
-        }
+        val fetchedAt = ConcurrentHashMap<String, Long>()
     }
 
     private val members = Recent<Pair<String, String>, Member>(MAX_MEMBERS)
@@ -75,8 +67,10 @@ internal object Members {
     private val following = AtomicBoolean()
     private val worker = Executors.newSingleThreadScheduledExecutor { task -> Thread(task, "bliola-members").apply { isDaemon = true } }
 
-    // The members to ask for at the next request, which is due exactly while this is not empty.
+    // The members to ask for, and when each member was last asked for on the open connection, both guarded by
+    // [wanted]. A request is due when the first member is wanted and when a connection opens.
     private val wanted = LinkedHashSet<Pair<String, String>>()
+    private val askedAt = latest<Pair<String, String>, Long>(MAX_MEMBERS)
 
     @Volatile
     private var session = Session()
@@ -108,13 +102,24 @@ internal object Members {
         Phoenix.ungated {
             Messages.edit { message -> read(message.json) }
             Host.on(WebSocket.SendText) { send ->
-                val opening = send.payload.copyOf(minOf(send.payload.size, GATEWAY_OPENINGS[0].length)).decodeToString()
-                if (opening in GATEWAY_OPENINGS) gateway = send.id
+                if (send.payload.decodeToString(endIndex = minOf(send.payload.size, GATEWAY_OPENINGS[0].length)) in GATEWAY_OPENINGS) {
+                    gateway = send.id
+                    // Requests on the connection before may have gone unanswered.
+                    synchronized(wanted) {
+                        askedAt.clear()
+                        if (wanted.isNotEmpty()) askSoon()
+                    }
+                }
+                true
+            }
+            Host.on(WebSocket.Close) { close ->
+                if (close.id == gateway) gateway = null
                 true
             }
             Gateway.on(Ready) { ready ->
                 // A new session may be another account's, and the servers' roles may have changed meanwhile.
                 members.clear()
+                synchronized(wanted) { wanted.clear() }
                 session = Session()
                 GuildData.clear()
                 mergedMembers(ready.json)
@@ -137,11 +142,15 @@ internal object Members {
         }
     }
 
-    // Null until the server's roles are in, which draws the views again.
+    // Null until the server's roles are in, which draws the views again. A failed fetch is tried again after a while,
+    // not at every draw.
     private fun rolesOf(server: String): ServerRoles? {
         val session = session
         session.roles[server]?.let { return it }
-        if (session.due(server)) {
+        val now = System.nanoTime()
+        var due = false
+        session.fetchedAt.compute(server) { _, at -> if (at == null || now - at > REFETCH_NS) now.also { due = true } else at }
+        if (due) {
             GuildData.guild(server).thenAccept { guild ->
                 session.roles[server] = ServerRoles(guild.json)
                 Views.refresh()
@@ -154,17 +163,24 @@ internal object Members {
     // messages it saved from its own cache, unseen. So a member a view still waits for a moment later is asked for as
     // Discord asks, and comes as a chunk of members.
     private fun want(server: String, user: String) {
-        if (!session.due(server to user)) return
-        synchronized(wanted) {
-            if (wanted.isEmpty()) worker.schedule(::ask, GATHER_MS, TimeUnit.MILLISECONDS)
-            wanted += server to user
-        }
+        synchronized(wanted) { if (wanted.add(server to user) && wanted.size == 1) askSoon() }
     }
 
+    private fun askSoon() {
+        worker.schedule(::ask, GATHER_MS, TimeUnit.MILLISECONDS)
+    }
+
+    // Without a connection the members stay wanted until one opens. A member not found is asked for again after a while,
+    // not at every draw.
     private fun ask() {
-        val asked = synchronized(wanted) { wanted.toList().also { wanted.clear() } }
         val gateway = gateway ?: return
-        asked.filter { (server, user) -> memberOf(server, user) == null }.groupBy({ it.first }, { it.second }).forEach { (server, users) ->
+        val now = System.nanoTime()
+        val asked = synchronized(wanted) {
+            wanted.filter { key -> memberOf(key.first, key.second) == null && askedAt[key]?.let { now - it > REFETCH_NS } != false }
+                .onEach { askedAt[it] = now }
+                .also { wanted.clear() }
+        }
+        asked.groupBy({ it.first }, { it.second }).forEach { (server, users) ->
             users.chunked(MAX_REQUESTED).forEach { ids ->
                 val request = JSONObject().put("op", 8).put(
                     "d",
