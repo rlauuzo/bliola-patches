@@ -39,7 +39,7 @@ internal val CONFIRMATION = view { matching(ALERT); contains(view { accessibilit
  * Follows the color of Discord's timestamps, from a feature's gated install. The returned function gives the muted
  * color for a message's text, which is the last timestamp's color, or the text's own before a timestamp is drawn.
  */
-internal fun followTimestampColor(): (text: View) -> Long? {
+internal fun followTimestampColor(): (View) -> Long? {
     // Views.render both sets and reads it, under its lock.
     var timestamp: Long? = null
     Views.edit(MessageTimestamp) { timestamp = color ?: timestamp }

@@ -74,7 +74,7 @@ private val viewIdSets = CopyOnWriteArrayList<MutableSet<Int>>()
 /** A set of view ids that [forgetViews] empties, since a guest that starts may number its views afresh. */
 internal fun viewIdSet(): MutableSet<Int> = ConcurrentHashMap.newKeySet<Int>().also(viewIdSets::add)
 
-/** Resets [Views] and empties every [viewIdSet], for a guest that starts. */
+/** Call when a guest starts, so no feature acts on a view id the previous guest used. */
 internal fun forgetViews() {
     Views.reset()
     viewIdSets.forEach { it.clear() }
