@@ -1,3 +1,9 @@
+## [1.1.0-dev.8](https://github.com/rlauuzo/bliola-patches/compare/v1.1.0-dev.7...v1.1.0-dev.8) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Reveal spoilers again and load older messages past blocked ones ([#79](https://github.com/rlauuzo/bliola-patches/issues/79)) ([931b968](https://github.com/rlauuzo/bliola-patches/commit/931b9681cb739fbc89d729718c62acc07707c195))
+
 ## [1.1.0-dev.7](https://github.com/rlauuzo/bliola-patches/compare/v1.1.0-dev.6...v1.1.0-dev.7) (2026-12-22)
 
 ### 🐛 Bug Fixes
