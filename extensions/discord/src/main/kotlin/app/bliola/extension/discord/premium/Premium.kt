@@ -17,6 +17,7 @@ import app.reseam.discord.phoenix.ui.KeyedIds
 import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.ViewMatch
 import app.reseam.discord.phoenix.ui.ViewProps
+import app.reseam.discord.phoenix.ui.ViewProps.FloatOrString
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.absolute
 import app.reseam.discord.phoenix.ui.accessibilityChecked
@@ -153,14 +154,14 @@ fun stickerLinks(switch: Switch) {
 
 /**
  * Hides what marks a part of the composer's picker as locked, in the tab whose cells have ids that start with [cells]:
- * the line above that part, the color behind it, and the locks on the servers in the [bar] below.
+ * the lines around that part, the color behind it, and the locks on the servers in the [bar] below.
  */
 private fun hidePickerLocks(cells: String, bar: ViewMatch) {
     val anyCell = view { accessibilityIdStartingWith("expression.") }
     val list = view { kind("list"); has({ it.find(anyCell)?.accessibilityId?.startsWith(cells) }, true); matching(IN_COMPOSER_PICKER) }
-    val lockOnLine = view { has(View::absolute, true); child(view { child(LOCK) }) }
+    val line = view { has(View::height, FloatOrString.Float(1f)) }
     // Most rows of cells have no height of their own, so testing it first saves a look inside them.
-    Views.hide(view { has({ it.height != null }, true); has({ it.parent?.kind }, "list"); child(view { child(lockOnLine) }); within(list) })
+    Views.hide(view { has({ it.height != null }, true); has({ it.parent?.kind }, "list"); child(view { child(line) }); within(list) })
     Views.hide(view { has(View::opacity, 0.1f); has(View::absolute, true); within(list) })
     Views.hide(view { matching(LOCK_COVER); within(view { kind("hscroll"); matching(bar); matching(IN_COMPOSER_PICKER) }) })
 }

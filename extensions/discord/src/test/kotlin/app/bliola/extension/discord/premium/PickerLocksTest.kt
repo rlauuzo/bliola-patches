@@ -41,16 +41,17 @@ class PickerLocksTest {
 
     private fun color(name: String) = node("stack", absolute, "opacity" to wire(0.1f.toDouble()), name(name))
 
-    private val line = node("stack", name("line"), "height" to wire(28.0), children = listOf(
-        group(node("stack", absolute, children = listOf(color("glow"))), node("view"), node("view", absolute, children = listOf(group(lock))))
+    private fun line(name: String, vararg over: Node) = node("stack", name(name), "height" to wire(28.0), children = listOf(
+        group(node("stack", absolute, children = listOf(color("glow"))), node("view", "height" to wire(1.0)), *over)
     ))
 
-    /** A tab of the picker: a list of [cells] below the line and [recent] above it, over the bar of servers, which [first] starts. */
+    /** A tab of the picker: a list of [cells] between two lines and [recent] above them, over the bar of servers, which [first] starts. */
     private fun tab(vararg cells: Node, recent: Node = group(), first: Node = group()) = group(
         node("view", "accessibilityId" to wire("xp.grid"), children = listOf(node("list", children = listOf(
             recent,
-            line,
-            node("stack", children = listOf(group(color("color"), *cells)))
+            line("line", node("view", absolute, children = listOf(group(lock)))),
+            node("stack", children = listOf(group(color("color"), *cells))),
+            line("end")
         )))),
         node("hscroll", children = listOf(group(first, group(group(node("image"), cover("server"))))))
     )
@@ -90,18 +91,18 @@ class PickerLocksTest {
     @Test
     fun `keeps the locks of the tab whose switch is off`() {
         board.set(freemojiSwitch, false)
-        assertEquals(listOf("line", "glow", "color", "emoji", "server"), shown(emojiTab))
+        assertEquals(listOf("line", "glow", "color", "emoji", "end", "glow", "server"), shown(emojiTab))
         assertEquals(listOf("art 1", "art 2", "sticker 2"), shown(stickerTab))
         board.set(freemojiSwitch, true)
         board.set(stickersSwitch, false)
         assertEquals(emptyList(), shown(emojiTab))
-        assertEquals(listOf("art 1", "sticker 1", "line", "glow", "color", "art 2", "sticker 2", "server"), shown(stickerTab))
+        assertEquals(listOf("art 1", "sticker 1", "line", "glow", "color", "art 2", "sticker 2", "end", "glow", "server"), shown(stickerTab))
     }
 
     // A reaction can't be a link.
     @Test
     fun `keeps the locks in the picker for reactions`() =
-        assertEquals(listOf("line", "glow", "color", "emoji", "server"), shown(emojiTab, host = name("sheet")).drop(1))
+        assertEquals(listOf("line", "glow", "color", "emoji", "end", "glow", "server"), shown(emojiTab, host = name("sheet")).drop(1))
 
     @Test
     fun `shows no lock on an emoji that Discord suggests while typing`() {
