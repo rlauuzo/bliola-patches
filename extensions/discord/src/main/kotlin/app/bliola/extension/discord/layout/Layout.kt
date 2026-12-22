@@ -83,7 +83,9 @@ fun hideContactSyncPrompt(switch: Switch) = switch.gated {
 }
 
 fun hideGroupChatPromotion(switch: Switch) = switch.gated {
-    Views.hide(view { accessibilityId("gdm-banner") })
+    // The first is in the screens that start a group, the second in the group's chat, inside a view that pads it.
+    Views.hide(cardOf("gdm-banner-cta"))
+    Views.hide(view { child(cardOf("gdm-nitro-banner-button")) })
 }
 
 fun hidePickerPromotions(switch: Switch) = switch.gated {

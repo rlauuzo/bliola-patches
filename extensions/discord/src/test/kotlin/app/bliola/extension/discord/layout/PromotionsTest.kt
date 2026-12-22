@@ -63,6 +63,20 @@ class PromotionsTest {
         assertEquals(listOf<String?>("add by username"), visible(group(text("add by username"), group(card))))
     }
 
+    @Test
+    fun `hides the banner on the screens that start a group`() {
+        val banner = group(group(text("title"), text("subtitle")), group(button("gdm-banner-cta")))
+        assertEquals(listOf<String?>("friends"), visible(group(banner, text("friends"))))
+    }
+
+    @Test
+    fun `hides the banner in a group chat with the space around it`() {
+        val padding = "padding" to wire(24.0)
+        val banner = group(group(text("title"), text("subtitle")), group(button("gdm-nitro-banner-button")))
+        assertEquals(listOf<String?>("messages"), visible(group(text("messages"), node("view", padding, children = listOf(banner)))))
+        assertEquals(wire(true), Views.all(view { has({ it.props["padding"] }, padding.second) }).single().props["hidden"])
+    }
+
     companion object {
         @BeforeClass
         @JvmStatic
@@ -72,6 +86,7 @@ class PromotionsTest {
             fun switch(key: String): Switch = board.add(key, "Promotions", key, "", default = true, Applies.AT_ONCE)
             hidePickerPromotions(switch("hidePickerPromotions"))
             hideContactSyncPrompt(switch("hideContactSyncPrompt"))
+            hideGroupChatPromotion(switch("hideGroupChatPromotion"))
         }
     }
 }
