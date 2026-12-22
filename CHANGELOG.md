@@ -1,3 +1,9 @@
+## [1.1.0-dev.6](https://github.com/rlauuzo/bliola-patches/compare/v1.1.0-dev.5...v1.1.0-dev.6) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Lock the share page and mark every server read ([#75](https://github.com/rlauuzo/bliola-patches/issues/75)) ([c727eec](https://github.com/rlauuzo/bliola-patches/commit/c727eecf38cbe3c0d0bf8126c25c406facd06a7c))
+
 ## [1.1.0-dev.5](https://github.com/rlauuzo/bliola-patches/compare/v1.1.0-dev.4...v1.1.0-dev.5) (2026-12-22)
 
 ### 🐛 Bug Fixes
