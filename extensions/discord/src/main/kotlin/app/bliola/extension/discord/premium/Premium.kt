@@ -6,13 +6,17 @@
 package app.bliola.extension.discord.premium
 
 import app.bliola.extension.discord.chat.IMAGE
-import app.bliola.extension.discord.layout.icon
+import app.bliola.extension.discord.phoenix.BackPress
 import app.bliola.extension.discord.settings.Switch
+import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.ui.KeyedIds
 import app.reseam.discord.phoenix.ui.View
+import app.reseam.discord.phoenix.ui.ViewMatch
+import app.reseam.discord.phoenix.ui.ViewProps
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.accessibilityChecked
 import app.reseam.discord.phoenix.ui.accessibilityDisabled
+import app.reseam.discord.phoenix.ui.accessibilityExpanded
 import app.reseam.discord.phoenix.ui.accessibilityId
 import app.reseam.discord.phoenix.ui.accessibilityLabel
 import app.reseam.discord.phoenix.ui.enabled
@@ -22,16 +26,20 @@ import app.reseam.discord.phoenix.ui.record
 import app.reseam.discord.phoenix.ui.role
 import app.reseam.discord.phoenix.ui.scale
 import app.reseam.discord.phoenix.ui.uri
+import app.reseam.discord.phoenix.ui.value
 import app.reseam.discord.phoenix.ui.view
+import app.reseam.discord.phoenix.ui.with
 import app.reseam.discord.phoenix.wire
 import java.net.URLEncoder
 
 private val COMPOSER = view { accessibilityId("composer") }
-private val LOCKED = icon("ic_mana_lock")
+private val SEND = view { accessibilityId("send") }
+// Behind the picker while it covers the chat. A press shrinks the picker.
+private val FULL_PICKER_BACKDROP = view { accessibilityId("xp-backdrop-button") }
+private val OPEN_PICKER_BUTTON = view { accessibilityId("composer.expressions"); has(View::accessibilityExpanded, true) }
 private val CustomEmoji = KeyedIds("expression.emoji:custom:")
 private val Sticker = KeyedIds("expression.sticker:")
-private val LockedEmoji = CustomEmoji.where(view { contains(LOCKED) })
-private val LockedSticker = Sticker.where(view { contains(LOCKED) })
+private val UPSELL = view { kind("sheet"); contains(view { accessibilityId("premium-upsell-get-nitro") }) }
 private val STICKER_IMAGE = Regex("^(https://media\\.discordapp\\.net/stickers/\\d+\\.(?:png|gif|webp))\\?")
 private val MARKDOWN_LABEL_SPECIAL = Regex("""([\\\[\]*_~])""")
 private val THEME_ROWS = setOf("settings.appearance.theme", "settings.appearance.light_theme", "settings.appearance.dark_theme")
@@ -83,33 +91,104 @@ fun betterStreamQuality(switch: Switch) {
     }
 }
 
-// A locked emoji goes into the message as a link to its image, pasted the way Discord takes pasted text.
+// A locked emoji goes into the message as a link to its image.
 fun freemoji(switch: Switch) {
     LocalNitro.ensureTracking()
+    LockedPress.follow()
     switch.gated {
-        Views.on(LockedEmoji, "press") { cell, id, _ ->
-            val name = cell.accessibilityLabel ?: return@on true
+        Views.on(CustomEmoji, "press") { cell, id, _ ->
             val animated = cell.find(IMAGE)?.uri?.contains("animated=true") == true
-            paste(formatFreemoji(id, name, animated))
-            false
+            LockedPress.emoji(cell.accessibilityLabel?.let { formatFreemoji(id, it, animated) })
+            true
         }
     }
     switch.unavailableReason = { if (LocalNitro.hasAnyNitro()) INCLUDED_WITH_NITRO else null }
 }
 
-// A locked sticker goes into the message as a link to its image; Lottie stickers have none and stay locked.
+// A locked sticker is sent as a link to its image; Lottie stickers have none and stay locked.
 fun stickerLinks(switch: Switch) {
     LocalNitro.ensureTracking()
+    LockedPress.follow()
     switch.gated {
-        Views.on(LockedSticker, "press") { cell, _, _ ->
-            val label = cell.accessibilityLabel ?: return@on true
+        Views.on(Sticker, "press") { cell, _, _ ->
             val image = cell.find(view { matching(IMAGE); has(View::scale, "fit") })?.uri
-            val link = formatStickerLink(label, image) ?: return@on true
-            paste(link)
-            false
+            LockedPress.sticker(cell.accessibilityLabel?.let { formatStickerLink(it, image) })
+            true
         }
     }
     switch.unavailableReason = { if (LocalNitro.hasNitroOrBasic()) INCLUDED_WITH_NITRO else null }
+}
+
+/**
+ * Uses the link of a pressed emoji or sticker when Discord answers the press with its Nitro offer, and closes the
+ * offer. The picker marks most locked ones only with a line above all of them, which may be scrolled away.
+ *
+ * As with an unlocked one, an emoji goes into the message and shrinks the picker, and a sticker is sent at once, along
+ * with what the message already says, and closes the picker.
+ *
+ * Call [follow] before a feature calls [emoji] or [sticker] from a press.
+ */
+private object LockedPress {
+    private class Link(val text: String, val isSticker: Boolean)
+
+    /** What the last press uses if it opens the offer. */
+    private var link: Link? = null
+
+    /** A pasted sticker link to send once the message shows it. */
+    private var sending: String? = null
+
+    // The start and end of the selection in each composer, by view id.
+    private val selections = HashMap<Int, WireValue>()
+
+    init {
+        // This comes before the features' own handlers, so only the press that opens the offer counts.
+        Views.on(view { on("press") }, "press") { _, _ ->
+            link = null
+            sending = null
+            true
+        }
+        Views.on(COMPOSER, "selectionChange") { composer, selection ->
+            selections[composer.id] = selection
+            true
+        }
+        Views.edit(UPSELL) {
+            val pressed = link ?: return@edit
+            link = null
+            Views.send(this, "dismiss")
+            paste(pressed.text)
+            press(FULL_PICKER_BACKDROP)
+            if (pressed.isSticker) sending = pressed.text
+        }
+        // The button to send appears with the first text of a message, in the same batch or a later one.
+        Views.edit(COMPOSER) { sendSticker() }
+        Views.edit(SEND) { sendSticker() }
+    }
+
+    fun follow() = Unit
+
+    fun emoji(text: String?) {
+        link = text?.let { Link(it, isSticker = false) }
+    }
+
+    fun sticker(text: String?) {
+        link = text?.let { Link(it, isSticker = true) }
+    }
+
+    private fun sendSticker() {
+        val sticker = sending ?: return
+        if (Views.all(COMPOSER).none { (it.value as? ViewProps.IntOrString.String)?.value?.contains(sticker) == true } || Views.all(SEND).isEmpty()) return
+        sending = null
+        press(SEND)
+        // Without an open picker, Back would leave the chat. The button itself would open the keyboard.
+        if (Views.all(OPEN_PICKER_BUTTON).isNotEmpty()) BackPress.send()
+    }
+
+    private fun press(match: ViewMatch) = Views.all(match).forEach { Views.send(it, "press") }
+
+    // Into the composer the way Discord takes pasted text. Without a start and end it pastes before the whole message.
+    private fun paste(text: String) = Views.all(COMPOSER).forEach { composer ->
+        Views.send(composer, "pasteText", (selections[composer.id] ?: record()).with("text", wire(text)))
+    }
 }
 
 internal fun formatFreemoji(id: String, name: String, animated: Boolean): String {
@@ -125,6 +204,3 @@ internal fun formatStickerLink(label: String, imageUri: String?): String? {
 }
 
 private fun maskedLink(label: String, url: String) = "[${MARKDOWN_LABEL_SPECIAL.replace(label) { """\${it.value}""" }}]($url)"
-
-// Into the composer the way Discord takes pasted text, at its cursor.
-private fun paste(text: String) = Views.all(COMPOSER).forEach { Views.send(it, "pasteText", record("text" to wire(text))) }

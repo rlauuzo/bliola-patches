@@ -2,7 +2,9 @@
 
 package app.bliola.extension.discord.premium
 
+import app.bliola.extension.discord.phoenix.BackPress
 import app.bliola.extension.discord.phoenix.FakeDiscord
+import app.bliola.extension.discord.phoenix.Node
 import app.bliola.extension.discord.phoenix.ViewBatch
 import app.bliola.extension.discord.phoenix.node
 import app.bliola.extension.discord.phoenix.render
@@ -12,6 +14,9 @@ import app.bliola.extension.discord.settings.SwitchBoard
 import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.string
 import app.reseam.discord.phoenix.ui.Views
+import app.reseam.discord.phoenix.ui.accessibilityId
+import app.reseam.discord.phoenix.ui.record
+import app.reseam.discord.phoenix.ui.view
 import app.reseam.discord.phoenix.wire
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -300,6 +305,144 @@ class PremiumTest {
         val banner = node("stack", children = listOf(node("stack", "accessibilityId" to wire("app-icons-nitro-upsell"), "role" to wire("button"))))
         val hidden = ViewBatch.props(render(node("view", children = listOf(icons, banner)))).filterValues { it["hidden"] == wire(true) }.keys
         assertEquals(setOf(4), hidden)
+    }
+
+    @Test
+    fun `puts the link of a locked emoji at the cursor and shrinks the picker when Discord offers Nitro`() {
+        val picker = Picker()
+        picker.send("composer", "selectionChange", record("start" to wire(5), "end" to wire(2)))
+        picker.press("expression.emoji:custom:12")
+        assertEquals(emptyList(), picker.pasted())
+
+        picker.offerNitro()
+        val link = "[blob](https://cdn.discordapp.com/emojis/12.webp?size=48&name=blob)"
+        assertEquals(listOf<WireValue>(record("text" to wire(link), "start" to wire(5), "end" to wire(2))), picker.pasted())
+        assertEquals(1, picker.offersClosed())
+
+        picker.showMessage(link)
+        assertEquals(listOf("xp-backdrop-button"), picker.pressed())
+    }
+
+    @Test
+    fun `sends the link of a locked sticker once the message shows it, and closes the picker`() {
+        val picker = Picker()
+        picker.showMessage("hi")
+        picker.press("expression.sticker:34")
+        picker.offerNitro()
+        val link = "[wave](https://media.discordapp.net/stickers/34.webp?size=256)"
+        assertEquals(listOf<WireValue>(record("text" to wire(link))), picker.pasted())
+        assertEquals(1, picker.offersClosed())
+        assertEquals(listOf("xp-backdrop-button"), picker.pressed())
+        assertEquals(0, picker.backs)
+
+        picker.showMessage("hi$link")
+        assertEquals(listOf("xp-backdrop-button", "send"), picker.pressed())
+        assertEquals(1, picker.backs)
+        picker.showMessage("hi$link")
+        assertEquals(2, picker.pressed().size)
+        assertEquals(1, picker.backs)
+    }
+
+    @Test
+    fun `stays in the chat when the picker is already closed as the sticker is sent`() {
+        val picker = Picker()
+        picker.press("expression.sticker:34")
+        picker.offerNitro()
+        picker.open = false
+        picker.showMessage("[wave](https://media.discordapp.net/stickers/34.webp?size=256)")
+        assertEquals("send", picker.pressed().last())
+        assertEquals(0, picker.backs)
+    }
+
+    @Test
+    fun `leaves the Nitro offer open when another button or a Lottie sticker opened it`() {
+        val picker = Picker()
+        picker.press("expression.emoji:custom:12")
+        picker.press("nitro")
+        picker.offerNitro()
+        picker.press("expression.sticker:56")
+        picker.offerNitro()
+        assertEquals(emptyList(), picker.pasted())
+        assertEquals(0, picker.offersClosed())
+        assertEquals(emptyList(), picker.pressed())
+    }
+
+    /**
+     * The composer, a button that opens the Nitro offer, and the expression picker over the whole chat. Its cells below
+     * the Nitro line look the same whether or not the account can use them.
+     */
+    private class Picker {
+        private val frames = mutableListOf<ByteArray>()
+        private var message = ""
+        var open = true
+
+        /** How often the patch went back. */
+        var backs = 0
+            private set
+
+        init {
+            draw()
+            Views.connect { frames += it }
+            BackPress.connect { backs++ }
+        }
+
+        /** Sends [event] on the view [id], which must reach Discord. */
+        fun send(id: String, event: String, value: WireValue) {
+            Views.send(Views.all(view { accessibilityId(id) }).single(), event, value)
+            assertNotNull(Views.dispatch(frames.removeLast()))
+        }
+
+        fun press(id: String) = send(id, "press", WireValue.Null)
+
+        /** Discord opens its Nitro offer, then closes it. */
+        fun offerNitro() {
+            draw(node("sheet", "on" to events("dismiss"), children = listOf(node("stack", "accessibilityId" to wire("premium-upsell-get-nitro")))))
+            draw()
+        }
+
+        /** Discord draws the composer with [text], and the button to send while there is any. */
+        fun showMessage(text: String) {
+            message = text
+            draw()
+        }
+
+        fun pasted() = frames.flatMap { ViewBatch.eventValues(it, "pasteText") }
+
+        fun offersClosed() = frames.sumOf { ViewBatch.eventNodes(it, "dismiss").size }
+
+        /** The views the patch pressed, in order. */
+        fun pressed(): List<String?> {
+            val ids = Views.all(view { }).associate { it.id to it.accessibilityId }
+            return frames.flatMap { ViewBatch.eventNodes(it, "press") }.map(ids::get)
+        }
+
+        // What comes and goes is last, so the other views keep their numbers from one drawing to the next.
+        private fun draw(vararg offer: Node) {
+            val sendButton = listOf(button("send")).filter { message.isNotEmpty() }
+            render(
+                node(
+                    "view",
+                    children = listOf(
+                        node("input", "accessibilityId" to wire("composer"), "value" to wire(message), "on" to events("selectionChange", "pasteText")),
+                        node("view", "accessibilityId" to wire("composer.expressions"), "accessibilityExpanded" to wire(open), "on" to events("press")),
+                        button("xp-backdrop-button"),
+                        button("nitro"),
+                        cell("expression.emoji:custom:12", "blob", image("https://cdn.discordapp.com/emojis/12.webp?size=100")),
+                        cell("expression.sticker:34", "wave", image("https://media.discordapp.net/stickers/34.webp?size=128&quality=lossless")),
+                        cell("expression.sticker:56", "cheer", node("lottie"))
+                    ) + sendButton + offer
+                )
+            )
+        }
+
+        private fun button(id: String) = node("view", "accessibilityId" to wire(id), "on" to events("press"))
+
+        private fun image(uri: String) = node("image", "uri" to wire(uri), "scale" to wire("fit"))
+
+        private fun cell(id: String, label: String, image: Node) =
+            node("view", "accessibilityId" to wire(id), "accessibilityLabel" to wire(label), "on" to events("press", "longPress"), children = listOf(image))
+
+        private fun events(vararg names: String) = WireValue.Array(names.map(::wire))
     }
 
     /** The views Discord is told were pressed, from this call on. */

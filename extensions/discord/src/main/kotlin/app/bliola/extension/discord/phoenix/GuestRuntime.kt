@@ -51,6 +51,7 @@ object GuestRuntime {
         )
         Phoenix.connect(enqueue = created::dispatch, call = created::call)
         Views.connect(created::dispatch)
+        BackPress.connect(created::dispatch)
         Views.connectRenderer(created::render)
         return WasmRuntime.nativeCreateLinked(edited).also { handle -> posters.register(handle, created) }
     }
@@ -67,6 +68,21 @@ object GuestRuntime {
         val events = editEvents(frame) { event -> Host.deliver(event).also { Host.delivered() } } ?: return true
         return WasmRuntime.nativeDispatch(handle, SameFrame.dispatch(events) ?: return true)
     }
+}
+
+/** Android's Back, which closes what is open on top or leaves the screen. */
+internal object BackPress {
+    // The frame Discord's activity gives Phoenix for Back.
+    private val FRAME = byteArrayOf(1, 2)
+
+    @Volatile
+    private var dispatch: (ByteArray) -> Unit = {}
+
+    fun connect(dispatch: (ByteArray) -> Unit) {
+        this.dispatch = dispatch
+    }
+
+    fun send() = dispatch(FRAME.copyOf())
 }
 
 private val viewIdSets = CopyOnWriteArrayList<MutableSet<Int>>()
