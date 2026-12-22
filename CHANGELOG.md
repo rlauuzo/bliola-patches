@@ -1,3 +1,9 @@
+## [1.0.1-dev.3](https://github.com/rlauuzo/bliola-patches/compare/v1.0.1-dev.2...v1.0.1-dev.3) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Send locked emoji and stickers that show no lock ([#73](https://github.com/rlauuzo/bliola-patches/issues/73)) ([a938d25](https://github.com/rlauuzo/bliola-patches/commit/a938d256516cca8be0f612816feec9adfd027c9e))
+
 ## [1.0.1-dev.2](https://github.com/rlauuzo/bliola-patches/compare/v1.0.1-dev.1...v1.0.1-dev.2) (2026-12-21)
 
 ### 🐛 Bug Fixes
