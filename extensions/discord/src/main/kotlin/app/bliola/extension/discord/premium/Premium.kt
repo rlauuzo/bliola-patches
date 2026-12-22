@@ -26,7 +26,6 @@ import app.reseam.discord.phoenix.ui.opacity
 import app.reseam.discord.phoenix.ui.pointerEvents
 import app.reseam.discord.phoenix.ui.record
 import app.reseam.discord.phoenix.ui.role
-import app.reseam.discord.phoenix.ui.scale
 import app.reseam.discord.phoenix.ui.uri
 import app.reseam.discord.phoenix.ui.value
 import app.reseam.discord.phoenix.ui.view
@@ -48,7 +47,7 @@ private val Sticker = KeyedIds("expression.sticker:").where(IN_COMPOSER_PICKER)
 private val GET_NITRO = view { accessibilityId("premium-upsell-get-nitro") }
 // Discord may ask its server before it opens the offer. One that opens later was asked for by something else.
 private const val OFFER_DELAY_NS = 3_000_000_000L
-private val STICKER_IMAGE = Regex("^(https://media\\.discordapp\\.net/stickers/\\d+\\.(?:png|gif|webp))\\?")
+private const val STICKER_IMAGES = "https://media.discordapp.net/stickers/"
 private val MARKDOWN_LABEL_SPECIAL = Regex("""([\\\[\]*_~])""")
 private val THEME_ROWS = setOf("settings.appearance.theme", "settings.appearance.light_theme", "settings.appearance.dark_theme")
 // Appearance's Theme card puts "Same as Device Theme" above the theme row(s) and "Sync across clients" as the next
@@ -105,8 +104,7 @@ fun freemoji(switch: Switch) {
     LockedPress.follow()
     switch.gated {
         Views.on(CustomEmoji, "press") { cell, id, _ ->
-            val animated = cell.find(IMAGE)?.uri?.contains("animated=true") == true
-            LockedPress.emoji(cell.accessibilityLabel?.let { formatFreemoji(id, it, animated) })
+            LockedPress.emoji(cell.accessibilityLabel?.let { formatFreemoji(id, it) })
             true
         }
     }
@@ -118,9 +116,9 @@ fun stickerLinks(switch: Switch) {
     LocalNitro.ensureTracking()
     LockedPress.follow()
     switch.gated {
-        Views.on(Sticker, "press") { cell, _, _ ->
-            val image = cell.find(view { matching(IMAGE); has(View::scale, "fit") })?.uri
-            LockedPress.sticker(cell.accessibilityLabel?.let { formatStickerLink(it, image) })
+        Views.on(Sticker, "press") { cell, id, _ ->
+            val hasImage = cell.findAll(IMAGE).any { it.uri?.startsWith(STICKER_IMAGES) == true }
+            LockedPress.sticker(cell.accessibilityLabel?.takeIf { hasImage }?.let { formatStickerLink(id, it) })
             true
         }
     }
@@ -217,16 +215,10 @@ internal object LockedPress {
     }
 }
 
-internal fun formatFreemoji(id: String, name: String, animated: Boolean): String {
-    val encoded = URLEncoder.encode(name, "UTF-8")
-    val url = "https://cdn.discordapp.com/emojis/$id.webp?size=48&name=$encoded" +
-            if (animated) "&animated=true" else ""
-    return maskedLink(name, url)
-}
+// With animated=true, Discord's image server still answers with a still picture for an image that doesn't move.
+internal fun formatFreemoji(id: String, name: String) =
+    maskedLink(name, "https://cdn.discordapp.com/emojis/$id.webp?size=48&name=${URLEncoder.encode(name, "UTF-8")}&animated=true")
 
-internal fun formatStickerLink(label: String, imageUri: String?): String? {
-    val url = imageUri?.let(STICKER_IMAGE::find)?.groupValues?.get(1) ?: return null
-    return maskedLink(label, "$url?size=256")
-}
+internal fun formatStickerLink(id: String, name: String) = maskedLink(name, "$STICKER_IMAGES$id.webp?size=256&animated=true")
 
 private fun maskedLink(label: String, url: String) = "[${MARKDOWN_LABEL_SPECIAL.replace(label) { """\${it.value}""" }}]($url)"

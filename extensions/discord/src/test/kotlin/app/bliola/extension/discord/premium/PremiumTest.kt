@@ -166,41 +166,19 @@ class PremiumTest {
     }
 
     @Test
-    fun `formats static and animated freemoji markdown links`() {
-        assertEquals(
-            "[blob](https://cdn.discordapp.com/emojis/123.webp?size=48&name=blob)",
-            formatFreemoji("123", "blob", animated = false)
-        )
+    fun `asks for a moving image in every link and escapes the Markdown of its name`() {
         assertEquals(
             "[party dog](https://cdn.discordapp.com/emojis/456.webp?size=48&name=party+dog&animated=true)",
-            formatFreemoji("456", "party dog", animated = true)
+            formatFreemoji("456", "party dog")
         )
         assertEquals(
-            """[\_blob\_](https://cdn.discordapp.com/emojis/789.webp?size=48&name=_blob_)""",
-            formatFreemoji("789", "_blob_", animated = false)
-        )
-    }
-
-    @Test
-    fun `formats png, gif, and webp sticker links and skips lottie or missing URIs`() {
-        assertEquals(
-            "[wave](https://media.discordapp.net/stickers/789.png?size=256)",
-            formatStickerLink("wave", "https://media.discordapp.net/stickers/789.png?size=160&passthrough=false")
+            """[\_blob\_](https://cdn.discordapp.com/emojis/789.webp?size=48&name=_blob_&animated=true)""",
+            formatFreemoji("789", "_blob_")
         )
         assertEquals(
-            "[spin](https://media.discordapp.net/stickers/789.gif?size=256)",
-            formatStickerLink("spin", "https://media.discordapp.net/stickers/789.gif?size=160")
+            """[\[wave\] \*1\* \_2\_ \~3\~ \\](https://media.discordapp.net/stickers/789.webp?size=256&animated=true)""",
+            formatStickerLink("789", """[wave] *1* _2_ ~3~ \""")
         )
-        assertEquals(
-            "[hi](https://media.discordapp.net/stickers/789.webp?size=256)",
-            formatStickerLink("hi", "https://media.discordapp.net/stickers/789.webp?size=160")
-        )
-        assertEquals(
-            """[\[wave\] \*1\* \_2\_ \~3\~ \\](https://media.discordapp.net/stickers/789.png?size=256)""",
-            formatStickerLink("""[wave] *1* _2_ ~3~ \""", "https://media.discordapp.net/stickers/789.png?size=160")
-        )
-        assertNull(formatStickerLink("lottie", "https://media.discordapp.net/stickers/789.json?size=160"))
-        assertNull(formatStickerLink("missing", null))
     }
 
     @Test
@@ -318,7 +296,7 @@ class PremiumTest {
         assertEquals(emptyList(), picker.pasted())
 
         picker.offerNitro()
-        val link = "[blob](https://cdn.discordapp.com/emojis/12.webp?size=48&name=blob)"
+        val link = "[blob](https://cdn.discordapp.com/emojis/12.webp?size=48&name=blob&animated=true)"
         assertEquals(listOf<WireValue>(record("text" to wire(link), "start" to wire(5), "end" to wire(2))), picker.pasted())
         assertEquals(1, picker.offersClosed())
 
@@ -333,7 +311,7 @@ class PremiumTest {
         picker.send("composer", "selectionChange", record("start" to wire(2), "end" to wire(2)))
         picker.press("expression.sticker:34")
         picker.offerNitro()
-        val link = "[wave](https://media.discordapp.net/stickers/34.webp?size=256)"
+        val link = "[wave](https://media.discordapp.net/stickers/34.webp?size=256&animated=true)"
         assertEquals(listOf<WireValue>(record("text" to wire(link), "start" to wire(2), "end" to wire(2))), picker.pasted())
         assertEquals(1, picker.offersClosed())
         assertEquals(listOf("xp-backdrop-button"), picker.pressed())
@@ -349,7 +327,7 @@ class PremiumTest {
 
     @Test
     fun `leaves it to the user to save an edit that got the link of a locked sticker, and sends a reply`() {
-        val link = "[wave](https://media.discordapp.net/stickers/34.webp?size=256)"
+        val link = "[wave](https://media.discordapp.net/stickers/34.webp?size=256&animated=true)"
         val picker = Picker()
         picker.banner = listOf("composer.context.cancel")
         picker.press("expression.sticker:34")
@@ -372,7 +350,7 @@ class PremiumTest {
         picker.press("expression.sticker:34")
         picker.offerNitro()
         picker.open = false
-        picker.showMessage("[wave](https://media.discordapp.net/stickers/34.webp?size=256)")
+        picker.showMessage("[wave](https://media.discordapp.net/stickers/34.webp?size=256&animated=true)")
         assertEquals("send", picker.pressed().last())
         assertEquals(0, picker.backs)
     }
@@ -385,7 +363,7 @@ class PremiumTest {
         val picker = Picker()
         picker.press("expression.emoji:custom:12")
         picker.offerNitro()
-        val link = "[blob](https://cdn.discordapp.com/emojis/12.webp?size=48&name=blob)"
+        val link = "[blob](https://cdn.discordapp.com/emojis/12.webp?size=48&name=blob&animated=true)"
         assertEquals(listOf<WireValue>(record("text" to wire(link))), picker.pasted())
     }
 
@@ -445,7 +423,7 @@ class PremiumTest {
         restarted.offerNitro()
         forgetViews()
         val again = Picker()
-        again.showMessage("[wave](https://media.discordapp.net/stickers/34.webp?size=256)")
+        again.showMessage("[wave](https://media.discordapp.net/stickers/34.webp?size=256&animated=true)")
         assertEquals(emptyList(), again.pressed())
     }
 
@@ -516,8 +494,8 @@ class PremiumTest {
                             "stack", "accessibilityId" to wire("xp-layer"),
                             children = listOf(
                                 cell("expression.emoji:custom:12", "blob", image("https://cdn.discordapp.com/emojis/12.webp?size=100")),
-                                cell("expression.sticker:34", "wave", image("https://media.discordapp.net/stickers/34.webp?size=128&quality=lossless")),
-                                cell("expression.sticker:56", "cheer", node("lottie"))
+                                cell("expression.sticker:34", "wave", image("https://media.discordapp.net/stickers/34.png?size=160")),
+                                cell("expression.sticker:56", "cheer", node("lottie", children = listOf(image("res://emoji_picker_placeholder"))))
                             )
                         ),
                         node("sheet", children = listOf(cell("expression.emoji:custom:78", "react", image("https://cdn.discordapp.com/emojis/78.webp?size=100"))))
