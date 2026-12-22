@@ -338,8 +338,12 @@ class PremiumTest {
         assertEquals(0, picker.backs)
 
         picker.banner = listOf("composer.context.cancel", "composer.reply_mention")
+        picker.showMessage("")
         picker.press("expression.sticker:34")
         picker.offerNitro()
+        assertEquals(2, picker.pasted().size)
+        assertFalse("send" in picker.pressed())
+        picker.showMessage(link)
         assertEquals("send", picker.pressed().last())
         assertEquals(1, picker.backs)
     }
