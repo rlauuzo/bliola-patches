@@ -5,7 +5,6 @@
 
 package app.bliola.extension.discord.layout
 
-import app.bliola.extension.discord.chat.MESSAGE_ROW
 import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.Messages
 import app.reseam.discord.phoenix.Phoenix
@@ -22,14 +21,14 @@ import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.ViewMatch
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.backgroundGradientAxis
+import app.reseam.discord.phoenix.ui.uri
 import app.reseam.discord.phoenix.ui.view
 
 private val SETTINGS = view { accessibilityId("settings-phone") }
 private val NITRO_ICON = icon("ic_mana_nitro_wheel")
 private val SHOP_ICON = icon("ic_mana_shop")
 private val QUESTS_ICON = icon("ic_mana_quests")
-private val GIFT_ART = listOf("rn_media_poop_light", "rn_media_poop_dark").map(::icon)
-private val MESSAGE_CONTENT = view { accessibilityIdStartingWith("message.content:") }
+private val GIFT_ART = Regex("^res://rn_gift(_premium|ing_standard_|ing_seasonal_)")
 private val EMOJI_OR_STICKER = Regex("^https://(cdn|media)\\.discordapp\\.(com|net)/(emojis|stickers)/")
 
 // The embed types Discord generates from a URL in a message.
@@ -64,13 +63,11 @@ fun hideActivityInvites(switch: Switch) = switch.gated {
     }
 }
 
-// A gift card holds Discord's gift ids or gift art, whatever state its code is in. A stack that also holds the
-// message's text is the message, not the card.
+// A gift card has an id only while its gift loads. After that its art tells it from the cards of other Discord links.
 fun hideGiftCards(switch: Switch) = switch.gated {
-    (GIFT_ART + view { accessibilityIdStartingWith("gift-embed") }).forEach { part ->
-        Views.hide(view { matching(part); within(MESSAGE_ROW) })
-        Views.hide(view { kind("stack"); within(MESSAGE_ROW); contains(part); lacks(MESSAGE_CONTENT) })
-    }
+    val art = view { has({ GIFT_ART.containsMatchIn(it.uri.orEmpty()) }, true) }
+    Views.hide(view { accessibilityId("gift-embed-resolving") })
+    Views.hide(view { child(view { child(view { child(art) }) }) })
 }
 
 fun hideGiftButton(switch: Switch) = switch.gated {
