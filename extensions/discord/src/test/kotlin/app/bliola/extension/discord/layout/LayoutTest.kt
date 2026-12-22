@@ -91,11 +91,12 @@ class LayoutTest {
     }
 
     @Test
-    fun `removes activity invites`() {
-        val message = received(""""activity":{"type":1},"application":{"id":"3"}""")
+    fun `removes activity invites and started activities`() {
+        val message = received(""""activity":{"type":1},"application":{"id":"3"},"activity_instance":{"id":"4"}""")
 
         assertNull(message.optJSONObject("activity"))
         assertNull(message.optJSONObject("application"))
+        assertNull(message.optJSONObject("activity_instance"))
     }
 
     /** The quests Phoenix gets when the server lists one. */

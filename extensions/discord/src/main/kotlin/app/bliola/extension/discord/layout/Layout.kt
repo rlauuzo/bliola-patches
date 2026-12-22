@@ -65,6 +65,7 @@ fun hideActivityInvites(switch: Switch) = switch.gated {
     Messages.edit { message ->
         message.activity = null
         message.application = null
+        message.json.remove("activity_instance")
     }
 }
 
