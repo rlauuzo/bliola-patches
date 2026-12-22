@@ -85,18 +85,20 @@ internal object BackPress {
     fun send() = dispatch(FRAME.copyOf())
 }
 
-private val byViewId = CopyOnWriteArrayList<() -> Unit>()
+private val forgetters = CopyOnWriteArrayList<() -> Unit>()
 
 /** A set of view ids that [forgetViews] empties, since a guest that starts may number its views afresh. */
-internal fun viewIdSet(): MutableSet<Int> = ConcurrentHashMap.newKeySet<Int>().also { byViewId += it::clear }
+internal fun viewIdSet(): MutableSet<Int> = ConcurrentHashMap.newKeySet<Int>().also { onForgetViews(it::clear) }
 
-/** A map from view ids that [forgetViews] empties, as with [viewIdSet]. */
-internal fun <T : Any> viewIdMap(): MutableMap<Int, T> = ConcurrentHashMap<Int, T>().also { byViewId += it::clear }
+/** Runs [forget] with [forgetViews], for anything else a feature keeps about the views of one guest. */
+internal fun onForgetViews(forget: () -> Unit) {
+    forgetters += forget
+}
 
 /** Call when a guest starts, so no feature acts on a view id the previous guest used. */
 internal fun forgetViews() {
     Views.reset()
-    byViewId.forEach { it() }
+    forgetters.forEach { it() }
 }
 
 /** Tracks live guests by handle so tearing down an old host still zeroes its poster after a newer one starts. */

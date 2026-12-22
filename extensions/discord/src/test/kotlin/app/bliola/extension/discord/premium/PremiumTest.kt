@@ -38,6 +38,7 @@ class PremiumTest {
     fun tearDown() {
         LocalNitro.resetForTest()
         forgetViews()
+        LockedPress.now = System::nanoTime
     }
 
     @Test
@@ -329,10 +330,11 @@ class PremiumTest {
     fun `sends the link of a locked sticker once the message shows it, and closes the picker`() {
         val picker = Picker()
         picker.showMessage("hi")
+        picker.send("composer", "selectionChange", record("start" to wire(2), "end" to wire(2)))
         picker.press("expression.sticker:34")
         picker.offerNitro()
         val link = "[wave](https://media.discordapp.net/stickers/34.webp?size=256)"
-        assertEquals(listOf<WireValue>(record("text" to wire(link))), picker.pasted())
+        assertEquals(listOf<WireValue>(record("text" to wire(link), "start" to wire(2), "end" to wire(2))), picker.pasted())
         assertEquals(1, picker.offersClosed())
         assertEquals(listOf("xp-backdrop-button"), picker.pressed())
         assertEquals(0, picker.backs)
@@ -382,19 +384,55 @@ class PremiumTest {
     }
 
     @Test
-    fun `leaves the Nitro offer open for an emoji of another picker, such as the one for reactions`() {
+    fun `leaves the Nitro offer open for an emoji picked as a reaction, also while the composer's picker is open`() {
         val picker = Picker()
-        picker.open = false
-        picker.showMessage("hi")
-        picker.press("expression.emoji:custom:12")
+        picker.press("expression.emoji:custom:78")
         picker.offerNitro()
         assertEquals(emptyList(), picker.pasted())
         assertEquals(0, picker.offersClosed())
     }
 
+    @Test
+    fun `leaves a Nitro offer open that an unlocked emoji pressed before did not open`() {
+        val picker = Picker()
+        picker.press("expression.emoji:custom:12")
+        picker.send("expression.sticker:34", "longPress", WireValue.Null)
+        picker.offerNitro()
+        assertEquals(0, picker.offersClosed())
+
+        var time = 0L
+        LockedPress.now = { time }
+        picker.press("expression.emoji:custom:12")
+        time = 3_000_000_000L
+        picker.offerNitro()
+        assertEquals(emptyList(), picker.pasted())
+        assertEquals(0, picker.offersClosed())
+
+        picker.press("expression.emoji:custom:12")
+        time += 2_900_000_000L
+        picker.offerNitro()
+        assertEquals(1, picker.offersClosed())
+    }
+
+    @Test
+    fun `forgets a pressed emoji and a sticker to send when Discord restarts its guest`() {
+        Picker().press("expression.emoji:custom:12")
+        forgetViews()
+        val restarted = Picker()
+        restarted.offerNitro()
+        assertEquals(emptyList(), restarted.pasted())
+
+        restarted.press("expression.sticker:34")
+        restarted.offerNitro()
+        forgetViews()
+        val again = Picker()
+        again.showMessage("[wave](https://media.discordapp.net/stickers/34.webp?size=256)")
+        assertEquals(emptyList(), again.pressed())
+    }
+
     /**
-     * The composer, a button that opens the Nitro offer, and the expression picker over the whole chat. Its cells below
-     * the Nitro line look the same whether or not the account can use them.
+     * The composer, a button that opens the Nitro offer, the expression picker over the whole chat, and the picker for
+     * reactions. Cells below the Nitro line look the same whether or not the account can use them.
      */
     private class Picker {
         private val frames = mutableListOf<ByteArray>()
@@ -452,9 +490,15 @@ class PremiumTest {
                         node("view", "accessibilityId" to wire("composer.expressions"), "accessibilityExpanded" to wire(open), "on" to events("press")),
                         button("xp-backdrop-button"),
                         button("nitro"),
-                        cell("expression.emoji:custom:12", "blob", image("https://cdn.discordapp.com/emojis/12.webp?size=100")),
-                        cell("expression.sticker:34", "wave", image("https://media.discordapp.net/stickers/34.webp?size=128&quality=lossless")),
-                        cell("expression.sticker:56", "cheer", node("lottie"))
+                        node(
+                            "stack", "accessibilityId" to wire("xp-layer"),
+                            children = listOf(
+                                cell("expression.emoji:custom:12", "blob", image("https://cdn.discordapp.com/emojis/12.webp?size=100")),
+                                cell("expression.sticker:34", "wave", image("https://media.discordapp.net/stickers/34.webp?size=128&quality=lossless")),
+                                cell("expression.sticker:56", "cheer", node("lottie"))
+                            )
+                        ),
+                        node("sheet", children = listOf(cell("expression.emoji:custom:78", "react", image("https://cdn.discordapp.com/emojis/78.webp?size=100"))))
                     ) + sendButton + offer
                 )
             )

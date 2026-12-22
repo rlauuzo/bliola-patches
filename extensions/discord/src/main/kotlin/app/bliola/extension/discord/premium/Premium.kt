@@ -7,7 +7,7 @@ package app.bliola.extension.discord.premium
 
 import app.bliola.extension.discord.chat.IMAGE
 import app.bliola.extension.discord.phoenix.BackPress
-import app.bliola.extension.discord.phoenix.viewIdMap
+import app.bliola.extension.discord.phoenix.onForgetViews
 import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.ui.KeyedIds
@@ -38,9 +38,13 @@ private val SEND = view { accessibilityId("send") }
 // Behind the picker while it covers the chat. A press shrinks the picker.
 private val FULL_PICKER_BACKDROP = view { accessibilityId("xp-backdrop-button") }
 private val OPEN_PICKER_BUTTON = view { accessibilityId("composer.expressions"); has(View::accessibilityExpanded, true) }
-private val CustomEmoji = KeyedIds("expression.emoji:custom:")
-private val Sticker = KeyedIds("expression.sticker:")
-private val UPSELL = view { kind("sheet"); contains(view { accessibilityId("premium-upsell-get-nitro") }) }
+// The composer's picker. The one for reactions has the same cells in a sheet, but no message to put a link in.
+private val IN_COMPOSER_PICKER = view { within(view { accessibilityId("xp-layer") }) }
+private val CustomEmoji = KeyedIds("expression.emoji:custom:").where(IN_COMPOSER_PICKER)
+private val Sticker = KeyedIds("expression.sticker:").where(IN_COMPOSER_PICKER)
+private val GET_NITRO = view { accessibilityId("premium-upsell-get-nitro") }
+// Discord may ask its server before it opens the offer. One that opens later was asked for by something else.
+private const val OFFER_DELAY_NS = 3_000_000_000L
 private val STICKER_IMAGE = Regex("^(https://media\\.discordapp\\.net/stickers/\\d+\\.(?:png|gif|webp))\\?")
 private val MARKDOWN_LABEL_SPECIAL = Regex("""([\\\[\]*_~])""")
 private val THEME_ROWS = setOf("settings.appearance.theme", "settings.appearance.light_theme", "settings.appearance.dark_theme")
@@ -129,8 +133,10 @@ fun stickerLinks(switch: Switch) {
  *
  * Call [follow] before a feature calls [emoji] or [sticker] from a press.
  */
-private object LockedPress {
-    private class Link(val text: String, val isSticker: Boolean)
+internal object LockedPress {
+    private class Link(val text: String, val isSticker: Boolean, val pressedAt: Long)
+
+    var now: () -> Long = System::nanoTime
 
     /** What the last press uses if it opens the offer. */
     private var link: Link? = null
@@ -139,23 +145,30 @@ private object LockedPress {
     private var sending: String? = null
 
     // The start and end of the selection in each composer, by view id.
-    private val selections = viewIdMap<WireValue>()
+    private val selections = HashMap<Int, WireValue>()
 
     init {
         // This comes before the features' own handlers, so only the press that opens the offer counts.
-        Views.on(view { on("press") }, "press") { _, _ ->
-            link = null
-            sending = null
-            true
+        listOf("press", "longPress").forEach { event ->
+            Views.on(view { on(event) }, event) { _, _ ->
+                forgetPress()
+                true
+            }
+        }
+        onForgetViews {
+            forgetPress()
+            selections.clear()
         }
         Views.on(COMPOSER, "selectionChange") { composer, selection ->
             selections[composer.id] = selection
             true
         }
-        Views.edit(UPSELL) {
-            val pressed = link ?: return@edit
+        // Phoenix tests this on every render, so it looks for the offer's button and not for a sheet that holds one.
+        Views.edit(GET_NITRO) {
+            val pressed = link?.takeIf { now() - it.pressedAt < OFFER_DELAY_NS } ?: return@edit
+            val offer = ancestors.firstOrNull { it.kind == "sheet" } ?: return@edit
             link = null
-            Views.send(this, "dismiss")
+            Views.send(offer, "dismiss")
             paste(pressed.text)
             press(FULL_PICKER_BACKDROP)
             if (pressed.isSticker) sending = pressed.text
@@ -171,9 +184,13 @@ private object LockedPress {
 
     fun sticker(text: String?) = remember(text, isSticker = true)
 
-    // Other pickers, such as the one for reactions, have the same cells but pick nothing for the message.
     private fun remember(text: String?, isSticker: Boolean) {
-        if (text != null && Views.all(OPEN_PICKER_BUTTON).isNotEmpty()) link = Link(text, isSticker)
+        link = text?.let { Link(it, isSticker, now()) }
+    }
+
+    private fun forgetPress() {
+        link = null
+        sending = null
     }
 
     private fun sendSticker() {
