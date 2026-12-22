@@ -37,18 +37,17 @@ class BlockedMessagesTest {
     private fun shown(author: String) = dispatch("MESSAGE_CREATE", """{"id":"1","channel_id":"9","author":{"id":"$author"},"content":"hi"}""") != null
 
     /**
-     * Renders the chat of [channel], whose message has one pressable label, such as a bot's lone button, over runs of
-     * blocked messages that are open or not. Phoenix numbers the list of every chat the same. The returned function
-     * tells which views were pressed so far.
+     * Renders a chat whose message has one pressable label, such as a bot's lone button, over runs of blocked messages
+     * that are open or not. The returned function tells which views were pressed so far.
      */
-    private fun openChat(channel: Int = 9, vararg runs: Boolean = booleanArrayOf(false)): () -> List<String> {
+    private fun openChat(vararg runs: Boolean = booleanArrayOf(false)): () -> List<String> {
         val pressed = mutableListOf<ByteArray>()
         Views.connect { pressed += it }
         fun label(role: String, vararg props: Pair<String, WireValue>) =
             node("view", "role" to wire(role), "on" to presses, *props, children = listOf(node("text")))
         val message = node(
             "view", "accessibilityId" to wire("message-row"),
-            children = listOf(node("view", "accessibilityId" to wire("message.content:$channel")), node("view", children = listOf(label("button"))))
+            children = listOf(node("view", "accessibilityId" to wire("message.content:9")), node("view", children = listOf(label("button"))))
         )
         val cells = runs.mapIndexed { index, open ->
             val background = if (open) arrayOf("background" to wire(0xFF112233L)) else emptyArray()
@@ -60,9 +59,6 @@ class BlockedMessagesTest {
     }
 
     private fun pressedInChat() = openChat()()
-
-    /** Phoenix gets message [channel] of [channel], so the chat that shows it is known. */
-    private fun load(channel: Int) = dispatch("MESSAGE_CREATE", """{"id":"$channel","channel_id":"$channel","author":{"id":"4"},"content":"hi"}""")
 
     /** The messages Phoenix gets when Discord answers its request for history with messages 1 and up by [authors]. */
     private fun history(vararg authors: String): List<String> {
@@ -197,42 +193,18 @@ class BlockedMessagesTest {
         assertEquals(listOf("run 0"), pressed())
     }
 
-    // Discord keeps one run open, and a row drawn again has a new view.
     @Test
-    fun `presses no other run of a chat, as that would close the first`() = withSwitches(show) {
+    fun `opens only the first of several rows, as another press would close it`() = withSwitches(show) {
         ready()
-        load(9)
-        assertEquals(listOf("run 0"), openChat(9, false, false)())
-        assertEquals(emptyList(), openChat(9, false, true)())
-        assertEquals(emptyList(), openChat(9, false)())
+        assertEquals(listOf("run 0"), openChat(false, false)())
     }
 
     @Test
-    fun `leaves a run the user opened alone`() = withSwitches(show) {
+    fun `leaves a row the user opened alone while it is drawn`() = withSwitches(show) {
         ready()
-        assertEquals(emptyList(), openChat(9, false, true)())
-    }
-
-    @Test
-    fun `opens a run in the next chat, which Discord draws in the same list`() = withSwitches(show) {
-        ready()
-        load(9)
-        openChat(9)
-        load(10)
-        assertEquals(listOf("run 0"), openChat(10)())
-    }
-
-    // Discord draws a chat from its cache before the messages load.
-    @Test
-    fun `opens a run in the next chat once its messages load`() = withSwitches(show) {
-        ready()
-        load(9)
-        openChat(9)
-        val pressed = openChat(11)
-        assertEquals(emptyList(), pressed())
-        load(11)
-        renderNothing()
-        assertEquals(listOf("run 0"), pressed())
+        assertEquals(emptyList(), openChat(true, false)())
+        assertEquals(emptyList(), openChat(false, true)())
+        assertEquals(listOf("run 0"), openChat(false)())
     }
 
     @Test

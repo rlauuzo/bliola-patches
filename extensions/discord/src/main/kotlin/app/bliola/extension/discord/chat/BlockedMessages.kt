@@ -6,7 +6,7 @@
 package app.bliola.extension.discord.chat
 
 import android.content.Context
-import app.bliola.extension.discord.phoenix.onForgetViews
+import app.bliola.extension.discord.phoenix.viewIdSet
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.application
 import app.reseam.discord.phoenix.Messages
@@ -30,7 +30,6 @@ import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONObject
 
 private const val USERS = "users"
-private const val MAX_MESSAGES = 1000
 
 // Discord collapses a run of blocked messages to a row holding one pressable label, outside any message. A press opens
 // the run and gives the row a background, and another press closes it.
@@ -78,36 +77,16 @@ internal fun hideBlockedMessages(switch: Switch, saved: Set<String>, save: (Set<
 /** Whether Hide blocked messages hides [message] now. */
 internal fun hides(message: JSONObject) = hiding?.enabled == true && message.optJSONObject("author")?.optString("id").orEmpty() in BlockedUsers
 
-// Discord keeps one run open at a time, so a second press would close the first, which may be scrolled out of view.
-// Each chat gets one press, and none while a run is open.
+// Discord keeps one run open at a time, so this opens the first one drawn while none of those drawn is open. A run the
+// user closes stays closed until Discord draws it anew.
 fun showBlockedMessages(switch: Switch) {
     BlockedUsers.follow()
-    // Phoenix draws every chat in the same list, so the messages in it tell which chat it is.
-    val channels = Recent<String, String>(MAX_MESSAGES)
-    Messages.edit { message ->
-        val channel = message.json.opt("channel_id") as? String ?: return@edit
-        if (channels.update(message.id) { channel }) Views.refresh()
-    }
     switch.gated {
-        var chat: String? = null
-        var opened = false
-        onForgetViews {
-            chat = null
-            opened = false
-        }
+        val pressed = viewIdSet()
         Views.edit(RUN) {
             if (hiding?.enabled == true || !BlockedUsers.any) return@edit
-            val list = ancestors.first { it.kind == "list" }
-            // A thread may show the message it started from, which belongs to another channel.
-            val channel = list.findAll(MESSAGE_ROW).mapNotNull { row -> ChatRows.carriedId(row)?.let(channels::get) }.distinct().singleOrNull()
-            if (channel != null && channel != chat) {
-                // A chat first drawn from Discord's cache is known once its messages load.
-                if (chat != null) opened = false
-                chat = channel
-            }
-            if (opened) return@edit
-            opened = true
-            if (list.findAll(RUN).none { it.background != null }) Views.send(this, "press")
+            val runs = ancestors.first { it.kind == "list" }.findAll(RUN)
+            if (runs.first().id == id && runs.none { it.background != null } && pressed.add(id)) Views.send(this, "press")
         }
     }
 }
