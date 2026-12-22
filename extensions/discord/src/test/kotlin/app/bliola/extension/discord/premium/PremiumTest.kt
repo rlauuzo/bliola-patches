@@ -6,6 +6,7 @@ import app.bliola.extension.discord.phoenix.BackPress
 import app.bliola.extension.discord.phoenix.FakeDiscord
 import app.bliola.extension.discord.phoenix.Node
 import app.bliola.extension.discord.phoenix.ViewBatch
+import app.bliola.extension.discord.phoenix.forgetViews
 import app.bliola.extension.discord.phoenix.node
 import app.bliola.extension.discord.phoenix.render
 import app.bliola.extension.discord.settings.Applies
@@ -36,6 +37,7 @@ class PremiumTest {
     @AfterTest
     fun tearDown() {
         LocalNitro.resetForTest()
+        forgetViews()
     }
 
     @Test
@@ -355,8 +357,22 @@ class PremiumTest {
     }
 
     @Test
-    fun `leaves the Nitro offer open when another button or a Lottie sticker opened it`() {
+    fun `pastes without the cursor of a composer from before Discord restarted its guest`() {
+        Picker().send("composer", "selectionChange", record("start" to wire(5), "end" to wire(5)))
+        forgetViews()
+
         val picker = Picker()
+        picker.press("expression.emoji:custom:12")
+        picker.offerNitro()
+        val link = "[blob](https://cdn.discordapp.com/emojis/12.webp?size=48&name=blob)"
+        assertEquals(listOf<WireValue>(record("text" to wire(link))), picker.pasted())
+    }
+
+    @Test
+    fun `leaves the Nitro offer open for a reaction, another button and a Lottie sticker`() {
+        val picker = Picker()
+        picker.press("expression.emoji:custom:78")
+        picker.offerNitro()
         picker.press("expression.emoji:custom:12")
         picker.press("nitro")
         picker.offerNitro()
@@ -379,8 +395,8 @@ class PremiumTest {
     }
 
     /**
-     * The composer, a button that opens the Nitro offer, and the expression picker over the whole chat. Its cells below
-     * the Nitro line look the same whether or not the account can use them.
+     * The composer, a button that opens the Nitro offer, the expression picker over the whole chat, and the picker for
+     * reactions. Cells below the Nitro line look the same whether or not the account can use them.
      */
     private class Picker {
         private val frames = mutableListOf<ByteArray>()
@@ -438,9 +454,15 @@ class PremiumTest {
                         node("view", "accessibilityId" to wire("composer.expressions"), "accessibilityExpanded" to wire(open), "on" to events("press")),
                         button("xp-backdrop-button"),
                         button("nitro"),
-                        cell("expression.emoji:custom:12", "blob", image("https://cdn.discordapp.com/emojis/12.webp?size=100")),
-                        cell("expression.sticker:34", "wave", image("https://media.discordapp.net/stickers/34.webp?size=128&quality=lossless")),
-                        cell("expression.sticker:56", "cheer", node("lottie"))
+                        node(
+                            "stack", "accessibilityId" to wire("xp-layer"),
+                            children = listOf(
+                                cell("expression.emoji:custom:12", "blob", image("https://cdn.discordapp.com/emojis/12.webp?size=100")),
+                                cell("expression.sticker:34", "wave", image("https://media.discordapp.net/stickers/34.webp?size=128&quality=lossless")),
+                                cell("expression.sticker:56", "cheer", node("lottie"))
+                            )
+                        ),
+                        node("sheet", children = listOf(cell("expression.emoji:custom:78", "react", image("https://cdn.discordapp.com/emojis/78.webp?size=100"))))
                     ) + sendButton + offer
                 )
             )

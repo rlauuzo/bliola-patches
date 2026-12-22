@@ -7,6 +7,7 @@ package app.bliola.extension.discord.premium
 
 import app.bliola.extension.discord.chat.IMAGE
 import app.bliola.extension.discord.phoenix.BackPress
+import app.bliola.extension.discord.phoenix.viewIdMap
 import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.ui.KeyedIds
@@ -37,8 +38,10 @@ private val SEND = view { accessibilityId("send") }
 // Behind the picker while it covers the chat. A press shrinks the picker.
 private val FULL_PICKER_BACKDROP = view { accessibilityId("xp-backdrop-button") }
 private val OPEN_PICKER_BUTTON = view { accessibilityId("composer.expressions"); has(View::accessibilityExpanded, true) }
-private val CustomEmoji = KeyedIds("expression.emoji:custom:")
-private val Sticker = KeyedIds("expression.sticker:")
+// The composer's picker. The one for reactions has the same cells, but no message to put a link in.
+private val IN_COMPOSER_PICKER = view { within(view { accessibilityId("xp-layer") }) }
+private val CustomEmoji = KeyedIds("expression.emoji:custom:").where(IN_COMPOSER_PICKER)
+private val Sticker = KeyedIds("expression.sticker:").where(IN_COMPOSER_PICKER)
 private val UPSELL = view { kind("sheet"); contains(view { accessibilityId("premium-upsell-get-nitro") }) }
 private val STICKER_IMAGE = Regex("^(https://media\\.discordapp\\.net/stickers/\\d+\\.(?:png|gif|webp))\\?")
 private val MARKDOWN_LABEL_SPECIAL = Regex("""([\\\[\]*_~])""")
@@ -138,7 +141,7 @@ private object LockedPress {
     private var sending: String? = null
 
     // The start and end of the selection in each composer, by view id.
-    private val selections = HashMap<Int, WireValue>()
+    private val selections = viewIdMap<WireValue>()
 
     init {
         // This comes before the features' own handlers, so only the press that opens the offer counts.
