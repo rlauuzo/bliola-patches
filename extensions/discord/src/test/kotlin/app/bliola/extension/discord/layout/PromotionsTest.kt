@@ -83,6 +83,11 @@ class PromotionsTest {
         assertEquals(listOf<String?>("name"), visible(group(text("name"), card)))
     }
 
+    @Test
+    fun `hides Shop All on your profile and keeps the wishlist it is in`() {
+        assertEquals(listOf<String?>("wishlist"), visible(group(text("wishlist"), group(button("wishlist-suggestions-shop-all")))))
+    }
+
     // The Phoenix setting shows its own icon and, in its badge, the Nitro icon.
     @Test
     fun `hides the Nitro setting and keeps the Phoenix setting`() {
@@ -102,6 +107,7 @@ class PromotionsTest {
             hideContactSyncPrompt(switch("hideContactSyncPrompt"))
             hideGroupChatPromotion(switch("hideGroupChatPromotion"))
             hideNitroButtons(switch("hideNitroButtons"))
+            hideShopButtons(switch("hideShopButtons"))
         }
     }
 }

@@ -115,6 +115,7 @@ fun hideNitroButtons(switch: Switch) {
 fun hideShopButtons(switch: Switch) {
     hideEntry(SHOP_ICON, switch)
     ProfileUpsell.hide("profile-upsell-shop", switch)
+    switch.gated { Views.hide(view { child(view { accessibilityId("wishlist-suggestions-shop-all") }) }) }
 }
 
 /** Hides the setting that chooses between Phoenix and React Native. */

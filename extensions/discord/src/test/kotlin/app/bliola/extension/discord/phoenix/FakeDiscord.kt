@@ -27,7 +27,7 @@ internal object FakeDiscord {
         "accessibilityChecked", "enabled", "opacity", "accessibilityDisabled", "pointerEvents",
         "value", "accessibilityActions", "name", "label",
         "accessibilitySelected", "text", "changeText", "longPress", "accessibilityLabel", "absolute", "gravity", "height",
-        "margin", "direction", "justify", "radius", "radiusTopLeft", "radiusTopRight", "radiusBottomLeft",
+        "margin", "direction", "justify", "radius", "radiusTopLeft", "radiusTopRight", "radiusBottomLeft", "backgroundGradientAxis",
         "radiusBottomRight", "borderWidth", "borderSides", "borderColor", "accessibilityAction", "dismiss", "spans", "color",
         "background", "padding", "fontWeight", "paragraphs", "kind", "start", "end", "width", "gap",
         "src", "index", "rowDoubleTap", "rowPress", "rowLongPress", "first", "scale", "pasteText", "selectionChange", "accessibilityExpanded"
