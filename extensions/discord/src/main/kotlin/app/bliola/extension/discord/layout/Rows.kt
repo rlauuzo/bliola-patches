@@ -71,7 +71,7 @@ private fun hideRows() {
     Views.hide(view { matching(SEPARATOR); follows(row) })
     Views.edit(view { matching(SEPARATOR); precedes(row) }) { if (hidesRowsFrom(next)) hidden = true }
     Views.edit(list) { if (hidesRowsFrom(children.firstOrNull())) hidden = true }
-    Views.edit(view { child(header) }) { if (find(header)?.next?.let { hidesRowsFrom(it.children.firstOrNull()) } == true) hidden = true }
+    Views.edit(view { childCount(2); child(header) }) { if (hidesRowsFrom(children.last().children.firstOrNull())) hidden = true }
 }
 
 /** Styles this row as its list's last, after another: square top corners, no separator, and the list's rounded bottom corners. */

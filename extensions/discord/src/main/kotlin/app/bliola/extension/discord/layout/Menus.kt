@@ -26,9 +26,9 @@ fun hideScanQrCodeRow(switch: Switch) = hideSettingsRow(icon("ic_mana_qr_code"),
 fun hideSupportRow(switch: Switch) = hideSettingsRow(icon("ic_mana_circle_question"), switch)
 
 // What's New, in a list of its own, shows the icon of Acknowledgements, which ends the Support list.
-fun hideAcknowledgementsRow(switch: Switch) = hideRow(switch) { it.previous != null && it.isSettingsRow(INFO) }
+fun hideAcknowledgementsRow(switch: Switch) = hideRow(switch) { it.isSettingsRow(INFO) && it.previous != null }
 
-fun hideWhatsNewRow(switch: Switch) = hideRow(switch) { it.previous == null && it.isSettingsRow(INFO) }
+fun hideWhatsNewRow(switch: Switch) = hideRow(switch) { it.isSettingsRow(INFO) && it.previous == null }
 
 // The App Theme preview, a sample DM list beside the theme swatches, opens with a row of activity cards.
 fun hideThemeActivityPreviews(switch: Switch) = switch.gated {

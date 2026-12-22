@@ -107,9 +107,11 @@ fun hideTopServerEmoji(switch: Switch) = switch.gated {
     Rest.answer(ListGuildTopEmojis) { it.respond { items = mutableListOf() } }
 }
 
-fun hideQuests(switch: Switch) = switch.gated {
-    Rest.onResponse(ListCurrentUserQuests) { it.body.quests.clear() }
-    Rest.onResponse(GetQuestPlacement) { it.body.quest = null }
+fun hideQuests(switch: Switch) {
+    switch.gated {
+        Rest.onResponse(ListCurrentUserQuests) { it.body.quests.clear() }
+        Rest.onResponse(GetQuestPlacement) { it.body.quest = null }
+    }
     hideEntry(QUESTS_ICON, switch)
 }
 
@@ -140,10 +142,10 @@ private fun paddingAround(part: ViewMatch) = view { childCount(1); child(part) }
 private fun cardAround(part: ViewMatch) = view { kind("stack"); child(around(part)) }
 
 /** Hides the row in settings and the tab on your profile that show [icon] while [switch] is on. */
-private fun hideEntry(icon: ViewMatch, switch: Switch) = switch.gated {
+private fun hideEntry(icon: ViewMatch, switch: Switch) {
     // The Phoenix setting shows the Nitro icon in its badge.
     hideRow(switch) { it.isSettingsRow(icon) && it.find(PHOENIX_ICON) == null }
-    Views.hide(view { has(View::role, "button"); within(view { accessibilityId("you-nav") }); contains(icon) })
+    switch.gated { Views.hide(view { has(View::role, "button"); within(view { accessibilityId("you-nav") }); contains(icon) }) }
 }
 
 /** The card on your profile that offers Nitro and the Shop. It goes while neither button is shown. */

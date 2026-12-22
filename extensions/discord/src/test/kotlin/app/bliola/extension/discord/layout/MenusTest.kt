@@ -89,14 +89,14 @@ class MenusTest {
     }
 
     @Test
-    fun `keeps a header whose list still shows a row after a list that hides all of its rows`() = withSwitches(support, whatsNew) {
-        val lists = listOf(
-            node("view", children = listOf(settingsRow("What's New", "ic_mana_circle_information"))),
-            node("text", "text" to wire("Header")),
-            node("view", children = listOf(settingsRow("Support", "ic_mana_circle_question"), settingsRow("Other", "ic_mana_bell")))
-        )
-        val page = node("view", "accessibilityId" to wire("settings-phone"), children = listOf(node("view", children = lists)))
-        assertEquals(listOf<String?>("Header", "Other"), visible(page))
+    fun `keeps a header whose list still shows a row beside a list that hides all of its rows`() = withSwitches(support, whatsNew) {
+        val whatsNew = node("view", children = listOf(settingsRow("What's New", "ic_mana_circle_information")))
+        val header = node("text", "text" to wire("Header"))
+        val list = node("view", children = listOf(settingsRow("Support", "ic_mana_circle_question"), settingsRow("Other", "ic_mana_bell")))
+        fun page(first: Node) = node("view", "accessibilityId" to wire("settings-phone"), children = listOf(node("view", children = listOf(first, header, list))))
+        assertEquals(listOf<String?>("Header", "Other"), visible(page(whatsNew)))
+        val section = node("view", children = listOf(node("text", "text" to wire("What's New header")), whatsNew))
+        assertEquals(listOf<String?>("Header", "Other"), visible(page(section)))
     }
 
     @Test
