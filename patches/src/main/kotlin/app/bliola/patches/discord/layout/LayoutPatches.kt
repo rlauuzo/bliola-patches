@@ -77,7 +77,7 @@ val hideChatComponentsPatch = phoenixFeaturePatch(
             description = "Hides the cards of Nitro gift links in chat.",
             feature = "layout/Layout;->hideGiftCards",
             default = false,
-            applies = Applies.AFTER_RESTART
+            applies = Applies.AT_ONCE
         ),
         SwitchedFeature(
             label = "Hide link cards",

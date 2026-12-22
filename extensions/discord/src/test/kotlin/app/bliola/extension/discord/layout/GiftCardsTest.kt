@@ -60,7 +60,7 @@ class GiftCardsTest {
     fun `keeps the card of an invalid invite`() =
         assertEquals(
             listOf("message", "invite card", "invite header", "res://rn_media_poop_dark", "invite title", "invite button"),
-            visible(card("invite", node("stack", children = listOf(image("rn_media_poop_dark")))))
+            visible(card("invite", image("rn_media_poop_dark")))
         )
 
     companion object {
@@ -69,7 +69,7 @@ class GiftCardsTest {
         fun install() {
             FakeDiscord.install()
             val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
-            hideGiftCards(board.add("hideGiftCards", "Chat", "Hide gift cards", "", default = true, Applies.AFTER_RESTART))
+            hideGiftCards(board.add("hideGiftCards", "Chat", "Hide gift cards", "", default = true, Applies.AT_ONCE))
         }
     }
 }

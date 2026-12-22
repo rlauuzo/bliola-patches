@@ -20,6 +20,7 @@ import app.reseam.discord.phoenix.rest.Rest
 import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.ViewMatch
 import app.reseam.discord.phoenix.ui.Views
+import app.reseam.discord.phoenix.ui.accessibilityId
 import app.reseam.discord.phoenix.ui.backgroundGradientAxis
 import app.reseam.discord.phoenix.ui.uri
 import app.reseam.discord.phoenix.ui.view
@@ -29,6 +30,7 @@ private val NITRO_ICON = icon("ic_mana_nitro_wheel")
 private val SHOP_ICON = icon("ic_mana_shop")
 private val QUESTS_ICON = icon("ic_mana_quests")
 private val PHOENIX_ICON = icon("ic_mana_fire")
+private val PICKER_OFFERS = setOf("emoji-offer-get", "sticker-offer-get")
 private val GIFT_ART = Regex("^res://rn_gift(_premium|ing_standard_|ing_seasonal_)")
 private val EMOJI_OR_STICKER = Regex("^https://(cdn|media)\\.discordapp\\.(com|net)/(emojis|stickers)/")
 
@@ -89,7 +91,7 @@ fun hideContactSyncPrompt(switch: Switch) = switch.gated {
 fun hideGroupChatPromotion(switch: Switch) = switch.gated {
     // The first is in the screens that start a group, the second in the group's chat, inside a view that pads it.
     Views.hide(cardAround(around(view { accessibilityId("gdm-banner-cta") })))
-    Views.hide(around(cardAround(around(view { accessibilityId("gdm-nitro-banner-button") }))))
+    Views.hide(paddingAround(cardAround(around(view { accessibilityId("gdm-nitro-banner-button") }))))
 }
 
 fun hidePickerPromotions(switch: Switch) = switch.gated {
@@ -97,8 +99,7 @@ fun hidePickerPromotions(switch: Switch) = switch.gated {
     // The promotion is an item of the list. Testing that first passes over the list itself and every view outside one.
     Views.hide(view { has({ it.parent?.kind }, "list"); child(view { on("press"); contains(NITRO_ICON) }); within(expressions) })
     // The bars that float over the emoji and the stickers.
-    Views.hide(around(around(view { accessibilityId("emoji-offer-get") })))
-    Views.hide(around(around(view { accessibilityId("sticker-offer-get") })))
+    Views.hide(around(around(view { has({ it.accessibilityId in PICKER_OFFERS }, true) })))
 }
 
 // The picker shows a server's top emoji only when Discord returns some.
@@ -121,7 +122,7 @@ fun hideNitroButtons(switch: Switch) {
 fun hideShopButtons(switch: Switch) {
     hideEntry(SHOP_ICON, switch)
     ProfileUpsell.hide("profile-upsell-shop", switch)
-    switch.gated { Views.hide(around(view { accessibilityId("wishlist-suggestions-shop-all") })) }
+    switch.gated { Views.hide(paddingAround(view { accessibilityId("wishlist-suggestions-shop-all") })) }
 }
 
 /** Hides the setting that chooses between Phoenix and React Native. */
@@ -131,6 +132,9 @@ fun hidePhoenixSwitches() {
 
 /** The view right around [part], for views that Discord gives no id. */
 private fun around(part: ViewMatch) = view { child(part) }
+
+/** The view around [part] if it holds nothing else, so never the screen that [part] is in. */
+private fun paddingAround(part: ViewMatch) = view { childCount(1); child(part) }
 
 /** The card around [part]. Discord draws a card that can hold layers as a stack, with one more view for its content. */
 private fun cardAround(part: ViewMatch) = view { kind("stack"); child(around(part)) }

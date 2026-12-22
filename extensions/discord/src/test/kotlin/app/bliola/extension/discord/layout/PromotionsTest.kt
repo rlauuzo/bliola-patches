@@ -81,6 +81,14 @@ class PromotionsTest {
         assertEquals(wire(true), Views.all(view { has({ it.props["padding"] }, padding.second) }).single().props["hidden"])
     }
 
+    // As it would be if Discord dropped the view that pads the banner or the button.
+    @Test
+    fun `never hides the chat or the wishlist itself`() {
+        val banner = card(group(text("title")), group(button("gdm-nitro-banner-button")))
+        assertEquals(listOf<String?>("messages", "layer", "title", "gdm-nitro-banner-button"), visible(group(text("messages"), banner)))
+        assertEquals(listOf<String?>("wishlist", "wishlist-suggestions-shop-all"), visible(group(text("wishlist"), button("wishlist-suggestions-shop-all"))))
+    }
+
     @Test
     fun `hides the trial offer on your profile`() {
         val offer = card(group(text("offer")), button("you-expiring-trial-claim"))
