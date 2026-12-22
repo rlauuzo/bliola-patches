@@ -23,6 +23,7 @@ import app.reseam.discord.phoenix.rest.Rest
 import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.accessibilityId
+import app.reseam.discord.phoenix.ui.forceValue
 import app.reseam.discord.phoenix.ui.hidden
 import app.reseam.discord.phoenix.ui.on
 import app.reseam.discord.phoenix.ui.view
@@ -51,6 +52,7 @@ private val SEND = view { accessibilityId("send") }
 
 // While the photo grid is open, Discord draws the message box's Send as this view.
 private val GRID_SEND = view { accessibilityId("mk-send-fab") }
+private val COMPOSER = view { accessibilityId("composer") }
 
 // The + button opens the panel that holds Files, which Discord draws only while the panel is open.
 private val PLUS = view { accessibilityId("composer.attachments") }
@@ -65,7 +67,7 @@ private val WAITING_FILE = view {
 
 // Read under the lock `Views.all` holds, since Discord's thread changes the box's text.
 private val DRAFT = view {
-    accessibilityId("composer")
+    matching(COMPOSER)
     has({ node: View -> (node.prop("value") as? WireValue.Bytes)?.text?.isNotEmpty() == true }, true)
 }
 
@@ -79,14 +81,20 @@ private val FAILED = """{"message":"Could not change the files of the message","
  * Discord keeps such files for the next message. Once the edit is saved, this presses Send for them and turns that
  * send into a PATCH of the edited message, so the upload keeps Discord's own progress and cancel.
  *
- * The message action sheet doesn't say which message it is for, so an Edit Message tap also presses Copy Message Link,
- * and the link Discord copies names the message. That link never reaches the clipboard.
+ * However an edit starts, Discord's own PATCH names its message. Discord sends none when the text stays as it was, so an
+ * Edit Message tap also presses Copy Message Link, and the link Discord copies names the message. That link never
+ * reaches the clipboard.
  */
 fun addAttachmentsWhenEditing(switch: Switch) {
     followEdits()
     switch.gated {
         Views.on(EDIT_MESSAGE_ROW, "press") { edit, _ ->
             EditedMessage.onEditStart(edit)
+            true
+        }
+        Views.edit(COMPOSER) { forceValue?.seq?.let(EditedMessage::onTextSet) }
+        Rest.on(EditMessage) { save ->
+            EditedMessage.onSave(save)
             true
         }
     }
@@ -107,13 +115,11 @@ internal fun followEdits() {
             EditedMessage.endEdit()
             true
         }
-        Views.on(SEND, "press") { _, _ ->
-            EditedMessage.onSend()
-            true
-        }
-        Views.on(GRID_SEND, "press") { _, _ ->
-            EditedMessage.onGridSend()
-            true
+        listOf(SEND, GRID_SEND).forEach { button ->
+            Views.on(button, "press") { _, _ ->
+                EditedMessage.onSend()
+                true
+            }
         }
         Rest.on(CreateMessage) { request -> EditedMessage.passOn(request) }
         Views.edit(FILES) { EditedMessage.onFilesShown(this) }
@@ -145,6 +151,9 @@ internal object EditedMessage {
     // The message a copied link names.
     private data class Edited(val channelId: String, val messageId: String)
 
+    /** The [edit] that an Edit Message tap started. Discord puts its text in the message box right after [at]. */
+    private class Editing(val edit: Edited, val at: Long)
+
     /** A press of Copy Message Link, for an edit or to replace [file]. */
     private class Copying(val file: PressedFile?, val at: Long)
 
@@ -168,9 +177,12 @@ internal object EditedMessage {
         Thread(runnable, "bliola-edit-attachments").apply { isDaemon = true }
     }
 
-    // The message of the last Edit Message tap, from its copied link, until its edit is saved or cancelled.
+    // The message of the last Edit Message tap, until its edit ends or another one may have started.
     @Volatile
-    private var editing: Edited? = null
+    private var editing: Editing? = null
+
+    // The number of the last text Discord itself put in the message box. It counts them, so equal texts differ.
+    private var lastTextSet = 0L
 
     @Volatile
     private var copying: Copying? = null
@@ -249,7 +261,7 @@ internal object EditedMessage {
         if (link == null || clock() - pressed.at > ANSWER_WITHIN_MS) return true
         val (channelId, messageId) = link.destructured
         val edited = Edited(channelId, messageId)
-        if (pressed.file == null) editing = edited else pickReplacement(edited, pressed.file)
+        if (pressed.file == null) editing = Editing(edited, clock()) else pickReplacement(edited, pressed.file)
         copiedBanner = CopiedBanner(null, clock() + ANSWER_WITHIN_MS)
         return false
     }
@@ -272,18 +284,29 @@ internal object EditedMessage {
         armed.set(null)
     }
 
-    /** Arms the edited message when Send saves an edit while files wait in the message box. */
+    /**
+     * Forgets the Edit Message tap once Discord sets the text of the message box again, since a swipe may have started
+     * the edit of another message. [number] counts those texts, and the same one comes with many redraws.
+     */
+    fun onTextSet(number: Long) {
+        if (number == lastTextSet) return
+        lastTextSet = number
+        if (clock() - (editing ?: return).at > ANSWER_WITHIN_MS) editing = null
+    }
+
+    /** Arms the message that Discord's own [save] of an edit names when files wait in the message box. */
+    fun onSave(save: EditMessage) {
+        // Discord sends it while the box still shows the edit. Other changes, such as hiding embeds, carry no content.
+        if (save.body.json.has("content") && bannerShown() && hasWaitingFiles()) arm(Armed(Edited(save.channelId, save.messageId)))
+    }
+
+    /** Arms the message of the Edit Message tap when Send saves it while files wait. [onSave] corrects it if need be. */
     fun onSend() {
         if (!bannerShown()) return endEdit()
-        val edit = editing
+        val edit = editing?.edit
         editing = null
         if (edit == null || !hasWaitingFiles()) return
         arm(Armed(edit))
-    }
-
-    /** Ends any edit when Send from the photo grid posts a new message of the user's. */
-    fun onGridSend() {
-        if (!bannerShown()) endEdit()
     }
 
     /** Takes over a send the patch pressed, and returns false when it does so the send never reaches Discord. */
@@ -348,6 +371,7 @@ internal object EditedMessage {
         endEdit()
         sending.clear()
         copiedBanner = null
+        lastTextSet = 0
         clock = System::currentTimeMillis
         schedule = ::onTimer
         tell = ::toast
