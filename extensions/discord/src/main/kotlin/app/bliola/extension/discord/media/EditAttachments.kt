@@ -46,7 +46,7 @@ private val MESSAGE_LINK = Regex("""/channels/[^/]+/(\d+)/(\d+)$""")
 private val MESSAGE_BOX = view { accessibilityId("chat-input-container") }
 
 // The message box's banner shows this cancel button both while editing and while replying.
-private val BANNER_CANCEL = view { accessibilityId("composer.context.cancel") }
+internal val BANNER_CANCEL = view { accessibilityId("composer.context.cancel") }
 private val SEND = view { accessibilityId("send") }
 
 // While the photo grid is open, Discord draws the message box's Send as this view.

@@ -51,6 +51,7 @@ object GuestRuntime {
         )
         Phoenix.connect(enqueue = created::dispatch, call = created::call)
         Views.connect(created::dispatch)
+        BackPress.connect(created::dispatch)
         Views.connectRenderer(created::render)
         return WasmRuntime.nativeCreateLinked(edited).also { handle -> posters.register(handle, created) }
     }
@@ -69,15 +70,35 @@ object GuestRuntime {
     }
 }
 
-private val viewIdSets = CopyOnWriteArrayList<MutableSet<Int>>()
+/** Android's Back, which closes what is open on top or leaves the screen. */
+internal object BackPress {
+    // The frame Discord's activity gives Phoenix for Back.
+    private val FRAME = byteArrayOf(1, 2)
+
+    @Volatile
+    private var dispatch: (ByteArray) -> Unit = {}
+
+    fun connect(dispatch: (ByteArray) -> Unit) {
+        this.dispatch = dispatch
+    }
+
+    fun send() = dispatch(FRAME.copyOf())
+}
+
+private val forgetters = CopyOnWriteArrayList<() -> Unit>()
 
 /** A set of view ids that [forgetViews] empties, since a guest that starts may number its views afresh. */
-internal fun viewIdSet(): MutableSet<Int> = ConcurrentHashMap.newKeySet<Int>().also(viewIdSets::add)
+internal fun viewIdSet(): MutableSet<Int> = ConcurrentHashMap.newKeySet<Int>().also { onForgetViews(it::clear) }
+
+/** Runs [forget] with [forgetViews], for anything else a feature keeps about the views of one guest. */
+internal fun onForgetViews(forget: () -> Unit) {
+    forgetters += forget
+}
 
 /** Call when a guest starts, so no feature acts on a view id the previous guest used. */
 internal fun forgetViews() {
     Views.reset()
-    viewIdSets.forEach { it.clear() }
+    forgetters.forEach { it() }
 }
 
 /** Tracks live guests by handle so tearing down an old host still zeroes its poster after a newer one starts. */
