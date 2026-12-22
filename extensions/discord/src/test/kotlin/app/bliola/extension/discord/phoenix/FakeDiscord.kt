@@ -23,7 +23,7 @@ internal object FakeDiscord {
      * test class, so this holds every prop their view features read.
      */
     val VIEW_PROPS = listOf(
-        "accessibilityId", "role", "hidden", "on", "uri", "press",
+        "accessibilityId", "role", "hidden", "on", "uri", "press", "backgroundGradientAxis",
         "accessibilityChecked", "enabled", "opacity", "accessibilityDisabled", "pointerEvents",
         "value", "accessibilityActions", "name", "label",
         "accessibilitySelected", "text", "changeText", "longPress", "accessibilityLabel", "absolute", "gravity", "height",
