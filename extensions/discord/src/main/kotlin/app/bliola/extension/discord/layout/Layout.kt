@@ -28,6 +28,7 @@ private val SETTINGS = view { accessibilityId("settings-phone") }
 private val NITRO_ICON = icon("ic_mana_nitro_wheel")
 private val SHOP_ICON = icon("ic_mana_shop")
 private val QUESTS_ICON = icon("ic_mana_quests")
+private val PHOENIX_ICON = icon("ic_mana_fire")
 private val GIFT_ART = Regex("^res://rn_gift(_premium|ing_standard_|ing_seasonal_)")
 private val EMOJI_OR_STICKER = Regex("^https://(cdn|media)\\.discordapp\\.(com|net)/(emojis|stickers)/")
 
@@ -108,6 +109,7 @@ fun hideQuests(switch: Switch) = switch.gated {
 fun hideNitroButtons(switch: Switch) {
     hideEntry(NITRO_ICON, switch)
     ProfileUpsell.hide("profile-upsell-premium", switch)
+    switch.gated { Views.hide(view { child(view { accessibilityId("you-expiring-trial-claim") }) }) }
 }
 
 fun hideShopButtons(switch: Switch) {
@@ -125,7 +127,8 @@ private fun cardOf(button: String) = view { child(view { child(view { accessibil
 
 /** Hides the row in settings and the tab on your profile that show [icon] while [switch] is on. */
 private fun hideEntry(icon: ViewMatch, switch: Switch) = switch.gated {
-    hideRow(view { matching(ROW); within(SETTINGS); contains(icon) }, switch)
+    // The Phoenix setting shows the Nitro icon in its badge.
+    hideRow(view { matching(ROW); within(SETTINGS); contains(icon); lacks(PHOENIX_ICON) }, switch)
     Views.hide(view { on("press"); within(view { accessibilityId("you-nav") }); contains(icon) })
 }
 

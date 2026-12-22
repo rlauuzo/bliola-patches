@@ -77,6 +77,20 @@ class PromotionsTest {
         assertEquals(wire(true), Views.all(view { has({ it.props["padding"] }, padding.second) }).single().props["hidden"])
     }
 
+    @Test
+    fun `hides the trial offer on your profile`() {
+        val card = group(group(text("offer")), button("you-expiring-trial-claim"))
+        assertEquals(listOf<String?>("name"), visible(group(text("name"), card)))
+    }
+
+    // The Phoenix setting shows its own icon and, in its badge, the Nitro icon.
+    @Test
+    fun `hides the Nitro setting and keeps the Phoenix setting`() {
+        fun row(name: String, vararg icons: String) = node("view", role, children = icons.map(::icon) + text(name))
+        val list = group(row("Nitro", "ic_mana_nitro_wheel"), row("Phoenix", "ic_mana_fire", "ic_mana_nitro_wheel"))
+        assertEquals(listOf<String?>("Phoenix"), visible(node("view", "accessibilityId" to wire("settings-phone"), children = listOf(list))))
+    }
+
     companion object {
         @BeforeClass
         @JvmStatic
@@ -87,6 +101,7 @@ class PromotionsTest {
             hidePickerPromotions(switch("hidePickerPromotions"))
             hideContactSyncPrompt(switch("hideContactSyncPrompt"))
             hideGroupChatPromotion(switch("hideGroupChatPromotion"))
+            hideNitroButtons(switch("hideNitroButtons"))
         }
     }
 }
