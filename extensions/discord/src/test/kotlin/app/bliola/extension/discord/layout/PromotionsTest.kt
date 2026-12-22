@@ -26,6 +26,10 @@ class PromotionsTest {
 
     private fun group(vararg children: Node) = node("view", "direction" to wire("column"), children = children.toList())
 
+    /** A card that can hold layers: a stack with one more view for its content, and here a layer that covers it. */
+    private fun card(vararg content: Node) =
+        node("stack", children = listOf(node("stack", "absolute" to wire(true), children = listOf(text("layer"))), group(*content)))
+
     /** A button of Discord's button component, which gives its id to its own view. */
     private fun button(id: String) = node("stack", "accessibilityId" to wire(id), role, presses, children = listOf(text(id)))
 
@@ -65,22 +69,22 @@ class PromotionsTest {
 
     @Test
     fun `hides the banner on the screens that start a group`() {
-        val banner = group(group(text("title"), text("subtitle")), group(button("gdm-banner-cta")))
+        val banner = card(group(text("title"), text("subtitle")), group(button("gdm-banner-cta")))
         assertEquals(listOf<String?>("friends"), visible(group(banner, text("friends"))))
     }
 
     @Test
     fun `hides the banner in a group chat with the space around it`() {
         val padding = "padding" to wire(24.0)
-        val banner = group(group(text("title"), text("subtitle")), group(button("gdm-nitro-banner-button")))
+        val banner = card(group(text("title"), text("subtitle")), group(button("gdm-nitro-banner-button")))
         assertEquals(listOf<String?>("messages"), visible(group(text("messages"), node("view", padding, children = listOf(banner)))))
         assertEquals(wire(true), Views.all(view { has({ it.props["padding"] }, padding.second) }).single().props["hidden"])
     }
 
     @Test
     fun `hides the trial offer on your profile`() {
-        val card = group(group(text("offer")), button("you-expiring-trial-claim"))
-        assertEquals(listOf<String?>("name"), visible(group(text("name"), card)))
+        val offer = card(group(text("offer")), button("you-expiring-trial-claim"))
+        assertEquals(listOf<String?>("name"), visible(group(text("name"), offer)))
     }
 
     @Test

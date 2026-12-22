@@ -73,7 +73,8 @@ fun hideActivityInvites(switch: Switch) = switch.gated {
 fun hideGiftCards(switch: Switch) = switch.gated {
     val art = view { has({ GIFT_ART.containsMatchIn(it.uri.orEmpty()) }, true) }
     Views.hide(view { accessibilityId("gift-embed-resolving") })
-    Views.hide(view { child(view { child(view { child(art) }) }) })
+    // The art sits in a row of the card's body.
+    Views.hide(cardAround(around(around(art))))
 }
 
 fun hideGiftButton(switch: Switch) = switch.gated {
@@ -82,13 +83,13 @@ fun hideGiftButton(switch: Switch) = switch.gated {
 
 fun hideContactSyncPrompt(switch: Switch) = switch.gated {
     Views.hide(view { accessibilityId("add-friends-find") })
-    Views.hide(cardOf("add-friends-contact-sync-find"))
+    Views.hide(around(around(view { accessibilityId("add-friends-contact-sync-find") })))
 }
 
 fun hideGroupChatPromotion(switch: Switch) = switch.gated {
     // The first is in the screens that start a group, the second in the group's chat, inside a view that pads it.
-    Views.hide(cardOf("gdm-banner-cta"))
-    Views.hide(view { child(cardOf("gdm-nitro-banner-button")) })
+    Views.hide(cardAround(around(view { accessibilityId("gdm-banner-cta") })))
+    Views.hide(around(cardAround(around(view { accessibilityId("gdm-nitro-banner-button") }))))
 }
 
 fun hidePickerPromotions(switch: Switch) = switch.gated {
@@ -96,8 +97,8 @@ fun hidePickerPromotions(switch: Switch) = switch.gated {
     // The promotion is an item of the list. Testing that first passes over the list itself and every view outside one.
     Views.hide(view { has({ it.parent?.kind }, "list"); child(view { on("press"); contains(NITRO_ICON) }); within(expressions) })
     // The bars that float over the emoji and the stickers.
-    Views.hide(cardOf("emoji-offer-get"))
-    Views.hide(cardOf("sticker-offer-get"))
+    Views.hide(around(around(view { accessibilityId("emoji-offer-get") })))
+    Views.hide(around(around(view { accessibilityId("sticker-offer-get") })))
 }
 
 // The picker shows a server's top emoji only when Discord returns some.
@@ -114,13 +115,13 @@ fun hideQuests(switch: Switch) = switch.gated {
 fun hideNitroButtons(switch: Switch) {
     hideEntry(NITRO_ICON, switch)
     ProfileUpsell.hide("profile-upsell-premium", switch)
-    switch.gated { Views.hide(view { child(view { accessibilityId("you-expiring-trial-claim") }) }) }
+    switch.gated { Views.hide(cardAround(view { accessibilityId("you-expiring-trial-claim") })) }
 }
 
 fun hideShopButtons(switch: Switch) {
     hideEntry(SHOP_ICON, switch)
     ProfileUpsell.hide("profile-upsell-shop", switch)
-    switch.gated { Views.hide(view { child(view { accessibilityId("wishlist-suggestions-shop-all") }) }) }
+    switch.gated { Views.hide(around(view { accessibilityId("wishlist-suggestions-shop-all") })) }
 }
 
 /** Hides the setting that chooses between Phoenix and React Native. */
@@ -128,8 +129,11 @@ fun hidePhoenixSwitches() {
     hideRow(view { matching(ROW); accessibilityId("Phoenix"); within(SETTINGS) })
 }
 
-/** The card around [button], which sits in a view of its own. Discord gives most cards no id of their own. */
-private fun cardOf(button: String) = view { child(view { child(view { accessibilityId(button) }) }) }
+/** The view right around [part], for views that Discord gives no id. */
+private fun around(part: ViewMatch) = view { child(part) }
+
+/** The card around [part]. Discord draws a card that can hold layers as a stack, with one more view for its content. */
+private fun cardAround(part: ViewMatch) = view { kind("stack"); child(around(part)) }
 
 /** Hides the row in settings and the tab on your profile that show [icon] while [switch] is on. */
 private fun hideEntry(icon: ViewMatch, switch: Switch) = switch.gated {

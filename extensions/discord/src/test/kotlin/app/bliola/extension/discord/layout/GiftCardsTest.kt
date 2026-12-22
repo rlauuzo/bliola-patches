@@ -9,6 +9,7 @@ import app.bliola.extension.discord.phoenix.render
 import app.bliola.extension.discord.settings.Applies
 import app.bliola.extension.discord.settings.SwitchBoard
 import app.reseam.discord.phoenix.ui.Views
+import app.reseam.discord.phoenix.ui.accessibilityLabel
 import app.reseam.discord.phoenix.ui.text
 import app.reseam.discord.phoenix.ui.uri
 import app.reseam.discord.phoenix.ui.view
@@ -24,14 +25,17 @@ class GiftCardsTest {
 
     private fun image(art: String) = node("image", "uri" to wire("res://$art"))
 
-    /** The card Discord draws for one of its links, with [art] in the row below its header. */
-    private fun card(name: String, art: Node) = group(group(text("$name header"), group(art, group(text("$name title"))), group(text("$name button"))))
+    /** The card Discord draws for one of its links: a stack with one more view for its content, and [art] in the row below its header. */
+    private fun card(name: String, art: Node) = node(
+        "stack", "accessibilityLabel" to wire("$name card"),
+        children = listOf(group(group(text("$name header"), group(art, group(text("$name title"))), group(text("$name button")))))
+    )
 
-    /** Renders a message with a text and [cards], and returns the texts and images Phoenix still shows. */
+    /** Renders a message with a text and [cards], and returns the cards, texts and images Phoenix still shows. */
     private fun visible(vararg cards: Node): List<String> {
         val content = node("view", "accessibilityId" to wire("message.content:1"), children = listOf(text("message")))
         render(node("stack", "accessibilityId" to wire("message-row"), children = listOf(group(content, *cards))))
-        return Views.all(view { }).filter { shown -> (shown.ancestors + shown).none { it.props["hidden"] == wire(true) } }.mapNotNull { it.text ?: it.uri }
+        return Views.all(view { }).filter { shown -> (shown.ancestors + shown).none { it.props["hidden"] == wire(true) } }.mapNotNull { it.accessibilityLabel ?: it.text ?: it.uri }
     }
 
     @Test
@@ -41,7 +45,7 @@ class GiftCardsTest {
         )
         arts.forEach { art ->
             val other = card("other", image("rn_guild_template"))
-            assertEquals(listOf("message", "other header", "res://rn_guild_template", "other title", "other button"), visible(card("gift", image(art)), other), art)
+            assertEquals(listOf("message", "other card", "other header", "res://rn_guild_template", "other title", "other button"), visible(card("gift", image(art)), other), art)
         }
     }
 
@@ -55,7 +59,7 @@ class GiftCardsTest {
     @Test
     fun `keeps the card of an invalid invite`() =
         assertEquals(
-            listOf("message", "invite header", "res://rn_media_poop_dark", "invite title", "invite button"),
+            listOf("message", "invite card", "invite header", "res://rn_media_poop_dark", "invite title", "invite button"),
             visible(card("invite", node("stack", children = listOf(image("rn_media_poop_dark")))))
         )
 
