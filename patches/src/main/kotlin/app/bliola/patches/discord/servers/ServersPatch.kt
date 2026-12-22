@@ -16,8 +16,7 @@ val serversPatch = phoenixFeaturePatch(
     features = listOf(
         SwitchedFeature(
             label = "Mark all servers read",
-            description = "Adds Mark All Servers As Read to every server's menu. It takes about half a second per server. " +
-                    "With Local read state on, it marks only the servers on screen.",
+            description = "Adds Mark All Servers As Read to every server's menu.",
             feature = "servers/Servers;->markAllServersRead",
             applies = Applies.AT_ONCE
         ),

@@ -119,22 +119,13 @@ fun hideTypingIndicator(switch: Switch) = switch.gated {
     Rest.answer(TriggerTypingIndicator) { it.request.respond(204) }
 }
 
-@Volatile
-private var localReads: Switch? = null
-
-/** Whether the read state stays on this phone. A request of Bliola's own passes the block below, so check this first. */
-internal val readStateIsLocal get() = localReads?.enabled == true
-
-fun localReadState(switch: Switch) {
-    localReads = switch
-    switch.gated {
-        Rest.answer(AcknowledgeMessage) { it.respond { token = null } }
-        Rest.answer(AcknowledgeGuildFeature) { it.respond { token = null } }
-        Rest.answer(AcknowledgeUserFeature) { it.respond { token = null } }
-        Rest.answer(BulkUpdateReadStates) { it.request.respond(204) }
-        Rest.answer(AcknowledgeGuild) { it.request.respond(204) }
-        Rest.answer(AcknowledgePinnedMessages) { it.request.respond(204) }
-    }
+fun localReadState(switch: Switch) = switch.gated {
+    Rest.answer(AcknowledgeMessage) { it.respond { token = null } }
+    Rest.answer(AcknowledgeGuildFeature) { it.respond { token = null } }
+    Rest.answer(AcknowledgeUserFeature) { it.respond { token = null } }
+    Rest.answer(BulkUpdateReadStates) { it.request.respond(204) }
+    Rest.answer(AcknowledgeGuild) { it.request.respond(204) }
+    Rest.answer(AcknowledgePinnedMessages) { it.request.respond(204) }
 }
 
 internal fun isAnalyticsUrl(url: String): Boolean =
