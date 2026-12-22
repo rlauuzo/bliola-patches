@@ -4,13 +4,18 @@ package app.bliola.extension.discord.servers
 
 import app.bliola.extension.discord.phoenix.FakeDiscord
 import app.bliola.extension.discord.phoenix.Node
+import app.bliola.extension.discord.phoenix.OwnCalls
 import app.bliola.extension.discord.phoenix.ViewBatch
 import app.bliola.extension.discord.phoenix.node
 import app.bliola.extension.discord.phoenix.render
+import app.bliola.extension.discord.privacy.localReadState
 import app.bliola.extension.discord.settings.Applies
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
+import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.WireValue
+import app.reseam.discord.phoenix.host.Host
+import app.reseam.discord.phoenix.host.event.Http
 import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.accessibilityId
@@ -68,6 +73,7 @@ class MarkAllServersReadTest {
 
     @BeforeTest
     fun connect() {
+        FakeDiscord.received("READY", """{"guilds":[]}""")
         board.set(switch, true)
         Views.connect { frames += it }
     }
@@ -108,6 +114,52 @@ class MarkAllServersReadTest {
         assertEquals(2, marked())
     }
 
+    /** Presses Mark All in a rail that draws the servers 1 and 2, and returns the others asked for, in order. */
+    private fun ackedElsewhere(status: Int = 204): List<String> {
+        FakeDiscord.request("GET", "https://discord.com/api/v9/users/@me")
+        val queued = CopyOnWriteArrayList<ByteArray>()
+        val asked = CopyOnWriteArrayList<String>()
+        Phoenix.connect(enqueue = { queued += it }, call = { frame ->
+            val request = OwnCalls.request(frame)
+            asked += request.method + " " + request.url.substringAfter("/v9/")
+            Host.send(Http(id = request.id, status = status))
+            queued.forEach { FakeDiscord.deliver(it) }
+            queued.clear()
+        })
+        rail(2, moreOptions)
+        press(markAll())
+        awaitMarked(2)
+        Thread.sleep(3 * SPACING_MS + 300)
+        assertEquals(2, marked())
+        return asked.sorted()
+    }
+
+    @Test
+    fun `asks Discord to mark each server that the rail does not draw`() {
+        FakeDiscord.received("READY", """{"guilds":[{"id":"1"},{"id":"2"},{"id":"3"},{"id":"4","unavailable":true},{"id":"5"}]}""")
+        FakeDiscord.received("GUILD_CREATE", """{"id":"6"}""")
+        FakeDiscord.received("GUILD_DELETE", """{"id":"5"}""")
+        assertEquals(listOf("POST guilds/3/ack", "POST guilds/4/ack", "POST guilds/6/ack"), ackedElsewhere())
+    }
+
+    // Asking on after a rate limit would only extend it.
+    @Test
+    fun `stops asking once Discord refuses`() {
+        FakeDiscord.received("READY", """{"guilds":[{"id":"3"},{"id":"4"}]}""")
+        assertEquals(1, ackedElsewhere(status = 429).size)
+    }
+
+    @Test
+    fun `asks Discord for nothing while the read state stays on the phone`() {
+        FakeDiscord.received("READY", """{"guilds":[{"id":"3"}]}""")
+        board.set(localReads, true)
+        try {
+            assertEquals(emptyList(), ackedElsewhere())
+        } finally {
+            board.set(localReads, false)
+        }
+    }
+
     @Test
     fun `stops marking once the switch is off`() {
         rail(3, moreOptions)
@@ -121,6 +173,7 @@ class MarkAllServersReadTest {
         private const val SPACING_MS = 500L
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private lateinit var switch: Switch
+        private lateinit var localReads: Switch
 
         @BeforeClass
         @JvmStatic
@@ -128,6 +181,8 @@ class MarkAllServersReadTest {
             FakeDiscord.install()
             switch = board.add("markAllServersRead", "Test", "Mark all servers read", "", default = false, Applies.AT_ONCE)
             markAllServersRead(switch)
+            localReads = board.add("localReadState", "Test", "Local read state", "", default = false, Applies.AT_ONCE)
+                .also(::localReadState)
         }
     }
 }
