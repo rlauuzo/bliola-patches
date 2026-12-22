@@ -53,10 +53,10 @@ fun instantChatJumps(switch: Switch) = switch.gated {
     }
 }
 
-// Performs Discord's own Reveal spoilers, the action its screen reader offers only on a message with spoilers.
+// Performs Discord's own Reveal spoilers, which a screen reader gets as an action of each row with spoilers.
 fun revealSpoilers(switch: Switch) = switch.gated {
     val revealed = viewIdSet()
-    Views.edit(view { offers(REVEAL_SPOILERS); within(MESSAGE_ROW) }) {
+    Views.edit(view { offers(REVEAL_SPOILERS) }) {
         if (revealed.add(id)) Views.perform(this, REVEAL_SPOILERS)
     }
 }

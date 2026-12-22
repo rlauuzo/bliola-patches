@@ -177,14 +177,22 @@ class MessageHistoryTest {
         assertEquals("[]", answered("limit=50", "[]"))
     }
 
-    // A page of blocked messages alone looks like the end of the channel once they are hidden.
+    // Message 1 belongs to the next page, as Discord's answer is full with the hidden message.
     @Test
-    fun `puts nothing past the end of a page that Hide blocked messages shortened`() {
-        deleted(1, 7)
+    fun `puts nothing past the end of a page with messages Hide blocked messages hides`() {
+        deleted(1)
         board.set(hide, true)
-        val answer = answered("limit=3", "[${json(8)},${json(6)},${json(5, author = "2")}]")
-        assertEquals(listOf(8, 7, 6), messages(answer).numbers())
-        assertEquals("[]", answered("limit=1", "[${json(5, author = "2")}]"))
+        val answer = messages(answered("limit=3", "[${json(8)},${json(6)},${json(5, author = "2")}]"))
+        assertEquals(listOf(8, 6), answer.take(2).numbers())
+        assertEquals(listOf("{}"), answer.drop(2).map { it.toString() })
+    }
+
+    @Test
+    fun `keeps no message of a page that Hide blocked messages hides`() {
+        board.set(hide, true)
+        answered("limit=50", "[${json(6)},${json(5, author = "2")}]")
+        assertNotNull(delete(5))
+        assertNull(delete(6))
     }
 
     @Test
@@ -301,6 +309,13 @@ class MessageHistoryTest {
     }
 
     @Test
+    fun `keeps no versions of a message Hide blocked messages hides`() {
+        board.set(hide, true)
+        listOf("a", "b").forEach { answered("limit=50", "[${json(6)},${json(5, author = "2", content = it)}]") }
+        assertEquals(emptyList(), quotes(5))
+    }
+
+    @Test
     fun `keeps no versions of an ephemeral message`() {
         create(5, content = "a", extra = ""","flags":64""")
         update(5, """"content":"b","flags":64""")
@@ -322,7 +337,8 @@ class MessageHistoryTest {
         fun install() {
             FakeDiscord.install()
             // Registered first, so its messages are gone before history is filled.
-            hide = board.add("hideBlockedMessages", "Chat", "Hide blocked messages", "", default = false, Applies.AT_ONCE).also(::hideBlockedMessages)
+            hide = board.add("hideBlockedMessages", "Chat", "Hide blocked messages", "", default = false, Applies.AT_ONCE)
+                .also { hideBlockedMessages(it, emptySet()) { } }
             deletes = board.add("keepDeletedMessages", "Chat", "Keep deleted messages", "", default = false, Applies.AT_ONCE)
                 .also { keepDeletedMessages(it, archive) }
             edits = board.add("localEditHistory", "Chat", "Local edit history", "", default = false, Applies.AT_ONCE)
