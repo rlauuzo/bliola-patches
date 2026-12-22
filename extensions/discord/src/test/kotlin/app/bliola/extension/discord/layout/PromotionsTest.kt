@@ -100,6 +100,14 @@ class PromotionsTest {
         assertEquals(listOf<String?>("wishlist"), visible(group(text("wishlist"), group(button("wishlist-suggestions-shop-all")))))
     }
 
+    @Test
+    fun `hides the Nitro and Shop tabs on your profile and keeps the others`() {
+        fun tab(name: String, icon: String) = node("view", role, presses, children = listOf(group(icon(icon)), text(name)))
+        val tabs = group(tab("Nitro", "ic_mana_nitro_wheel"), tab("Shop", "ic_mana_shop"), tab("Settings", "ic_mana_settings"))
+        val profile = node("view", "accessibilityId" to wire("you-nav"), "role" to wire("none"), presses, children = listOf(tabs))
+        assertEquals(listOf<String?>("Settings"), visible(profile))
+    }
+
     // The Phoenix setting shows its own icon and, in its badge, the Nitro icon.
     @Test
     fun `hides the Nitro setting and keeps the Phoenix setting`() {

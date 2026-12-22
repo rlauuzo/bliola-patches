@@ -24,6 +24,7 @@ import app.reseam.discord.phoenix.ui.Copy
 import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.ViewProps
 import app.reseam.discord.phoenix.ui.Views
+import app.reseam.discord.phoenix.ui.accessibilityId
 import app.reseam.discord.phoenix.ui.accessibilityLabel
 import app.reseam.discord.phoenix.ui.background
 import app.reseam.discord.phoenix.ui.copy
@@ -46,7 +47,7 @@ private const val QUOTE_BAR_ALPHA = 0x66000000L
 private const val DEFAULT_LIMIT = 50L
 
 // A chat row's header and content, over the view that flashes the row on a jump to it.
-private val ROW_BODY = view { follows(view { accessibilityId("jump-flash") }); within(MESSAGE_ROW) }
+private val ROW_BODY = view { has({ it.parent?.accessibilityId }, MESSAGE_ROW_ID); follows(view { accessibilityId("jump-flash") }) }
 
 private val archive by lazy { MessageArchive(File(application.filesDir, "bliola/message-history.json")).also(::clearOnLogout) }
 

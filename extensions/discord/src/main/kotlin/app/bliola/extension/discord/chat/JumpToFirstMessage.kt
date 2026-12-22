@@ -45,7 +45,7 @@ fun jumpToFirstMessage(switch: Switch) {
             justify = "end"
         }
         // A copy of the button goes with it when Phoenix takes the button away.
-        Views.clone(view { matching(NAV_BUTTON); child(ARROW_DOWN) }) { button ->
+        Views.clone(view { on("press"); child(ARROW_DOWN); within(JUMP_TO_PRESENT) }) { button ->
             edit(button) {
                 accessibilityId = FIRST_MESSAGE
                 accessibilityLabel = "Jump to first message"

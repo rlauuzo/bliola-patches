@@ -15,10 +15,12 @@ import android.os.Handler
 import android.os.Looper
 import app.bliola.extension.discord.layout.icon
 import app.reseam.discord.phoenix.WireValue
+import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.accessibilityId
 import app.reseam.discord.phoenix.ui.accessibilityLabel
 import app.reseam.discord.phoenix.ui.background
+import app.reseam.discord.phoenix.ui.role
 import app.reseam.discord.phoenix.ui.text
 import app.reseam.discord.phoenix.ui.uri
 import app.reseam.discord.phoenix.ui.view
@@ -65,7 +67,7 @@ fun addSwitch(key: String, group: String, label: String, description: String, de
 
 /** The settings patch calls this in registerFeatures. A button beside the settings button on your profile opens the menu. */
 fun addEntry() {
-    val settingsButton = view { on("press"); within(view { accessibilityId("you-nav") }); contains(GEAR) }
+    val settingsButton = view { has(View::role, "button"); within(view { accessibilityId("you-nav") }); contains(GEAR) }
     var sourceId = 0
     var sourceProps: List<Map<String, WireValue>>? = null
     // phoenix-runtime remakes a copy only when its anchor changes, not when a theme updates its children.
