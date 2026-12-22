@@ -34,10 +34,10 @@ private const val PRESENCE_UPDATE = 3
 private var pickedStatus = StatusType.ONLINE
 
 @Volatile
-private var analytics: Switch? = null
+private var analyticsSwitch: Switch? = null
 
 fun blockAnalytics(switch: Switch) {
-    analytics = switch
+    analyticsSwitch = switch
     switch.gated {
         // Discord's docs leave the analytics and client metrics routes out.
         Host.on(Networking.Request) { request ->
@@ -52,7 +52,7 @@ fun blockAnalytics(switch: Switch) {
  * The patch asks this as Discord starts AppsFlyer, which reports each launch through connections of its own. That can
  * come before Phoenix's features, so it is true until the switch is known.
  */
-fun blocksAnalytics(): Boolean = analytics?.enabled ?: true
+fun blocksAnalytics(): Boolean = analyticsSwitch?.enabled ?: true
 
 @Volatile
 private var crashReportsBlocked = true
@@ -72,7 +72,7 @@ fun cleanOutgoingLinks(switch: Switch) = switch.gated {
     Rest.edit(CreateThread) { it.body.message?.json?.cleanContent() }
     // Discord's docs leave this route out.
     Host.edit(Networking.Request) { request ->
-        if (request.method !in setOf("POST", "PATCH") || "/users/@me/scheduled-messages" !in request.url) return@edit
+        if ("/users/@me/scheduled-messages" !in request.url) return@edit
         val message = JSONObject(request.payload.decodeToString().ifEmpty { return@edit })
         message.cleanContent()
         request.payload = message.toString().toByteArray()

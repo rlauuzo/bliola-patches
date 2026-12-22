@@ -25,11 +25,11 @@ internal object FakeDiscord {
     val VIEW_PROPS = listOf(
         "accessibilityId", "role", "hidden", "on", "uri", "press",
         "accessibilityChecked", "enabled", "opacity", "accessibilityDisabled", "pointerEvents",
-        "value", "accessibilityActions", "name", "label",
+        "value", "accessibilityActions", "name", "label", "count", "epoch", "range", "scrolling",
         "accessibilitySelected", "text", "changeText", "longPress", "accessibilityLabel", "absolute", "gravity", "height",
         "margin", "direction", "justify", "radius", "radiusTopLeft", "radiusTopRight", "radiusBottomLeft",
         "radiusBottomRight", "borderWidth", "borderSides", "borderColor", "accessibilityAction", "dismiss", "spans", "color",
-        "background", "padding", "fontWeight", "paragraphs", "kind", "start", "end", "width", "gap", "count", "epoch", "range", "scrolling",
+        "background", "padding", "fontWeight", "paragraphs", "kind", "start", "end", "width", "gap",
         "src", "index", "rowDoubleTap", "rowPress", "rowLongPress", "first", "scale", "pasteText", "selectionChange", "accessibilityExpanded"
     )
 
