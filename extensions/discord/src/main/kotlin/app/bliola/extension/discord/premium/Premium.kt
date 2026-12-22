@@ -11,6 +11,7 @@ import app.bliola.extension.discord.phoenix.BackPress
 import app.bliola.extension.discord.phoenix.onForgetViews
 import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.WireValue
+import app.reseam.discord.phoenix.int
 import app.reseam.discord.phoenix.ui.KeyedIds
 import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.ViewMatch
@@ -22,11 +23,11 @@ import app.reseam.discord.phoenix.ui.accessibilityExpanded
 import app.reseam.discord.phoenix.ui.accessibilityId
 import app.reseam.discord.phoenix.ui.accessibilityLabel
 import app.reseam.discord.phoenix.ui.enabled
+import app.reseam.discord.phoenix.ui.field
 import app.reseam.discord.phoenix.ui.opacity
 import app.reseam.discord.phoenix.ui.pointerEvents
 import app.reseam.discord.phoenix.ui.record
 import app.reseam.discord.phoenix.ui.role
-import app.reseam.discord.phoenix.ui.scale
 import app.reseam.discord.phoenix.ui.uri
 import app.reseam.discord.phoenix.ui.value
 import app.reseam.discord.phoenix.ui.view
@@ -45,10 +46,13 @@ private val OPEN_PICKER_BUTTON = view { accessibilityId("composer.expressions");
 private val IN_COMPOSER_PICKER = view { within(view { accessibilityId("xp-layer") }) }
 private val CustomEmoji = KeyedIds("expression.emoji:custom:").where(IN_COMPOSER_PICKER)
 private val Sticker = KeyedIds("expression.sticker:").where(IN_COMPOSER_PICKER)
+// Above the message while typing, for the word at the cursor.
+private val SUGGESTED_LOCKED_EMOJI = view { accessibilityId("emoji-suggestion-locked") }
+private val EMOJI_IMAGE = Regex("/emojis/(\\d+)\\.")
 private val GET_NITRO = view { accessibilityId("premium-upsell-get-nitro") }
 // Discord may ask its server before it opens the offer. One that opens later was asked for by something else.
 private const val OFFER_DELAY_NS = 3_000_000_000L
-private val STICKER_IMAGE = Regex("^(https://media\\.discordapp\\.net/stickers/\\d+\\.(?:png|gif|webp))\\?")
+private const val STICKER_IMAGES = "https://media.discordapp.net/stickers/"
 private val MARKDOWN_LABEL_SPECIAL = Regex("""([\\\[\]*_~])""")
 private val THEME_ROWS = setOf("settings.appearance.theme", "settings.appearance.light_theme", "settings.appearance.dark_theme")
 // Appearance's Theme card puts "Same as Device Theme" above the theme row(s) and "Sync across clients" as the next
@@ -105,8 +109,13 @@ fun freemoji(switch: Switch) {
     LockedPress.follow()
     switch.gated {
         Views.on(CustomEmoji, "press") { cell, id, _ ->
-            val animated = cell.find(IMAGE)?.uri?.contains("animated=true") == true
-            LockedPress.emoji(cell.accessibilityLabel?.let { formatFreemoji(id, it, animated) })
+            LockedPress.emoji(cell.accessibilityLabel?.let { formatFreemoji(id, it) })
+            true
+        }
+        Views.on(SUGGESTED_LOCKED_EMOJI, "press") { button, _ ->
+            val id = button.find(IMAGE)?.uri?.let(EMOJI_IMAGE::find)?.groupValues?.get(1)
+            val name = button.accessibilityLabel
+            LockedPress.suggestedEmoji(if (id != null && name != null) formatFreemoji(id, name) else null)
             true
         }
     }
@@ -118,9 +127,9 @@ fun stickerLinks(switch: Switch) {
     LocalNitro.ensureTracking()
     LockedPress.follow()
     switch.gated {
-        Views.on(Sticker, "press") { cell, _, _ ->
-            val image = cell.find(view { matching(IMAGE); has(View::scale, "fit") })?.uri
-            LockedPress.sticker(cell.accessibilityLabel?.let { formatStickerLink(it, image) })
+        Views.on(Sticker, "press") { cell, id, _ ->
+            val hasImage = cell.findAll(IMAGE).any { it.uri?.startsWith(STICKER_IMAGES) == true }
+            LockedPress.sticker(cell.accessibilityLabel?.takeIf { hasImage }?.let { formatStickerLink(id, it) })
             true
         }
     }
@@ -131,14 +140,16 @@ fun stickerLinks(switch: Switch) {
  * Uses the link of a pressed emoji or sticker when Discord answers the press with its Nitro offer, and closes the
  * offer. The picker marks most locked ones only with a line above all of them, which may be scrolled away.
  *
- * As with an unlocked one, an emoji goes into the message and shrinks the picker, and a sticker is sent at once, along
- * with what the message already says, and closes the picker. While editing, a sticker only goes into the message, since
- * sending would save the edit.
+ * As with an unlocked one, an emoji goes into the message and shrinks the picker, a suggested emoji goes after the typed
+ * word, and a sticker is sent at once, along with what the message already says, and closes the picker. While editing, a
+ * sticker only goes into the message, since sending would save the edit.
  *
- * Call [follow] before a feature calls [emoji] or [sticker] from a press.
+ * Call [follow] before a feature calls [emoji], [suggestedEmoji] or [sticker] from a press.
  */
 internal object LockedPress {
-    private class Link(val text: String, val isSticker: Boolean, val pressedAt: Long)
+    private enum class Kind { EMOJI, SUGGESTED_EMOJI, STICKER }
+
+    private class Link(val text: String, val kind: Kind, val pressedAt: Long)
 
     var now: () -> Long = System::nanoTime
 
@@ -173,9 +184,10 @@ internal object LockedPress {
             val offer = ancestors.firstOrNull { it.kind == "sheet" } ?: return@edit
             link = null
             Views.send(offer, "dismiss")
+            if (pressed.kind == Kind.SUGGESTED_EMOJI) return@edit pasteAfterWord(pressed.text)
             paste(pressed.text)
             press(FULL_PICKER_BACKDROP)
-            if (pressed.isSticker && !mayBeEditing()) sending = pressed.text
+            if (pressed.kind == Kind.STICKER && !mayBeEditing()) sending = pressed.text
         }
         // The button to send appears with the first text of a message, in the same batch or a later one.
         Views.edit(COMPOSER) { sendSticker() }
@@ -184,12 +196,14 @@ internal object LockedPress {
 
     fun follow() = Unit
 
-    fun emoji(text: String?) = remember(text, isSticker = false)
+    fun emoji(text: String?) = remember(text, Kind.EMOJI)
 
-    fun sticker(text: String?) = remember(text, isSticker = true)
+    fun suggestedEmoji(text: String?) = remember(text, Kind.SUGGESTED_EMOJI)
 
-    private fun remember(text: String?, isSticker: Boolean) {
-        link = text?.let { Link(it, isSticker, now()) }
+    fun sticker(text: String?) = remember(text, Kind.STICKER)
+
+    private fun remember(text: String?, kind: Kind) {
+        link = text?.let { Link(it, kind, now()) }
     }
 
     private fun forgetPress() {
@@ -202,7 +216,7 @@ internal object LockedPress {
 
     private fun sendSticker() {
         val sticker = sending ?: return
-        if (Views.all(COMPOSER).none { (it.value as? ViewProps.IntOrString.String)?.value?.contains(sticker) == true } || Views.all(SEND).isEmpty()) return
+        if (Views.all(COMPOSER).none { sticker in it.message } || Views.all(SEND).isEmpty()) return
         sending = null
         press(SEND)
         // Without an open picker, Back would leave the chat. The button itself would open the keyboard.
@@ -215,18 +229,24 @@ internal object LockedPress {
     private fun paste(text: String) = Views.all(COMPOSER).forEach { composer ->
         Views.send(composer, "pasteText", (selections[composer.id] ?: record()).with("text", wire(text)))
     }
+
+    // Where Discord puts an unlocked emoji: after the word at the cursor, between spaces. Unlike Discord, this stays
+    // behind punctuation that ends the word, since the word may be a link, which ends in ")".
+    private fun pasteAfterWord(text: String) = Views.all(COMPOSER).forEach { composer ->
+        val message = composer.message
+        val cursor = selections[composer.id]?.field("end")?.int() ?: message.length
+        val end = (message.take(cursor) + message.drop(cursor).takeWhile { !it.isWhitespace() }).trimEnd().length
+        val spaceAfter = if (end < message.length) "" else " "
+        Views.send(composer, "pasteText", record("text" to wire(" $text$spaceAfter"), "start" to wire(end), "end" to wire(end)))
+    }
+
+    private val View.message get() = (value as? ViewProps.IntOrString.String)?.value.orEmpty()
 }
 
-internal fun formatFreemoji(id: String, name: String, animated: Boolean): String {
-    val encoded = URLEncoder.encode(name, "UTF-8")
-    val url = "https://cdn.discordapp.com/emojis/$id.webp?size=48&name=$encoded" +
-            if (animated) "&animated=true" else ""
-    return maskedLink(name, url)
-}
+// With animated=true, Discord's image server still answers with a still picture for an image that doesn't move.
+internal fun formatFreemoji(id: String, name: String) =
+    maskedLink(name, "https://cdn.discordapp.com/emojis/$id.webp?size=48&name=${URLEncoder.encode(name, "UTF-8")}&animated=true")
 
-internal fun formatStickerLink(label: String, imageUri: String?): String? {
-    val url = imageUri?.let(STICKER_IMAGE::find)?.groupValues?.get(1) ?: return null
-    return maskedLink(label, "$url?size=256")
-}
+internal fun formatStickerLink(id: String, name: String) = maskedLink(name, "$STICKER_IMAGES$id.webp?size=256&animated=true")
 
 private fun maskedLink(label: String, url: String) = "[${MARKDOWN_LABEL_SPECIAL.replace(label) { """\${it.value}""" }}]($url)"
