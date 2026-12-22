@@ -200,11 +200,23 @@ class BlockedMessagesTest {
     }
 
     @Test
-    fun `leaves a row the user opened alone while it is drawn`() = withSwitches(show) {
+    fun `leaves a row the user opened alone, also once the user closes it`() = withSwitches(show) {
         ready()
-        assertEquals(emptyList(), openChat(true, false)())
         assertEquals(emptyList(), openChat(false, true)())
-        assertEquals(listOf("run 0"), openChat(false)())
+        assertEquals(emptyList(), openChat(true)())
+        assertEquals(emptyList(), openChat(false)())
+    }
+
+    // Discord then draws the list with one row less, and no other row again.
+    @Test
+    fun `opens the next row once the open one is scrolled away`() = withSwitches(show) {
+        ready()
+        val pressed = openChat(true, false)
+        assertEquals(emptyList(), pressed())
+        val list = Views.all(view { kind("list") }).single()
+        val batch = ViewBatch().children(list.id, list.children.map { it.id } - list.children[1].id).bytes()
+        Views.render(batch, batch.size)
+        assertEquals(listOf("run 1"), pressed())
     }
 
     @Test

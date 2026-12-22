@@ -159,7 +159,7 @@ internal fun localEditHistory(switch: Switch, archive: MessageArchive) = switch.
     val mutedColor = followTimestampColor()
     val shown = latest<String, String>(MAX_MESSAGES)
     Messages.edit { message ->
-        if (message.json.isEphemeral()) return@edit
+        if (message.json.isEphemeral() || hides(message.json)) return@edit
         val content = message.json.opt("content") as? String ?: return@edit
         val before = shown.put(message.id, content)
         if (before.isNullOrBlank() || before == content) return@edit

@@ -77,16 +77,18 @@ internal fun hideBlockedMessages(switch: Switch, saved: Set<String>, save: (Set<
 /** Whether Hide blocked messages hides [message] now. */
 internal fun hides(message: JSONObject) = hiding?.enabled == true && message.optJSONObject("author")?.optString("id").orEmpty() in BlockedUsers
 
-// Discord keeps one run open at a time, so this opens the first one drawn while none of those drawn is open. A run the
-// user closes stays closed until Discord draws it anew.
+// Discord keeps one run open at a time, so this opens the first one drawn while none of those drawn is open. A run that
+// was open stays closed once the user closes it, until Discord draws it anew.
 fun showBlockedMessages(switch: Switch) {
     BlockedUsers.follow()
     switch.gated {
-        val pressed = viewIdSet()
-        Views.edit(RUN) {
+        val opened = viewIdSet()
+        // The list, since that is all Discord draws again when the open run scrolls away.
+        Views.edit(MESSAGE_LIST) {
             if (hiding?.enabled == true || !BlockedUsers.any) return@edit
-            val runs = ancestors.first { it.kind == "list" }.findAll(RUN)
-            if (runs.first().id == id && runs.none { it.background != null } && pressed.add(id)) Views.send(this, "press")
+            val runs = findAll(RUN)
+            val open = runs.filter { it.background != null }.onEach { opened += it.id }
+            runs.firstOrNull()?.takeIf { open.isEmpty() && opened.add(it.id) }?.let { Views.send(it, "press") }
         }
     }
 }

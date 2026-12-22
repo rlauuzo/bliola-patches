@@ -309,6 +309,13 @@ class MessageHistoryTest {
     }
 
     @Test
+    fun `keeps no versions of a message Hide blocked messages hides`() {
+        board.set(hide, true)
+        listOf("a", "b").forEach { answered("limit=50", "[${json(6)},${json(5, author = "2", content = it)}]") }
+        assertEquals(emptyList(), quotes(5))
+    }
+
+    @Test
     fun `keeps no versions of an ephemeral message`() {
         create(5, content = "a", extra = ""","flags":64""")
         update(5, """"content":"b","flags":64""")
