@@ -3,7 +3,6 @@
 package app.bliola.extension.discord.chat
 
 import app.bliola.extension.discord.phoenix.FakeDiscord
-import app.bliola.extension.discord.phoenix.OwnCalls
 import app.bliola.extension.discord.phoenix.ViewBatch
 import app.bliola.extension.discord.phoenix.forgetViews
 import app.bliola.extension.discord.phoenix.node
@@ -22,7 +21,6 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import org.json.JSONArray
 import org.junit.BeforeClass
@@ -66,23 +64,15 @@ class BlockedMessagesTest {
     /** Phoenix gets message [channel] of [channel], so the chat that shows it is known. */
     private fun load(channel: Int) = dispatch("MESSAGE_CREATE", """{"id":"$channel","channel_id":"$channel","author":{"id":"4"},"content":"hi"}""")
 
-    /**
-     * The messages Phoenix gets for its request of the history [query] names, in a channel of messages 1 and up by
-     * [authors], from which Discord answers with as many as the request it gets asks for.
-     */
-    private fun history(query: String, authors: List<String>): List<Int> {
+    /** The messages Phoenix gets when Discord answers its request for history with messages 1 and up by [authors]. */
+    private fun history(vararg authors: String): List<String> {
         lateinit var response: ByteArray
-        val request = Networking.Request(7, "GET", "https://discord.com/api/v9/channels/9/messages?$query", emptyList(), payload = byteArrayOf())
-        val sent = OwnCalls.request(assertNotNull(Host.invoke(FakeDiscord.phoenixCall(Networking.Request, request) { response = it }))).url
-        fun asked(name: String) = Regex("\\b$name=(\\d+)").find(sent)?.groupValues?.get(1)?.toInt()
-        val limit = asked("limit")!!
-        val around = asked("around")
-        val last = if (around != null) around + limit - limit / 2 - 1 else authors.size
-        val page = (last downTo last - limit + 1).filter { it in 1..authors.size }
-        val body = page.joinToString(",", "[", "]") { """{"id":"$it","channel_id":"9","author":{"id":"${authors[it - 1]}"},"content":""}""" }
+        val request = Networking.Request(7, "GET", "https://discord.com/api/v9/channels/9/messages?limit=25", emptyList(), payload = byteArrayOf())
+        Host.invoke(FakeDiscord.phoenixCall(Networking.Request, request) { response = it })
+        val body = authors.withIndex().joinToString(",", "[", "]") { (id, author) -> """{"id":"${id + 1}","channel_id":"9","author":{"id":"$author"},"content":""}""" }
         Host.send(Http(id = 7, status = 200, payload = body.toByteArray()))
         FakeDiscord.deliver(response)
-        return JSONArray(received!!.payload.decodeToString()).objects().map { it.getString("id").toInt() }
+        return JSONArray(received!!.payload.decodeToString()).objects().map { if (it.length() == 0) "unreadable" else it.getString("id") }
     }
 
     /** Renders a batch that changes no view, as Discord does after [Views.refresh]. */
@@ -160,30 +150,19 @@ class BlockedMessagesTest {
         assertEquals(emptySet(), saved)
     }
 
-    // Phoenix stops loading older messages at a page with fewer than the 25 it asked for.
+    // Phoenix takes a page with fewer messages than it asked for as the end of the channel, but counts those it can't read,
+    // which are those without an id. One with an id but nothing else would get a row of its own.
     @Test
-    fun `leaves enough of a page for Phoenix to go on loading`() = withSwitches(hide) {
+    fun `leaves a message Phoenix can't read for each it hides in a page`() = withSwitches(hide) {
         ready()
-        val shown = history("limit=25", (1..200).map { if (it % 4 == 0) "2" else "4" })
-        assertTrue(shown.none { it % 4 == 0 })
-        assertTrue(shown.size >= 25)
+        assertEquals(listOf("1", "unreadable", "unreadable", "4"), history("4", "2", "3", "4"))
     }
 
+    // Phoenix takes a page without a message it can read as the end too.
     @Test
-    fun `keeps a page of mostly blocked messages whole, unless the channel ends there anyway`() = withSwitches(hide) {
+    fun `leaves a page of blocked messages alone as it is`() = withSwitches(hide) {
         ready()
-        assertEquals((200 downTo 101).toList(), history("limit=25", (1..200).map { if (it % 5 == 0) "4" else "2" }))
-        assertEquals(listOf(15, 10, 5), history("limit=25", (1..15).map { if (it % 5 == 0) "4" else "2" }))
-    }
-
-    // Around a message, Phoenix wants half of its limit on each side.
-    @Test
-    fun `leaves enough on both sides of a message Phoenix jumps to`() = withSwitches(hide) {
-        ready()
-        val few = history("around=100&limit=50", (1..200).map { if (it % 10 == 5) "2" else "4" })
-        assertTrue(few.isNotEmpty() && few.none { it % 10 == 5 })
-        assertEquals(100, history("around=100&limit=50", (1..200).map { if (it > 110) "2" else "4" }).size)
-        assertEquals(100, history("around=100&limit=50", (1..200).map { if (it < 90) "2" else "4" }).size)
+        assertEquals(listOf("1", "2"), history("2", "3"))
     }
 
     @Test

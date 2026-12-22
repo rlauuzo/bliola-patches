@@ -10,14 +10,15 @@ import app.bliola.extension.discord.phoenix.onForgetViews
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.application
 import app.reseam.discord.phoenix.Messages
+import app.reseam.discord.phoenix.discord.Message
 import app.reseam.discord.phoenix.discord.RelationshipType
 import app.reseam.discord.phoenix.gateway.Gateway
+import app.reseam.discord.phoenix.gateway.MessageCreate
+import app.reseam.discord.phoenix.gateway.MessageUpdate
 import app.reseam.discord.phoenix.gateway.Ready
 import app.reseam.discord.phoenix.gateway.RelationshipAdd
 import app.reseam.discord.phoenix.gateway.RelationshipRemove
 import app.reseam.discord.phoenix.gateway.RelationshipUpdate
-import app.reseam.discord.phoenix.host.Host
-import app.reseam.discord.phoenix.host.event.Http
 import app.reseam.discord.phoenix.rest.ListMessages
 import app.reseam.discord.phoenix.rest.Logout1
 import app.reseam.discord.phoenix.rest.Rest
@@ -26,15 +27,10 @@ import app.reseam.discord.phoenix.ui.background
 import app.reseam.discord.phoenix.ui.view
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
-import org.json.JSONArray
 import org.json.JSONObject
 
 private const val USERS = "users"
 private const val MAX_MESSAGES = 1000
-
-// The most messages Discord answers with.
-private const val MAX_LIMIT = 100
-private val LIMIT = Regex("\\blimit=\\d+")
 
 // Discord collapses a run of blocked messages to a row holding one pressable label, outside any message. A press opens
 // the run and gives the row a background, and another press closes it.
@@ -69,39 +65,18 @@ internal fun hideBlockedMessages(switch: Switch, saved: Set<String>, save: (Set<
     BlockedUsers.restore(saved, save)
     BlockedUsers.follow()
     switch.gated {
-        // Phoenix takes a page shorter than its own limit for the end of the channel. So each page is asked for at full
-        // length, and one that would still end up too short keeps its blocked messages, which Discord collapses.
-        val asked = HashMap<Int, ListMessages>()
-        var left = emptySet<String>()
-        Rest.edit(ListMessages) { history ->
-            asked[history.request.id] = history
-            history.request.url = history.request.url.replace(LIMIT, "limit=$MAX_LIMIT")
+        Messages.hide { (it is MessageCreate || it is MessageUpdate) && hides(it.json) }
+        // Phoenix takes a page shorter than it asked for as the end of the channel, but counts the messages it can't read.
+        // So one without an id replaces each hidden message. A page without any other message would still be the end, so
+        // it stays as it is, and Discord collapses it.
+        Rest.onResponse(ListMessages) { history ->
+            if (!history.body.all { hides(it.json) }) history.body.replaceAll { if (hides(it.json)) Message(JSONObject()) else it }
         }
-        Host.take(Http) { answer ->
-            val history = asked.remove(answer.id)
-            if (history != null && answer.status == 200) {
-                val page = JSONArray(answer.payload.decodeToString()).objects()
-                val rest = page.filterNot { it.author in BlockedUsers }
-                left = if (history.ends(rest) == history.ends(page)) emptySet() else page.mapTo(HashSet()) { it.optString("id") }
-            }
-            false
-        }
-        Messages.hide { it.author.id in BlockedUsers && it.id !in left }
     }
 }
 
-private val JSONObject.author get() = optJSONObject("author")?.optString("id").orEmpty()
-
-/** Whether Phoenix takes [page] for the channel's oldest and newest messages, by its own limit in this request. */
-private fun ListMessages.ends(page: List<JSONObject>): Pair<Boolean, Boolean> {
-    val limit = limit.toInt()
-    val around = around?.toLong() ?: return (page.size < limit).let { it to it }
-    val older = page.count { it.optString("id").toLong() < around }
-    return (older + 1 < limit - limit / 2) to (page.size - older < limit / 2)
-}
-
-/** Whether Hide blocked messages hides [author]'s messages now. */
-internal fun hidesMessagesOf(author: String) = hiding?.enabled == true && author in BlockedUsers
+/** Whether Hide blocked messages hides [message] now. */
+internal fun hides(message: JSONObject) = hiding?.enabled == true && message.optJSONObject("author")?.optString("id").orEmpty() in BlockedUsers
 
 // Discord keeps one run open at a time, so a second press would close the first, which may be scrolled out of view.
 // Each chat gets one press, and none while a run is open.

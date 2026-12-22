@@ -14,8 +14,6 @@ import app.reseam.discord.phoenix.gateway.Gateway
 import app.reseam.discord.phoenix.gateway.MessageDelete
 import app.reseam.discord.phoenix.gateway.MessageDeleteBulk
 import app.reseam.discord.phoenix.gateway.MessageUpdate
-import app.reseam.discord.phoenix.host.Host
-import app.reseam.discord.phoenix.host.event.Http
 import app.reseam.discord.phoenix.rest.DeleteMessage
 import app.reseam.discord.phoenix.rest.ListMessages
 import app.reseam.discord.phoenix.rest.Logout1
@@ -76,14 +74,13 @@ internal fun keepDeletedMessages(switch: Switch, archive: MessageArchive) = swit
     // A throw in these handlers would undo the other features' edits, so every field an event may lack is optional.
     fun keep(id: Any?, server: Any?): Boolean {
         if (id !is String || id in deletedHere) return false
-        val message = seen[id]?.takeUnless { it.isEphemeral() } ?: return false
+        val message = seen[id]?.takeUnless { it.isEphemeral() || hides(it) } ?: return false
         // Discord names the server in gateway events, but not in the history it answers with.
         archive.keep(message.putOpt("guild_id", server))
         Views.refresh()
         return true
     }
 
-    // Messages that Hide blocked messages hides never get here, so their deletes pass.
     Messages.edit { message ->
         val known = seen[message.id]
         if (message is MessageUpdate) {
@@ -117,23 +114,16 @@ internal fun keepDeletedMessages(switch: Switch, archive: MessageArchive) = swit
         deletingHere(request.channelId, request.messageId).also { send -> if (!send) request.respond(204) }
     }
 
-    // Hide blocked messages may shorten a page before the handler below sees it, so the page's length is read from
-    // Discord's own answer, which takers get first.
-    var answer: Http? = null
-    Host.take(Http) {
-        answer = it
-        false
-    }
     Rest.onResponse(ListMessages) { request, history ->
-        // Hide blocked messages has passed over this page already, and a kept message's author may be blocked since.
-        val kept = archive.kept(request.channelId).filterNot { hidesMessagesOf(it.optJSONObject("author")?.optString("id").orEmpty()) }
-            .ifEmpty { return@onResponse }
+        // A kept message's author may be blocked since.
+        val kept = archive.kept(request.channelId).filterNot(::hides).ifEmpty { return@onResponse }
         kept.forEach(ChatRows::index)
         val limit = runCatching { request.limit }.getOrDefault(DEFAULT_LIMIT).toInt()
-        val full = JSONArray(answer!!.payload.decodeToString()).length() >= limit
-        val page = pageWith(kept.map(::Message), history.body, request, limit, full)
+        // Hide blocked messages may have left messages without an id here, which only count for the page's length.
+        val (shown, hidden) = history.body.partition { it.json.has("id") }
+        val page = pageWith(kept.map(::Message), shown, request, limit, full = history.body.size >= limit)
         history.body.clear()
-        history.body.addAll(page)
+        history.body.addAll(page + hidden)
     }
     Views.edit(ROW_BODY) { if (parent?.let(ChatRows::messageOf)?.let(archive::isKept) == true) background = DELETED_BACKGROUND }
 }
