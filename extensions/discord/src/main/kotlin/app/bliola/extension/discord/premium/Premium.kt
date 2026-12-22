@@ -11,6 +11,7 @@ import app.bliola.extension.discord.phoenix.BackPress
 import app.bliola.extension.discord.phoenix.onForgetViews
 import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.WireValue
+import app.reseam.discord.phoenix.int
 import app.reseam.discord.phoenix.ui.KeyedIds
 import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.ViewMatch
@@ -22,6 +23,7 @@ import app.reseam.discord.phoenix.ui.accessibilityExpanded
 import app.reseam.discord.phoenix.ui.accessibilityId
 import app.reseam.discord.phoenix.ui.accessibilityLabel
 import app.reseam.discord.phoenix.ui.enabled
+import app.reseam.discord.phoenix.ui.field
 import app.reseam.discord.phoenix.ui.opacity
 import app.reseam.discord.phoenix.ui.pointerEvents
 import app.reseam.discord.phoenix.ui.record
@@ -44,6 +46,9 @@ private val OPEN_PICKER_BUTTON = view { accessibilityId("composer.expressions");
 private val IN_COMPOSER_PICKER = view { within(view { accessibilityId("xp-layer") }) }
 private val CustomEmoji = KeyedIds("expression.emoji:custom:").where(IN_COMPOSER_PICKER)
 private val Sticker = KeyedIds("expression.sticker:").where(IN_COMPOSER_PICKER)
+// Above the message while typing, for the word at the cursor.
+private val SUGGESTED_LOCKED_EMOJI = view { accessibilityId("emoji-suggestion-locked") }
+private val EMOJI_IMAGE = Regex("/emojis/(\\d+)\\.")
 private val GET_NITRO = view { accessibilityId("premium-upsell-get-nitro") }
 // Discord may ask its server before it opens the offer. One that opens later was asked for by something else.
 private const val OFFER_DELAY_NS = 3_000_000_000L
@@ -107,6 +112,12 @@ fun freemoji(switch: Switch) {
             LockedPress.emoji(cell.accessibilityLabel?.let { formatFreemoji(id, it) })
             true
         }
+        Views.on(SUGGESTED_LOCKED_EMOJI, "press") { button, _ ->
+            val id = button.find(IMAGE)?.uri?.let(EMOJI_IMAGE::find)?.groupValues?.get(1)
+            val name = button.accessibilityLabel
+            LockedPress.suggestedEmoji(if (id != null && name != null) formatFreemoji(id, name) else null)
+            true
+        }
     }
     switch.unavailableReason = { if (LocalNitro.hasAnyNitro()) INCLUDED_WITH_NITRO else null }
 }
@@ -129,14 +140,16 @@ fun stickerLinks(switch: Switch) {
  * Uses the link of a pressed emoji or sticker when Discord answers the press with its Nitro offer, and closes the
  * offer. The picker marks most locked ones only with a line above all of them, which may be scrolled away.
  *
- * As with an unlocked one, an emoji goes into the message and shrinks the picker, and a sticker is sent at once, along
- * with what the message already says, and closes the picker. While editing, a sticker only goes into the message, since
- * sending would save the edit.
+ * As with an unlocked one, an emoji goes into the message and shrinks the picker, a suggested emoji goes after the typed
+ * word, and a sticker is sent at once, along with what the message already says, and closes the picker. While editing, a
+ * sticker only goes into the message, since sending would save the edit.
  *
- * Call [follow] before a feature calls [emoji] or [sticker] from a press.
+ * Call [follow] before a feature calls [emoji], [suggestedEmoji] or [sticker] from a press.
  */
 internal object LockedPress {
-    private class Link(val text: String, val isSticker: Boolean, val pressedAt: Long)
+    private enum class Kind { EMOJI, SUGGESTED_EMOJI, STICKER }
+
+    private class Link(val text: String, val kind: Kind, val pressedAt: Long)
 
     var now: () -> Long = System::nanoTime
 
@@ -171,9 +184,10 @@ internal object LockedPress {
             val offer = ancestors.firstOrNull { it.kind == "sheet" } ?: return@edit
             link = null
             Views.send(offer, "dismiss")
+            if (pressed.kind == Kind.SUGGESTED_EMOJI) return@edit pasteAfterWord(pressed.text)
             paste(pressed.text)
             press(FULL_PICKER_BACKDROP)
-            if (pressed.isSticker && !mayBeEditing()) sending = pressed.text
+            if (pressed.kind == Kind.STICKER && !mayBeEditing()) sending = pressed.text
         }
         // The button to send appears with the first text of a message, in the same batch or a later one.
         Views.edit(COMPOSER) { sendSticker() }
@@ -182,12 +196,14 @@ internal object LockedPress {
 
     fun follow() = Unit
 
-    fun emoji(text: String?) = remember(text, isSticker = false)
+    fun emoji(text: String?) = remember(text, Kind.EMOJI)
 
-    fun sticker(text: String?) = remember(text, isSticker = true)
+    fun suggestedEmoji(text: String?) = remember(text, Kind.SUGGESTED_EMOJI)
 
-    private fun remember(text: String?, isSticker: Boolean) {
-        link = text?.let { Link(it, isSticker, now()) }
+    fun sticker(text: String?) = remember(text, Kind.STICKER)
+
+    private fun remember(text: String?, kind: Kind) {
+        link = text?.let { Link(it, kind, now()) }
     }
 
     private fun forgetPress() {
@@ -200,7 +216,7 @@ internal object LockedPress {
 
     private fun sendSticker() {
         val sticker = sending ?: return
-        if (Views.all(COMPOSER).none { (it.value as? ViewProps.IntOrString.String)?.value?.contains(sticker) == true } || Views.all(SEND).isEmpty()) return
+        if (Views.all(COMPOSER).none { sticker in it.message } || Views.all(SEND).isEmpty()) return
         sending = null
         press(SEND)
         // Without an open picker, Back would leave the chat. The button itself would open the keyboard.
@@ -213,6 +229,18 @@ internal object LockedPress {
     private fun paste(text: String) = Views.all(COMPOSER).forEach { composer ->
         Views.send(composer, "pasteText", (selections[composer.id] ?: record()).with("text", wire(text)))
     }
+
+    // Discord keeps the word at the cursor and puts the emoji after it, between spaces.
+    private fun pasteAfterWord(text: String) = Views.all(COMPOSER).forEach { composer ->
+        val message = composer.message
+        val cursor = selections[composer.id]?.field("end")?.int() ?: message.length
+        val wordEnd = (cursor until message.length).firstOrNull { message[it].isWhitespace() } ?: message.length
+        val end = message.take(wordEnd).trimEnd().length
+        val spaceAfter = if (message.getOrNull(end)?.isWhitespace() == true) "" else " "
+        Views.send(composer, "pasteText", record("text" to wire(" $text$spaceAfter"), "start" to wire(end), "end" to wire(end)))
+    }
+
+    private val View.message get() = (value as? ViewProps.IntOrString.String)?.value.orEmpty()
 }
 
 // With animated=true, Discord's image server still answers with a still picture for an image that doesn't move.

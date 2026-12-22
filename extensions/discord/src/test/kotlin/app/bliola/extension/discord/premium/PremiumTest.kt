@@ -305,6 +305,31 @@ class PremiumTest {
     }
 
     @Test
+    fun `puts the link of a locked emoji that Discord suggests after the typed word, and leaves the picker alone`() {
+        val link = "[party](https://cdn.discordapp.com/emojis/90.webp?size=48&name=party&animated=true)"
+        fun pasted(message: String, cursor: Int?): WireValue {
+            forgetViews()
+            val picker = Picker()
+            picker.showMessage(message)
+            cursor?.let { picker.send("composer", "selectionChange", record("start" to wire(it), "end" to wire(it))) }
+            picker.press("emoji-suggestion-locked")
+            assertEquals(emptyList(), picker.pasted())
+
+            picker.offerNitro()
+            assertEquals(1, picker.offersClosed())
+            assertEquals(emptyList(), picker.pressed())
+            assertEquals(0, picker.backs)
+            return picker.pasted().single()
+        }
+
+        fun at(position: Int, text: String) = record("text" to wire(text), "start" to wire(position), "end" to wire(position))
+        assertEquals(at(8, " $link "), pasted("hi party", cursor = 8))
+        assertEquals(at(8, " $link "), pasted("hi party", cursor = null))
+        assertEquals(at(8, " $link"), pasted("hi party tonight", cursor = 5))
+        assertEquals(at(8, " $link"), pasted("hi party ", cursor = 9))
+    }
+
+    @Test
     fun `sends the link of a locked sticker once the message shows it, and closes the picker`() {
         val picker = Picker()
         picker.showMessage("hi")
@@ -432,8 +457,8 @@ class PremiumTest {
     }
 
     /**
-     * The composer, a button that opens the Nitro offer, the expression picker over the whole chat, and the picker for
-     * reactions. Cells below the Nitro line look the same whether or not the account can use them.
+     * The composer below a suggested emoji, a button that opens the Nitro offer, the expression picker over the whole
+     * chat, and the picker for reactions. Cells below the Nitro line look the same whether or not the account can use them.
      */
     private class Picker {
         private val frames = mutableListOf<ByteArray>()
@@ -494,6 +519,14 @@ class PremiumTest {
                         node("view", "accessibilityId" to wire("composer.expressions"), "accessibilityExpanded" to wire(open), "on" to events("press")),
                         button("xp-backdrop-button"),
                         button("nitro"),
+                        node(
+                            "stack", "accessibilityId" to wire("emoji-suggestion-locked"), "accessibilityLabel" to wire("party"),
+                            "on" to events("press", "longPress"),
+                            children = listOf(
+                                image("https://cdn.discordapp.com/emojis/90.webp?size=100"),
+                                node("view", children = listOf(node("image", "uri" to wire("res://ic_mana_lock"))))
+                            )
+                        ),
                         node(
                             "stack", "accessibilityId" to wire("xp-layer"),
                             children = listOf(
