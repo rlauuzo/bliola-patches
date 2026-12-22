@@ -12,7 +12,6 @@ import app.bliola.patches.discord.misc.phoenix.phoenixFeaturePatch
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -147,7 +146,7 @@ val privacyPatch = phoenixFeaturePatch(
         """
     )
 
-    StartAppsFlyerFingerprint.method.addInstructionsWithLabels(
+    StartAppsFlyerFingerprint.method.addInstructions(
         0,
         """
             invoke-static { }, $PRIVACY->blocksAnalytics()Z

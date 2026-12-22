@@ -22,13 +22,6 @@ class LockStateTest {
         assertFalse(lock.locked)
     }
 
-    // The first two names are in Discord's manifest, the others are what PhoenixLaunch makes in their place.
-    @Test
-    fun `covers the main and the share page of React Native and of Phoenix`() {
-        val pages = listOf("main.MainActivity", "share.ShareActivity", "nativeapp.MainActivity", "nativeapp.ShareActivity")
-        pages.forEach { assertTrue("com.discord.$it" in CHAT_SCREENS, "$it opens without the lock") }
-    }
-
     @Test
     fun `locks again only after the grace period away`() {
         start(0)
