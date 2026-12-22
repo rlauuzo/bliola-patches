@@ -5,8 +5,10 @@
 
 package app.bliola.extension.discord.chat
 
+import android.content.Context
 import app.bliola.extension.discord.phoenix.onForgetViews
 import app.bliola.extension.discord.settings.Switch
+import app.bliola.extension.discord.settings.application
 import app.reseam.discord.phoenix.Messages
 import app.reseam.discord.phoenix.discord.RelationshipType
 import app.reseam.discord.phoenix.gateway.Gateway
@@ -14,14 +16,25 @@ import app.reseam.discord.phoenix.gateway.Ready
 import app.reseam.discord.phoenix.gateway.RelationshipAdd
 import app.reseam.discord.phoenix.gateway.RelationshipRemove
 import app.reseam.discord.phoenix.gateway.RelationshipUpdate
+import app.reseam.discord.phoenix.host.Host
+import app.reseam.discord.phoenix.host.event.Http
+import app.reseam.discord.phoenix.rest.ListMessages
+import app.reseam.discord.phoenix.rest.Logout1
+import app.reseam.discord.phoenix.rest.Rest
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.background
 import app.reseam.discord.phoenix.ui.view
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import org.json.JSONArray
 import org.json.JSONObject
 
+private const val USERS = "users"
 private const val MAX_MESSAGES = 1000
+
+// The most messages Discord answers with.
+private const val MAX_LIMIT = 100
+private val LIMIT = Regex("\\blimit=\\d+")
 
 // Discord collapses a run of blocked messages to a row holding one pressable label, outside any message. A press opens
 // the run and gives the row a background, and another press closes it.
@@ -39,9 +52,52 @@ private val RUN = view {
 private var hiding: Switch? = null
 
 fun hideBlockedMessages(switch: Switch) {
+    val preferences = application.getSharedPreferences("bliola-blocked", Context.MODE_PRIVATE)
+    hideBlockedMessages(
+        switch,
+        saved = preferences.getStringSet(USERS, null).orEmpty(),
+        save = { preferences.edit().putStringSet(USERS, it).apply() }
+    )
+}
+
+/**
+ * Takes the messages of blocked and ignored users out of what Phoenix gets. The first chat's messages come before the
+ * gateway lists those users, so [save] keeps them for the next launch.
+ */
+internal fun hideBlockedMessages(switch: Switch, saved: Set<String>, save: (Set<String>) -> Unit) {
     hiding = switch
+    BlockedUsers.restore(saved, save)
     BlockedUsers.follow()
-    switch.gated { Messages.hide { it.author.id in BlockedUsers } }
+    switch.gated {
+        // Phoenix takes a page shorter than its own limit for the end of the channel. So each page is asked for at full
+        // length, and one that would still end up too short keeps its blocked messages, which Discord collapses.
+        val asked = HashMap<Int, ListMessages>()
+        var left = emptySet<String>()
+        Rest.edit(ListMessages) { history ->
+            asked[history.request.id] = history
+            history.request.url = history.request.url.replace(LIMIT, "limit=$MAX_LIMIT")
+        }
+        Host.take(Http) { answer ->
+            val history = asked.remove(answer.id)
+            if (history != null && answer.status == 200) {
+                val page = JSONArray(answer.payload.decodeToString()).objects()
+                val rest = page.filterNot { it.author in BlockedUsers }
+                left = if (history.ends(rest) == history.ends(page)) emptySet() else page.mapTo(HashSet()) { it.optString("id") }
+            }
+            false
+        }
+        Messages.hide { it.author.id in BlockedUsers && it.id !in left }
+    }
+}
+
+private val JSONObject.author get() = optJSONObject("author")?.optString("id").orEmpty()
+
+/** Whether Phoenix takes [page] for the channel's oldest and newest messages, by its own limit in this request. */
+private fun ListMessages.ends(page: List<JSONObject>): Pair<Boolean, Boolean> {
+    val limit = limit.toInt()
+    val around = around?.toLong() ?: return (page.size < limit).let { it to it }
+    val older = page.count { it.optString("id").toLong() < around }
+    return (older + 1 < limit - limit / 2) to (page.size - older < limit / 2)
 }
 
 /** Whether Hide blocked messages hides [author]'s messages now. */
@@ -91,9 +147,20 @@ private object BlockedUsers {
     private var users = ConcurrentHashMap<String, Facts>()
     private val following = AtomicBoolean()
 
+    @Volatile
+    private var save: (Set<String>) -> Unit = { }
+
     val any get() = users.isNotEmpty()
 
     operator fun contains(user: String) = users.containsKey(user)
+
+    /** Starts from the [saved] users until Ready lists them, and passes each change to [save]. */
+    fun restore(saved: Set<String>, save: (Set<String>) -> Unit) {
+        saved.forEach { users.putIfAbsent(it, Facts(blocked = true, ignored = false)) }
+        this.save = save
+    }
+
+    private fun changed() = save(users.keys.toSet())
 
     // A throw here would undo the other features' edits of the event, so every field is read as optional.
     fun follow() {
@@ -104,16 +171,23 @@ private object BlockedUsers {
                 relationships.objects().forEach { known.track(it) }
                 val hadAny = any
                 users = known
+                changed()
                 // Rows Discord drew before any block was known were left closed.
                 if (!hadAny && any) Views.refresh()
             }
             true
         }
-        Gateway.on(RelationshipAdd) { users.track(it.json); true }
-        Gateway.on(RelationshipUpdate) { users.track(it.json); true }
+        Gateway.on(RelationshipAdd) { users.track(it.json); changed(); true }
+        Gateway.on(RelationshipUpdate) { users.track(it.json); changed(); true }
         Gateway.on(RelationshipRemove) { relationship ->
             (relationship.json.opt("id") as? String)?.let(users::remove)
+            changed()
             true
+        }
+        // A logout forgets the account's list.
+        Rest.edit(Logout1) {
+            users = ConcurrentHashMap()
+            changed()
         }
     }
 

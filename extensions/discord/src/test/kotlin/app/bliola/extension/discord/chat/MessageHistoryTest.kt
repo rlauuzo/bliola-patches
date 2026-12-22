@@ -34,7 +34,7 @@ import org.junit.BeforeClass
  * between tests, so each test numbers its messages from a [first] of its own.
  */
 class MessageHistoryTest {
-    private val first = nextFirst.also { nextFirst += 100 }
+    private val first = nextFirst.also { nextFirst += 200 }
 
     @BeforeTest
     fun start() {
@@ -177,14 +177,13 @@ class MessageHistoryTest {
         assertEquals("[]", answered("limit=50", "[]"))
     }
 
-    // A page of blocked messages alone looks like the end of the channel once they are hidden.
+    // Hide blocked messages has Discord answer with up to 100 messages, so this page is full until message 2 is hidden.
     @Test
     fun `puts nothing past the end of a page that Hide blocked messages shortened`() {
-        deleted(1, 7)
+        deleted(1, 101)
         board.set(hide, true)
-        val answer = answered("limit=3", "[${json(8)},${json(6)},${json(5, author = "2")}]")
-        assertEquals(listOf(8, 7, 6), messages(answer).numbers())
-        assertEquals("[]", answered("limit=1", "[${json(5, author = "2")}]"))
+        val answer = answered("limit=50", (102 downTo 2).minus(101).joinToString(",", "[", "]") { json(it, author = if (it == 2) "2" else "3") })
+        assertEquals((102 downTo 3).toList(), messages(answer).numbers())
     }
 
     @Test
@@ -322,7 +321,8 @@ class MessageHistoryTest {
         fun install() {
             FakeDiscord.install()
             // Registered first, so its messages are gone before history is filled.
-            hide = board.add("hideBlockedMessages", "Chat", "Hide blocked messages", "", default = false, Applies.AT_ONCE).also(::hideBlockedMessages)
+            hide = board.add("hideBlockedMessages", "Chat", "Hide blocked messages", "", default = false, Applies.AT_ONCE)
+                .also { hideBlockedMessages(it, emptySet()) { } }
             deletes = board.add("keepDeletedMessages", "Chat", "Keep deleted messages", "", default = false, Applies.AT_ONCE)
                 .also { keepDeletedMessages(it, archive) }
             edits = board.add("localEditHistory", "Chat", "Local edit history", "", default = false, Applies.AT_ONCE)

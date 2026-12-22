@@ -57,7 +57,8 @@ val tweakChatPatch = phoenixFeaturePatch(
         ),
         SwitchedFeature(
             label = "Hide blocked messages",
-            description = "Hides messages from blocked and ignored users.",
+            description = "Hides messages from blocked and ignored users in chats. Where they wrote nearly everything, " +
+                    "Discord's collapsed rows stay.",
             feature = "chat/BlockedMessages;->hideBlockedMessages",
             default = false,
             applies = Applies.AFTER_RESTART

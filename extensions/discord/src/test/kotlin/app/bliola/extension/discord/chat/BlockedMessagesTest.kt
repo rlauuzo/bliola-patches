@@ -3,6 +3,7 @@
 package app.bliola.extension.discord.chat
 
 import app.bliola.extension.discord.phoenix.FakeDiscord
+import app.bliola.extension.discord.phoenix.OwnCalls
 import app.bliola.extension.discord.phoenix.ViewBatch
 import app.bliola.extension.discord.phoenix.forgetViews
 import app.bliola.extension.discord.phoenix.node
@@ -11,6 +12,9 @@ import app.bliola.extension.discord.settings.Applies
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
 import app.reseam.discord.phoenix.WireValue
+import app.reseam.discord.phoenix.host.Host
+import app.reseam.discord.phoenix.host.Networking
+import app.reseam.discord.phoenix.host.event.Http
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.view
 import app.reseam.discord.phoenix.wire
@@ -18,7 +22,9 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import org.json.JSONArray
 import org.junit.BeforeClass
 
 class BlockedMessagesTest {
@@ -59,6 +65,25 @@ class BlockedMessagesTest {
 
     /** Phoenix gets message [channel] of [channel], so the chat that shows it is known. */
     private fun load(channel: Int) = dispatch("MESSAGE_CREATE", """{"id":"$channel","channel_id":"$channel","author":{"id":"4"},"content":"hi"}""")
+
+    /**
+     * The messages Phoenix gets for its request of the history [query] names, in a channel of messages 1 and up by
+     * [authors], from which Discord answers with as many as the request it gets asks for.
+     */
+    private fun history(query: String, authors: List<String>): List<Int> {
+        lateinit var response: ByteArray
+        val request = Networking.Request(7, "GET", "https://discord.com/api/v9/channels/9/messages?$query", emptyList(), payload = byteArrayOf())
+        val sent = OwnCalls.request(assertNotNull(Host.invoke(FakeDiscord.phoenixCall(Networking.Request, request) { response = it }))).url
+        fun asked(name: String) = Regex("\\b$name=(\\d+)").find(sent)?.groupValues?.get(1)?.toInt()
+        val limit = asked("limit")!!
+        val around = asked("around")
+        val last = if (around != null) around + limit - limit / 2 - 1 else authors.size
+        val page = (last downTo last - limit + 1).filter { it in 1..authors.size }
+        val body = page.joinToString(",", "[", "]") { """{"id":"$it","channel_id":"9","author":{"id":"${authors[it - 1]}"},"content":""}""" }
+        Host.send(Http(id = 7, status = 200, payload = body.toByteArray()))
+        FakeDiscord.deliver(response)
+        return JSONArray(received!!.payload.decodeToString()).objects().map { it.getString("id").toInt() }
+    }
 
     /** Renders a batch that changes no view, as Discord does after [Views.refresh]. */
     private fun renderNothing() {
@@ -119,6 +144,46 @@ class BlockedMessagesTest {
         ready()
         dispatch("READY", """{"relationships":null}""")
         assertFalse(shown("2"))
+    }
+
+    @Test
+    fun `hides messages that come before the session lists the users, from those saved in the last one`() = withSwitches(hide) {
+        var saved = setOf("7")
+        hideBlockedMessages(hide, saved) { saved = it }
+        assertFalse(shown("7"))
+        ready()
+        assertTrue(shown("7"))
+        assertEquals(setOf("2", "3"), saved)
+        dispatch("RELATIONSHIP_REMOVE", """{"id":"2","type":2}""")
+        assertEquals(setOf("3"), saved)
+        FakeDiscord.request("POST", "https://discord.com/api/v9/auth/logout", "{}")
+        assertEquals(emptySet(), saved)
+    }
+
+    // Phoenix stops loading older messages at a page with fewer than the 25 it asked for.
+    @Test
+    fun `leaves enough of a page for Phoenix to go on loading`() = withSwitches(hide) {
+        ready()
+        val shown = history("limit=25", (1..200).map { if (it % 4 == 0) "2" else "4" })
+        assertTrue(shown.none { it % 4 == 0 })
+        assertTrue(shown.size >= 25)
+    }
+
+    @Test
+    fun `keeps a page of mostly blocked messages whole, unless the channel ends there anyway`() = withSwitches(hide) {
+        ready()
+        assertEquals((200 downTo 101).toList(), history("limit=25", (1..200).map { if (it % 5 == 0) "4" else "2" }))
+        assertEquals(listOf(15, 10, 5), history("limit=25", (1..15).map { if (it % 5 == 0) "4" else "2" }))
+    }
+
+    // Around a message, Phoenix wants half of its limit on each side.
+    @Test
+    fun `leaves enough on both sides of a message Phoenix jumps to`() = withSwitches(hide) {
+        ready()
+        val few = history("around=100&limit=50", (1..200).map { if (it % 10 == 5) "2" else "4" })
+        assertTrue(few.isNotEmpty() && few.none { it % 10 == 5 })
+        assertEquals(100, history("around=100&limit=50", (1..200).map { if (it > 110) "2" else "4" }).size)
+        assertEquals(100, history("around=100&limit=50", (1..200).map { if (it < 90) "2" else "4" }).size)
     }
 
     @Test
@@ -195,13 +260,13 @@ class BlockedMessagesTest {
     fun `opens collapsed rows while Hide blocked messages waits for a restart`() = withSwitches(show) {
         val pending = board.add("hideBlockedMessages", "Chat", "Hide blocked messages", "", default = false, Applies.AFTER_RESTART)
         // Show yields to the Hide switch registered last.
-        hideBlockedMessages(pending)
+        hideBlockedMessages(pending, emptySet()) { }
         try {
             board.set(pending, true)
             ready()
             assertEquals(listOf("run 0"), pressedInChat())
         } finally {
-            hideBlockedMessages(hide)
+            hideBlockedMessages(hide, emptySet()) { }
         }
     }
 
@@ -226,6 +291,7 @@ class BlockedMessagesTest {
 
     companion object {
         private val presses = WireValue.Array(listOf(wire("press")))
+        private var received: Http? = null
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private lateinit var hide: Switch
         private lateinit var show: Switch
@@ -235,9 +301,10 @@ class BlockedMessagesTest {
         fun install() {
             FakeDiscord.install()
             hide = board.add("hideBlockedMessages", "Chat", "Hide blocked messages", "", default = false, Applies.AT_ONCE)
-                .also(::hideBlockedMessages)
+                .also { hideBlockedMessages(it, emptySet()) { } }
             show = board.add("showBlockedMessages", "Chat", "Show blocked messages", "", default = false, Applies.AT_ONCE)
                 .also(::showBlockedMessages)
+            Host.onEvent(Http) { received = it }
         }
     }
 }
