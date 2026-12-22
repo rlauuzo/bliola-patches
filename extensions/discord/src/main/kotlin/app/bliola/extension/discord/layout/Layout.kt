@@ -43,7 +43,11 @@ fun hideReactions(switch: Switch) = switch.gated {
 
 fun hideLinkCards(switch: Switch) = switch.gated {
     Messages.edit { message ->
-        message.embeds.removeAll { it.type in LINK_CARDS && !EMOJI_OR_STICKER.containsMatchIn(it.url.orEmpty()) }
+        // Links to some sites, such as X, get a rich embed. Only bots and webhooks can add a rich embed of their own.
+        val author = message.json.optJSONObject("author")
+        val fromPerson = author != null && !author.optBoolean("bot") && message.webhookId == null
+        val cards = if (fromPerson) LINK_CARDS + EmbedType.RICH else LINK_CARDS
+        message.embeds.removeAll { it.type in cards && !EMOJI_OR_STICKER.containsMatchIn(it.url.orEmpty()) }
     }
 }
 

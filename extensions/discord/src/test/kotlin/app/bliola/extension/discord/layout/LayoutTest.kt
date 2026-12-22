@@ -54,13 +54,25 @@ class LayoutTest {
         assertEquals(listOf(emoji), (0 until embeds.length()).map { embeds.getJSONObject(it).getString("url") })
     }
 
-    @Test
-    fun `keeps the cards of bots, polls and Discord's notices`() {
+    /** The types of the embeds that stay in a message with [fields] and a rich, a poll and a notice embed. */
+    private fun keptEmbeds(fields: String): List<String> {
         val embeds = received(
-            """"embeds":[{"type":"rich","title":"Now playing","url":"https://example.com/song"},{"type":"poll_result"},{"type":"auto_moderation_message"}]"""
+            """$fields"embeds":[{"type":"rich","title":"Now playing","url":"https://example.com/song"},{"type":"poll_result"},{"type":"auto_moderation_message"}]"""
         ).getJSONArray("embeds")
+        return (0 until embeds.length()).map { embeds.getJSONObject(it).getString("type") }
+    }
 
-        assertEquals(listOf("rich", "poll_result", "auto_moderation_message"), (0 until embeds.length()).map { embeds.getJSONObject(it).getString("type") })
+    @Test
+    fun `removes the rich cards of links people post and keeps polls and Discord's notices`() =
+        assertEquals(listOf("poll_result", "auto_moderation_message"), keptEmbeds(""""author":{"id":"12"},"""))
+
+    @Test
+    fun `keeps the rich cards of bots, webhooks and unknown senders`() {
+        val all = listOf("rich", "poll_result", "auto_moderation_message")
+        assertEquals(all, keptEmbeds(""""author":{"id":"12","bot":true},"""))
+        assertEquals(all, keptEmbeds(""""author":{"id":"12"},"webhook_id":"12","""))
+        // An update of a message can leave out its author.
+        assertEquals(all, keptEmbeds(""))
     }
 
     @Test
