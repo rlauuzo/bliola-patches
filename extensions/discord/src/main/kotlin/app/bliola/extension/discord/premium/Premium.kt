@@ -6,6 +6,7 @@
 package app.bliola.extension.discord.premium
 
 import app.bliola.extension.discord.chat.IMAGE
+import app.bliola.extension.discord.layout.icon
 import app.bliola.extension.discord.media.BANNER_CANCEL
 import app.bliola.extension.discord.phoenix.BackPress
 import app.bliola.extension.discord.phoenix.onForgetViews
@@ -17,6 +18,7 @@ import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.ViewMatch
 import app.reseam.discord.phoenix.ui.ViewProps
 import app.reseam.discord.phoenix.ui.Views
+import app.reseam.discord.phoenix.ui.absolute
 import app.reseam.discord.phoenix.ui.accessibilityChecked
 import app.reseam.discord.phoenix.ui.accessibilityDisabled
 import app.reseam.discord.phoenix.ui.accessibilityExpanded
@@ -24,6 +26,7 @@ import app.reseam.discord.phoenix.ui.accessibilityId
 import app.reseam.discord.phoenix.ui.accessibilityLabel
 import app.reseam.discord.phoenix.ui.enabled
 import app.reseam.discord.phoenix.ui.field
+import app.reseam.discord.phoenix.ui.height
 import app.reseam.discord.phoenix.ui.opacity
 import app.reseam.discord.phoenix.ui.pointerEvents
 import app.reseam.discord.phoenix.ui.record
@@ -53,6 +56,11 @@ private val GET_NITRO = view { accessibilityId("premium-upsell-get-nitro") }
 // Discord may ask its server before it opens the offer. One that opens later was asked for by something else.
 private const val OFFER_DELAY_NS = 3_000_000_000L
 private const val STICKER_IMAGES = "https://media.discordapp.net/stickers/"
+private val STICKER_IMAGE = view { has({ it.uri?.startsWith(STICKER_IMAGES) }, true) }
+private val LOCK = icon("ic_mana_lock")
+// Lies over an emoji or a sticker, and on the icon of a server in the bar below them.
+private val LOCK_COVER = view { has(View::absolute, true); child(LOCK) }
+private val EMOJI_CATEGORY = view { accessibilityIdStartingWith("expression.category:") }
 private val MARKDOWN_LABEL_SPECIAL = Regex("""([\\\[\]*_~])""")
 private val THEME_ROWS = setOf("settings.appearance.theme", "settings.appearance.light_theme", "settings.appearance.dark_theme")
 // Appearance's Theme card puts "Same as Device Theme" above the theme row(s) and "Sync across clients" as the next
@@ -118,6 +126,9 @@ fun freemoji(switch: Switch) {
             LockedPress.suggestedEmoji(if (id != null && name != null) formatFreemoji(id, name) else null)
             true
         }
+        Views.hide(CustomEmoji.part(LOCK_COVER).match)
+        Views.hide(view { matching(LOCK_COVER); within(SUGGESTED_LOCKED_EMOJI) })
+        hidePickerLocks("expression.emoji:", view { contains(EMOJI_CATEGORY) })
     }
     switch.unavailableReason = { if (LocalNitro.hasAnyNitro()) INCLUDED_WITH_NITRO else null }
 }
@@ -128,12 +139,30 @@ fun stickerLinks(switch: Switch) {
     LockedPress.follow()
     switch.gated {
         Views.on(Sticker, "press") { cell, id, _ ->
-            val hasImage = cell.findAll(IMAGE).any { it.uri?.startsWith(STICKER_IMAGES) == true }
-            LockedPress.sticker(cell.accessibilityLabel?.takeIf { hasImage }?.let { formatStickerLink(id, it) })
+            LockedPress.sticker(cell.accessibilityLabel?.takeIf { cell.find(STICKER_IMAGE) != null }?.let { formatStickerLink(id, it) })
             true
         }
+        val cover = view { matching(LOCK_COVER); within(view { matching(Sticker.match); contains(STICKER_IMAGE) }) }
+        Views.hide(cover)
+        // Discord also dims a sticker under a lock.
+        Views.edit(view { has({ it.opacity != null }, true); precedes(cover) }) { opacity = 1f }
+        hidePickerLocks("expression.sticker:", view { lacks(EMOJI_CATEGORY) })
     }
     switch.unavailableReason = { if (LocalNitro.hasNitroOrBasic()) INCLUDED_WITH_NITRO else null }
+}
+
+/**
+ * Hides what marks a part of the composer's picker as locked, in the tab whose cells have ids that start with [cells]:
+ * the line above that part, the color behind it, and the locks on the servers in the [bar] below.
+ */
+private fun hidePickerLocks(cells: String, bar: ViewMatch) {
+    val anyCell = view { accessibilityIdStartingWith("expression.") }
+    val list = view { kind("list"); has({ it.find(anyCell)?.accessibilityId?.startsWith(cells) }, true); matching(IN_COMPOSER_PICKER) }
+    val lockOnLine = view { has(View::absolute, true); child(view { child(LOCK) }) }
+    // Most rows of cells have no height of their own, so testing it first saves a look inside them.
+    Views.hide(view { has({ it.height != null }, true); has({ it.parent?.kind }, "list"); child(view { child(lockOnLine) }); within(list) })
+    Views.hide(view { has(View::opacity, 0.1f); has(View::absolute, true); within(list) })
+    Views.hide(view { matching(LOCK_COVER); within(view { kind("hscroll"); matching(bar); matching(IN_COMPOSER_PICKER) }) })
 }
 
 /**

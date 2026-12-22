@@ -26,6 +26,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.junit.AfterClass
 import org.junit.BeforeClass
 
 class PremiumTest {
@@ -610,6 +611,11 @@ class PremiumTest {
         private lateinit var streamSwitch: Switch
         private lateinit var freemojiSwitch: Switch
         private lateinit var stickersSwitch: Switch
+
+        // Every test class adds its features to the same Phoenix, so these would act in the next one too.
+        @AfterClass
+        @JvmStatic
+        fun turnOff() = listOf(freemojiSwitch, stickersSwitch).forEach { board.set(it, false) }
 
         @BeforeClass
         @JvmStatic
