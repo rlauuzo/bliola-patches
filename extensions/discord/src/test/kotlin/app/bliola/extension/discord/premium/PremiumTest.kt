@@ -26,6 +26,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.junit.AfterClass
 import org.junit.BeforeClass
 
 class PremiumTest {
@@ -166,41 +167,19 @@ class PremiumTest {
     }
 
     @Test
-    fun `formats static and animated freemoji markdown links`() {
-        assertEquals(
-            "[blob](https://cdn.discordapp.com/emojis/123.webp?size=48&name=blob)",
-            formatFreemoji("123", "blob", animated = false)
-        )
+    fun `asks for a moving image in every link and escapes the Markdown of its name`() {
         assertEquals(
             "[party dog](https://cdn.discordapp.com/emojis/456.webp?size=48&name=party+dog&animated=true)",
-            formatFreemoji("456", "party dog", animated = true)
+            formatFreemoji("456", "party dog")
         )
         assertEquals(
-            """[\_blob\_](https://cdn.discordapp.com/emojis/789.webp?size=48&name=_blob_)""",
-            formatFreemoji("789", "_blob_", animated = false)
-        )
-    }
-
-    @Test
-    fun `formats png, gif, and webp sticker links and skips lottie or missing URIs`() {
-        assertEquals(
-            "[wave](https://media.discordapp.net/stickers/789.png?size=256)",
-            formatStickerLink("wave", "https://media.discordapp.net/stickers/789.png?size=160&passthrough=false")
+            """[\_blob\_](https://cdn.discordapp.com/emojis/789.webp?size=48&name=_blob_&animated=true)""",
+            formatFreemoji("789", "_blob_")
         )
         assertEquals(
-            "[spin](https://media.discordapp.net/stickers/789.gif?size=256)",
-            formatStickerLink("spin", "https://media.discordapp.net/stickers/789.gif?size=160")
+            """[\[wave\] \*1\* \_2\_ \~3\~ \\](https://media.discordapp.net/stickers/789.webp?size=256&animated=true)""",
+            formatStickerLink("789", """[wave] *1* _2_ ~3~ \""")
         )
-        assertEquals(
-            "[hi](https://media.discordapp.net/stickers/789.webp?size=256)",
-            formatStickerLink("hi", "https://media.discordapp.net/stickers/789.webp?size=160")
-        )
-        assertEquals(
-            """[\[wave\] \*1\* \_2\_ \~3\~ \\](https://media.discordapp.net/stickers/789.png?size=256)""",
-            formatStickerLink("""[wave] *1* _2_ ~3~ \""", "https://media.discordapp.net/stickers/789.png?size=160")
-        )
-        assertNull(formatStickerLink("lottie", "https://media.discordapp.net/stickers/789.json?size=160"))
-        assertNull(formatStickerLink("missing", null))
     }
 
     @Test
@@ -343,12 +322,38 @@ class PremiumTest {
         assertEquals(emptyList(), picker.pasted())
 
         picker.offerNitro()
-        val link = "[blob](https://cdn.discordapp.com/emojis/12.webp?size=48&name=blob)"
+        val link = "[blob](https://cdn.discordapp.com/emojis/12.webp?size=48&name=blob&animated=true)"
         assertEquals(listOf<WireValue>(record("text" to wire(link), "start" to wire(5), "end" to wire(2))), picker.pasted())
         assertEquals(1, picker.offersClosed())
 
         picker.showMessage(link)
         assertEquals(listOf("xp-backdrop-button"), picker.pressed())
+    }
+
+    @Test
+    fun `puts the link of a locked emoji that Discord suggests after the typed word, and leaves the picker alone`() {
+        val link = "[party](https://cdn.discordapp.com/emojis/90.webp?size=48&name=party&animated=true)"
+        fun pasted(message: String, cursor: Int?): WireValue {
+            forgetViews()
+            val picker = Picker()
+            picker.showMessage(message)
+            cursor?.let { picker.send("composer", "selectionChange", record("start" to wire(it), "end" to wire(it))) }
+            picker.press("emoji-suggestion-locked")
+            assertEquals(emptyList(), picker.pasted())
+
+            picker.offerNitro()
+            assertEquals(1, picker.offersClosed())
+            assertEquals(emptyList(), picker.pressed())
+            assertEquals(0, picker.backs)
+            return picker.pasted().single()
+        }
+
+        fun at(position: Int, text: String) = record("text" to wire(text), "start" to wire(position), "end" to wire(position))
+        assertEquals(at(8, " $link "), pasted("hi party", cursor = 8))
+        assertEquals(at(8, " $link "), pasted("hi party", cursor = null))
+        assertEquals(at(8, " $link"), pasted("hi party tonight", cursor = 5))
+        assertEquals(at(8, " $link"), pasted("hi party ", cursor = 9))
+        assertEquals(at(link.length, " $link "), pasted(link, cursor = link.length))
     }
 
     @Test
@@ -358,7 +363,7 @@ class PremiumTest {
         picker.send("composer", "selectionChange", record("start" to wire(2), "end" to wire(2)))
         picker.press("expression.sticker:34")
         picker.offerNitro()
-        val link = "[wave](https://media.discordapp.net/stickers/34.webp?size=256)"
+        val link = "[wave](https://media.discordapp.net/stickers/34.webp?size=256&animated=true)"
         assertEquals(listOf<WireValue>(record("text" to wire(link), "start" to wire(2), "end" to wire(2))), picker.pasted())
         assertEquals(1, picker.offersClosed())
         assertEquals(listOf("xp-backdrop-button"), picker.pressed())
@@ -374,7 +379,7 @@ class PremiumTest {
 
     @Test
     fun `leaves it to the user to save an edit that got the link of a locked sticker, and sends a reply`() {
-        val link = "[wave](https://media.discordapp.net/stickers/34.webp?size=256)"
+        val link = "[wave](https://media.discordapp.net/stickers/34.webp?size=256&animated=true)"
         val picker = Picker()
         picker.banner = listOf("composer.context.cancel")
         picker.press("expression.sticker:34")
@@ -385,8 +390,12 @@ class PremiumTest {
         assertEquals(0, picker.backs)
 
         picker.banner = listOf("composer.context.cancel", "composer.reply_mention")
+        picker.showMessage("")
         picker.press("expression.sticker:34")
         picker.offerNitro()
+        assertEquals(2, picker.pasted().size)
+        assertFalse("send" in picker.pressed())
+        picker.showMessage(link)
         assertEquals("send", picker.pressed().last())
         assertEquals(1, picker.backs)
     }
@@ -397,7 +406,7 @@ class PremiumTest {
         picker.press("expression.sticker:34")
         picker.offerNitro()
         picker.open = false
-        picker.showMessage("[wave](https://media.discordapp.net/stickers/34.webp?size=256)")
+        picker.showMessage("[wave](https://media.discordapp.net/stickers/34.webp?size=256&animated=true)")
         assertEquals("send", picker.pressed().last())
         assertEquals(0, picker.backs)
     }
@@ -410,7 +419,7 @@ class PremiumTest {
         val picker = Picker()
         picker.press("expression.emoji:custom:12")
         picker.offerNitro()
-        val link = "[blob](https://cdn.discordapp.com/emojis/12.webp?size=48&name=blob)"
+        val link = "[blob](https://cdn.discordapp.com/emojis/12.webp?size=48&name=blob&animated=true)"
         assertEquals(listOf<WireValue>(record("text" to wire(link))), picker.pasted())
     }
 
@@ -470,13 +479,13 @@ class PremiumTest {
         restarted.offerNitro()
         forgetViews()
         val again = Picker()
-        again.showMessage("[wave](https://media.discordapp.net/stickers/34.webp?size=256)")
+        again.showMessage("[wave](https://media.discordapp.net/stickers/34.webp?size=256&animated=true)")
         assertEquals(emptyList(), again.pressed())
     }
 
     /**
-     * The composer, a button that opens the Nitro offer, the expression picker over the whole chat, and the picker for
-     * reactions. Cells below the Nitro line look the same whether or not the account can use them.
+     * The composer below a suggested emoji, a button that opens the Nitro offer, the expression picker over the whole
+     * chat, and the picker for reactions. Cells below the Nitro line look the same whether or not the account can use them.
      */
     private class Picker {
         private val frames = mutableListOf<ByteArray>()
@@ -538,11 +547,19 @@ class PremiumTest {
                         button("xp-backdrop-button"),
                         button("nitro"),
                         node(
+                            "stack", "accessibilityId" to wire("emoji-suggestion-locked"), "accessibilityLabel" to wire("party"),
+                            "on" to events("press", "longPress"),
+                            children = listOf(
+                                image("https://cdn.discordapp.com/emojis/90.webp?size=100"),
+                                node("view", children = listOf(node("image", "uri" to wire("res://ic_mana_lock"))))
+                            )
+                        ),
+                        node(
                             "stack", "accessibilityId" to wire("xp-layer"),
                             children = listOf(
                                 cell("expression.emoji:custom:12", "blob", image("https://cdn.discordapp.com/emojis/12.webp?size=100")),
-                                cell("expression.sticker:34", "wave", image("https://media.discordapp.net/stickers/34.webp?size=128&quality=lossless")),
-                                cell("expression.sticker:56", "cheer", node("lottie"))
+                                cell("expression.sticker:34", "wave", image("https://media.discordapp.net/stickers/34.png?size=160")),
+                                cell("expression.sticker:56", "cheer", node("lottie", children = listOf(image("res://emoji_picker_placeholder"))))
                             )
                         ),
                         node("sheet", children = listOf(cell("expression.emoji:custom:78", "react", image("https://cdn.discordapp.com/emojis/78.webp?size=100"))))
@@ -619,6 +636,11 @@ class PremiumTest {
         private lateinit var streamSwitch: Switch
         private lateinit var freemojiSwitch: Switch
         private lateinit var stickersSwitch: Switch
+
+        // Every test class adds its features to the same Phoenix, so these would act in the next one too.
+        @AfterClass
+        @JvmStatic
+        fun turnOff() = listOf(freemojiSwitch, stickersSwitch).forEach { board.set(it, false) }
 
         @BeforeClass
         @JvmStatic
