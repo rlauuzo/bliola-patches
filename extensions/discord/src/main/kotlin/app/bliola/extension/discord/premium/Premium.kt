@@ -6,6 +6,7 @@
 package app.bliola.extension.discord.premium
 
 import app.bliola.extension.discord.chat.IMAGE
+import app.bliola.extension.discord.media.BANNER_CANCEL
 import app.bliola.extension.discord.phoenix.BackPress
 import app.bliola.extension.discord.phoenix.onForgetViews
 import app.bliola.extension.discord.settings.Switch
@@ -35,6 +36,8 @@ import java.net.URLEncoder
 
 private val COMPOSER = view { accessibilityId("composer") }
 private val SEND = view { accessibilityId("send") }
+// Turns the mention of a reply's author on and off, in the banner above the message. The banner of an edit lacks it.
+private val REPLY_MENTION = view { accessibilityId("composer.reply_mention") }
 // Behind the picker while it covers the chat. A press shrinks the picker.
 private val FULL_PICKER_BACKDROP = view { accessibilityId("xp-backdrop-button") }
 private val OPEN_PICKER_BUTTON = view { accessibilityId("composer.expressions"); has(View::accessibilityExpanded, true) }
@@ -129,7 +132,8 @@ fun stickerLinks(switch: Switch) {
  * offer. The picker marks most locked ones only with a line above all of them, which may be scrolled away.
  *
  * As with an unlocked one, an emoji goes into the message and shrinks the picker, and a sticker is sent at once, along
- * with what the message already says, and closes the picker.
+ * with what the message already says, and closes the picker. While editing, a sticker only goes into the message, since
+ * sending would save the edit.
  *
  * Call [follow] before a feature calls [emoji] or [sticker] from a press.
  */
@@ -171,7 +175,7 @@ internal object LockedPress {
             Views.send(offer, "dismiss")
             paste(pressed.text)
             press(FULL_PICKER_BACKDROP)
-            if (pressed.isSticker) sending = pressed.text
+            if (pressed.isSticker && !mayBeEditing()) sending = pressed.text
         }
         // The button to send appears with the first text of a message, in the same batch or a later one.
         Views.edit(COMPOSER) { sendSticker() }
@@ -192,6 +196,9 @@ internal object LockedPress {
         link = null
         sending = null
     }
+
+    // Edits and replies show the same banner, so a reply counts as one only with its own button.
+    private fun mayBeEditing() = Views.all(BANNER_CANCEL).isNotEmpty() && Views.all(REPLY_MENTION).isEmpty()
 
     private fun sendSticker() {
         val sticker = sending ?: return

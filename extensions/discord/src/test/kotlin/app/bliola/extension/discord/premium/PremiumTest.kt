@@ -348,6 +348,25 @@ class PremiumTest {
     }
 
     @Test
+    fun `leaves it to the user to save an edit that got the link of a locked sticker, and sends a reply`() {
+        val link = "[wave](https://media.discordapp.net/stickers/34.webp?size=256)"
+        val picker = Picker()
+        picker.banner = listOf("composer.context.cancel")
+        picker.press("expression.sticker:34")
+        picker.offerNitro()
+        picker.showMessage(link)
+        assertEquals(1, picker.pasted().size)
+        assertEquals(listOf("xp-backdrop-button"), picker.pressed())
+        assertEquals(0, picker.backs)
+
+        picker.banner = listOf("composer.context.cancel", "composer.reply_mention")
+        picker.press("expression.sticker:34")
+        picker.offerNitro()
+        assertEquals("send", picker.pressed().last())
+        assertEquals(1, picker.backs)
+    }
+
+    @Test
     fun `stays in the chat when the picker is already closed as the sticker is sent`() {
         val picker = Picker()
         picker.press("expression.sticker:34")
@@ -439,6 +458,9 @@ class PremiumTest {
         private var message = ""
         var open = true
 
+        /** The buttons above the message, while it is an edit or a reply. */
+        var banner = emptyList<String>()
+
         /** How often the patch went back. */
         var backs = 0
             private set
@@ -499,7 +521,7 @@ class PremiumTest {
                             )
                         ),
                         node("sheet", children = listOf(cell("expression.emoji:custom:78", "react", image("https://cdn.discordapp.com/emojis/78.webp?size=100"))))
-                    ) + sendButton + offer
+                    ) + sendButton + banner.map(::button) + offer
                 )
             )
         }
