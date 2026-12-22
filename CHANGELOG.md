@@ -1,3 +1,9 @@
+## [1.1.0-dev.5](https://github.com/rlauuzo/bliola-patches/compare/v1.1.0-dev.4...v1.1.0-dev.5) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Spend less time on each screen update ([#80](https://github.com/rlauuzo/bliola-patches/issues/80)) ([e9cd6ad](https://github.com/rlauuzo/bliola-patches/commit/e9cd6adee99cb1910da91b6ab8d5ab93ad64cf77))
+
 ## [1.1.0-dev.4](https://github.com/rlauuzo/bliola-patches/compare/v1.1.0-dev.3...v1.1.0-dev.4) (2026-12-22)
 
 ### 🐛 Bug Fixes
