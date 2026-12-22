@@ -54,7 +54,6 @@ internal object ChatChannel {
     /** The channel of the chat [view] is in, or null when its messages don't tell, as in an empty chat. */
     fun of(view: View): String? {
         val chat = view.ancestors.firstOrNull { it.accessibilityId == "chat-body" } ?: return null
-        // A new thread may show the message it started from, which belongs to another channel.
         return chat.findAll(MESSAGE_ROW).mapNotNull { row -> ChatRows.carriedId(row)?.let(channels::get) }.distinct().singleOrNull()
     }
 }

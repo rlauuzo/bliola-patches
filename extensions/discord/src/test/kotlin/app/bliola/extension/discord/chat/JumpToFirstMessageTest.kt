@@ -116,10 +116,11 @@ class JumpToFirstMessageTest {
     }
 
     @Test
-    fun `leaves Jump To Present alone while the chat's channel is unknown`() = withSwitch {
-        openChannel("12", "navigation.channel:8" to true, known = false)
-        assertTrue(firstMessageButtons().isEmpty())
-        assertEquals(SLOT_MARGIN, slot().props["margin"])
+    fun `opens the link once the messages of a chat drawn from Discord's cache arrive`() = withSwitch {
+        openChannel("12", "navigation.messages" to true, "navigation.channel:8" to true, known = false)
+        assertEquals(emptyList(), pressFirstMessage())
+        FakeDiscord.received("MESSAGE_CREATE", """{"id":"912","channel_id":"12"}""")
+        assertEquals(listOf("https://discord.com/channels/@me/12/12"), pressFirstMessage())
     }
 
     companion object {

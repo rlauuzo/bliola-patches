@@ -408,6 +408,19 @@ class EditAttachmentsTest {
     }
 
     @Test
+    fun `adds files to an edit that is saved from the photo grid without a change of its text`() {
+        startEditing("2001")
+        messageBox(editing = true, waitingFiles = 1, photoGrid = true)
+        fire(Views.all(view { accessibilityId("mk-send-fab") }).single(), "press")
+        messageBox(editing = false, waitingFiles = 1)
+        val pressedAt = now
+        runNextTask()
+
+        assertFalse(sendFiles(content = "", pressedAt = pressedAt).first)
+        assertEquals("PATCH" to "$MESSAGES/2001", requests.last().let { it.method to it.url })
+    }
+
+    @Test
     fun `leaves a later send from the photo grid alone when the patch's own send never came`() {
         saveAndLetPatchSend()
         now += 5_000

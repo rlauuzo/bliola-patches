@@ -10,7 +10,6 @@ import app.bliola.extension.discord.layout.iconUri
 import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.event.Link
-import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.ViewProps.FloatOrString
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.absolute
@@ -27,12 +26,7 @@ import app.reseam.discord.phoenix.ui.view
 private const val FIRST_MESSAGE = "bliola.first-message"
 private const val BUTTON_GAP = 8f
 private val ARROW_DOWN = icon("ic_mana_arrow_large_down")
-private val JUMP_TO_PRESENT = view {
-    accessibilityId("floating-nav-slot")
-    contains(ARROW_DOWN)
-    // Without the channel there is nothing to open, so there is no second button either.
-    has({ slot: View -> ChatChannel.of(slot) != null }, true)
-}
+private val JUMP_TO_PRESENT = view { accessibilityId("floating-nav-slot"); contains(ARROW_DOWN) }
 private val NAV_BUTTON = view { on("press"); within(JUMP_TO_PRESENT) }
 
 // Above Discord's Jump To Present, in the same slot, a copy that opens the channel's link to its own id. The id is
