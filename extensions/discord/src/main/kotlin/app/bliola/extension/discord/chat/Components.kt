@@ -24,7 +24,7 @@ private val AlertAction = KeyedIds("alert-action:")
 internal val TEXT = view { kind("text") }
 internal val IMAGE = view { kind("image") }
 
-private const val MESSAGE_ROW_ID = "message-row"
+internal const val MESSAGE_ROW_ID = "message-row"
 internal val MESSAGE_ROW = view { accessibilityId(MESSAGE_ROW_ID) }
 
 /** The chat row this view is in, or null outside of one. */

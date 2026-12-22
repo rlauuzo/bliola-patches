@@ -289,6 +289,31 @@ class PremiumTest {
         assertEquals(setOf(4), hidden)
     }
 
+    // Phoenix marks only the icon it believes is set.
+    @Test
+    fun `moves the mark to the app icon that is set`() {
+        fun icon(id: String, marked: Boolean) = node("view", "accessibilityId" to wire("app-icon-$id"), "role" to wire("radio"), children = listOf(
+            node("view", children = listOfNotNull(
+                node("view", children = listOf(node("image"))),
+                node("view", children = listOf(node("text"))),
+                node("view", children = listOf(node("scroll"))).takeIf { marked }
+            ))
+        ))
+        val page = node("view", children = listOf(icon("AppIcon", marked = true), icon("InRainbowsIcon", marked = false)))
+        fun marked() = Views.all(view { kind("scroll") }).filter { mark -> mark.ancestors.none { it.props["hidden"] == wire(true) } }
+            .map { mark -> mark.ancestors.firstNotNullOf { it.accessibilityId } }
+        try {
+            AppIcons.chosen = null
+            render(page)
+            assertEquals(listOf("app-icon-AppIcon"), marked())
+            AppIcons.chosen = "InRainbowsIcon"
+            render(page)
+            assertEquals(listOf("app-icon-InRainbowsIcon"), marked())
+        } finally {
+            AppIcons.chosen = null
+        }
+    }
+
     @Test
     fun `puts the link of a locked emoji at the cursor and shrinks the picker when Discord offers Nitro`() {
         val picker = Picker()

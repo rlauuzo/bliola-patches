@@ -22,10 +22,10 @@ import app.reseam.discord.phoenix.ui.ViewMatch
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.accessibilityId
 import app.reseam.discord.phoenix.ui.backgroundGradientAxis
+import app.reseam.discord.phoenix.ui.role
 import app.reseam.discord.phoenix.ui.uri
 import app.reseam.discord.phoenix.ui.view
 
-private val SETTINGS = view { accessibilityId("settings-phone") }
 private val NITRO_ICON = icon("ic_mana_nitro_wheel")
 private val SHOP_ICON = icon("ic_mana_shop")
 private val QUESTS_ICON = icon("ic_mana_quests")
@@ -107,9 +107,11 @@ fun hideTopServerEmoji(switch: Switch) = switch.gated {
     Rest.answer(ListGuildTopEmojis) { it.respond { items = mutableListOf() } }
 }
 
-fun hideQuests(switch: Switch) = switch.gated {
-    Rest.onResponse(ListCurrentUserQuests) { it.body.quests.clear() }
-    Rest.onResponse(GetQuestPlacement) { it.body.quest = null }
+fun hideQuests(switch: Switch) {
+    switch.gated {
+        Rest.onResponse(ListCurrentUserQuests) { it.body.quests.clear() }
+        Rest.onResponse(GetQuestPlacement) { it.body.quest = null }
+    }
     hideEntry(QUESTS_ICON, switch)
 }
 
@@ -127,7 +129,7 @@ fun hideShopButtons(switch: Switch) {
 
 /** Hides the setting that chooses between Phoenix and React Native. */
 fun hidePhoenixSwitches() {
-    hideRow(view { matching(ROW); accessibilityId("Phoenix"); within(SETTINGS) })
+    hideRow { it.accessibilityId == "Phoenix" && it.isInSettings() }
 }
 
 /** The view right around [part], for views that Discord gives no id. */
@@ -140,10 +142,10 @@ private fun paddingAround(part: ViewMatch) = view { childCount(1); child(part) }
 private fun cardAround(part: ViewMatch) = view { kind("stack"); child(around(part)) }
 
 /** Hides the row in settings and the tab on your profile that show [icon] while [switch] is on. */
-private fun hideEntry(icon: ViewMatch, switch: Switch) = switch.gated {
+private fun hideEntry(icon: ViewMatch, switch: Switch) {
     // The Phoenix setting shows the Nitro icon in its badge.
-    hideRow(view { matching(ROW); within(SETTINGS); contains(icon); lacks(PHOENIX_ICON) }, switch)
-    Views.hide(view { on("press"); within(view { accessibilityId("you-nav") }); contains(icon) })
+    hideRow(switch) { it.isSettingsRow(icon) && it.find(PHOENIX_ICON) == null }
+    switch.gated { Views.hide(view { has(View::role, "button"); within(view { accessibilityId("you-nav") }); contains(icon) }) }
 }
 
 /** The card on your profile that offers Nitro and the Shop. It goes while neither button is shown. */

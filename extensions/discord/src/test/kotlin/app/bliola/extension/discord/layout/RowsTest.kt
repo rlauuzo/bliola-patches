@@ -9,6 +9,7 @@ import app.bliola.extension.discord.phoenix.render
 import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.Views
+import app.reseam.discord.phoenix.ui.accessibilityId
 import app.reseam.discord.phoenix.ui.view
 import app.reseam.discord.phoenix.wire
 import kotlin.test.Test
@@ -94,7 +95,7 @@ class RowsTest {
         @JvmStatic
         fun install() {
             FakeDiscord.install()
-            hideRow(view { accessibilityId("target") })
+            hideRow { it.accessibilityId == "target" }
             Views.edit(view { accessibilityId(LAST) }) { lastRow() }
             Views.edit(view { accessibilityId(INNER) }) { previous?.let { innerRow(it) } }
         }
