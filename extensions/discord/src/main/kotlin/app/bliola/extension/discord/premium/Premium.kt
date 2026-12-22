@@ -230,13 +230,13 @@ internal object LockedPress {
         Views.send(composer, "pasteText", (selections[composer.id] ?: record()).with("text", wire(text)))
     }
 
-    // Discord keeps the word at the cursor and puts the emoji after it, between spaces.
+    // Where Discord puts an unlocked emoji: after the word at the cursor, between spaces. Unlike Discord, this stays
+    // behind punctuation that ends the word, since the word may be a link, which ends in ")".
     private fun pasteAfterWord(text: String) = Views.all(COMPOSER).forEach { composer ->
         val message = composer.message
         val cursor = selections[composer.id]?.field("end")?.int() ?: message.length
-        val wordEnd = (cursor until message.length).firstOrNull { message[it].isWhitespace() } ?: message.length
-        val end = message.take(wordEnd).trimEnd().length
-        val spaceAfter = if (message.getOrNull(end)?.isWhitespace() == true) "" else " "
+        val end = (message.take(cursor) + message.drop(cursor).takeWhile { !it.isWhitespace() }).trimEnd().length
+        val spaceAfter = if (end < message.length) "" else " "
         Views.send(composer, "pasteText", record("text" to wire(" $text$spaceAfter"), "start" to wire(end), "end" to wire(end)))
     }
 

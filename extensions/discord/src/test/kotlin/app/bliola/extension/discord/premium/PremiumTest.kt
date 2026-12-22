@@ -327,6 +327,7 @@ class PremiumTest {
         assertEquals(at(8, " $link "), pasted("hi party", cursor = null))
         assertEquals(at(8, " $link"), pasted("hi party tonight", cursor = 5))
         assertEquals(at(8, " $link"), pasted("hi party ", cursor = 9))
+        assertEquals(at(link.length, " $link "), pasted(link, cursor = link.length))
     }
 
     @Test
