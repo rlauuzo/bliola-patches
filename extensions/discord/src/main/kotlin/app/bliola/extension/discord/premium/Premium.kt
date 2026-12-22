@@ -166,12 +166,13 @@ private object LockedPress {
 
     fun follow() = Unit
 
-    fun emoji(text: String?) {
-        link = text?.let { Link(it, isSticker = false) }
-    }
+    fun emoji(text: String?) = remember(text, isSticker = false)
 
-    fun sticker(text: String?) {
-        link = text?.let { Link(it, isSticker = true) }
+    fun sticker(text: String?) = remember(text, isSticker = true)
+
+    // Other pickers, such as the one for reactions, have the same cells but pick nothing for the message.
+    private fun remember(text: String?, isSticker: Boolean) {
+        if (text != null && Views.all(OPEN_PICKER_BUTTON).isNotEmpty()) link = Link(text, isSticker)
     }
 
     private fun sendSticker() {

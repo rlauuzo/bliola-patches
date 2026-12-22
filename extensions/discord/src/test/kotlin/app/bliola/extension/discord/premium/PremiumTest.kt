@@ -367,6 +367,17 @@ class PremiumTest {
         assertEquals(emptyList(), picker.pressed())
     }
 
+    @Test
+    fun `leaves the Nitro offer open for an emoji of another picker, such as the one for reactions`() {
+        val picker = Picker()
+        picker.open = false
+        picker.showMessage("hi")
+        picker.press("expression.emoji:custom:12")
+        picker.offerNitro()
+        assertEquals(emptyList(), picker.pasted())
+        assertEquals(0, picker.offersClosed())
+    }
+
     /**
      * The composer, a button that opens the Nitro offer, and the expression picker over the whole chat. Its cells below
      * the Nitro line look the same whether or not the account can use them.
