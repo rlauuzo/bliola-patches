@@ -135,6 +135,16 @@ class EditAttachmentsTest {
     }
 
     @Test
+    fun `adds no files to a message once another chat's text with the same number is in the box`() {
+        startEditing("2002")
+        messageBox(editing = true, waitingFiles = 0, text = "first", textSet = 1)
+        now += 5_000
+        messageBox(editing = true, waitingFiles = 1, text = "second", textSet = 1)
+        fire(send(), "press")
+        assertTrue(tasks.isEmpty())
+    }
+
+    @Test
     fun `adds the files when Discord draws the text it set for the edit again`() {
         startEditing("2001")
         messageBox(editing = true, waitingFiles = 0, textSet = 1)
@@ -148,6 +158,13 @@ class EditAttachmentsTest {
     fun `leaves waiting files alone when Discord hides a message's embeds`() {
         messageBox(editing = true, waitingFiles = 1)
         assertTrue(savesEdit("2001", """{"flags":4}"""))
+        assertTrue(tasks.isEmpty())
+    }
+
+    @Test
+    fun `leaves files for a new message alone when Discord saves an edit after it closed`() {
+        messageBox(editing = false, waitingFiles = 1)
+        assertTrue(savesEdit("2001"))
         assertTrue(tasks.isEmpty())
     }
 
@@ -865,13 +882,13 @@ class EditAttachmentsTest {
 
     /**
      * The message box as Discord draws it, with [waitingFiles] staged files and, while [editing], the banner's cancel.
-     * Discord numbers the texts it puts there itself, and [textSet] is the last one.
+     * Discord numbers the texts it puts there itself, and [textSet] is the number of [text].
      */
     private fun messageBox(editing: Boolean, waitingFiles: Int, text: String = "", photoGrid: Boolean = false, textSet: Int = 0) {
         Views.reset()
         val batch = ViewBatch()
             .create(1, "view", mapOf("accessibilityId" to wire("chat-input-container")))
-            .create(4, "input", mapOf("accessibilityId" to wire("composer"), "value" to wire(text), "forceValue" to record("seq" to wire(textSet))))
+            .create(4, "input", mapOf("accessibilityId" to wire("composer"), "value" to wire(text), "forceValue" to record("seq" to wire(textSet), "text" to wire(text))))
             .create(SEND_NODE, "view", mapOf("accessibilityId" to wire(if (photoGrid) "mk-send-fab" else "send"), "on" to presses))
             .create(PLUS_NODE, "stack", mapOf("accessibilityId" to wire("composer.attachments"), "on" to presses))
         // Staged images as Discord draws them: a preview of each picked file that offers Remove Attachment.

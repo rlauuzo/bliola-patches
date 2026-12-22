@@ -23,7 +23,6 @@ import app.reseam.discord.phoenix.rest.Rest
 import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.accessibilityId
-import app.reseam.discord.phoenix.ui.forceValue
 import app.reseam.discord.phoenix.ui.hidden
 import app.reseam.discord.phoenix.ui.on
 import app.reseam.discord.phoenix.ui.view
@@ -92,7 +91,7 @@ fun addAttachmentsWhenEditing(switch: Switch) {
             EditedMessage.onEditStart(edit)
             true
         }
-        Views.edit(COMPOSER) { forceValue?.seq?.let(EditedMessage::onTextSet) }
+        Views.edit(COMPOSER) { (prop("forceValue") as? WireValue.Record)?.let(EditedMessage::onTextSet) }
         Rest.on(EditMessage) { save ->
             EditedMessage.onSave(save)
             true
@@ -181,8 +180,8 @@ internal object EditedMessage {
     @Volatile
     private var editing: Editing? = null
 
-    // The number of the last text Discord itself put in the message box. It counts them, so equal texts differ.
-    private var lastTextSet = 0L
+    // The last text Discord itself put in the message box, with its number. Discord numbers them anew in each chat.
+    private var lastTextSet: WireValue.Record? = null
 
     @Volatile
     private var copying: Copying? = null
@@ -286,18 +285,18 @@ internal object EditedMessage {
 
     /**
      * Forgets the Edit Message tap once Discord sets the text of the message box again, since a swipe may have started
-     * the edit of another message. [number] counts those texts, and the same one comes with many redraws.
+     * the edit of another message. Every edit sets a [text] with a new number, and redraws bring the same one again.
      */
-    fun onTextSet(number: Long) {
-        if (number == lastTextSet) return
-        lastTextSet = number
+    fun onTextSet(text: WireValue.Record) {
+        if (text == lastTextSet) return
+        lastTextSet = text
         if (clock() - (editing ?: return).at > ANSWER_WITHIN_MS) editing = null
     }
 
     /** Arms the message that Discord's own [save] of an edit names when files wait in the message box. */
     fun onSave(save: EditMessage) {
         // Discord sends it while the box still shows the edit. Other changes, such as hiding embeds, carry no content.
-        if (save.body.json.has("content") && bannerShown() && hasWaitingFiles()) arm(Armed(Edited(save.channelId, save.messageId)))
+        if (bannerShown() && hasWaitingFiles() && save.body.json.has("content")) arm(Armed(Edited(save.channelId, save.messageId)))
     }
 
     /** Arms the message of the Edit Message tap when Send saves it while files wait. [onSave] corrects it if need be. */
@@ -371,7 +370,7 @@ internal object EditedMessage {
         endEdit()
         sending.clear()
         copiedBanner = null
-        lastTextSet = 0
+        lastTextSet = null
         clock = System::currentTimeMillis
         schedule = ::onTimer
         tell = ::toast

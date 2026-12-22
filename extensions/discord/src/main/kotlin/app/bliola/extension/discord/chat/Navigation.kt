@@ -37,8 +37,8 @@ internal object OpenServer {
 }
 
 /**
- * The channel of a chat, told by the messages it shows. Discord's lists don't tell it: a direct message never shows as
- * selected there, and a thread may have no row. Call [follow] when a feature registers, then ask [of] about a view.
+ * The channel of a chat, told by the messages it shows, since Discord's lists don't have a row for every chat. Call
+ * [follow] when a feature registers, then ask [of] about a view.
  */
 internal object ChatChannel {
     private val channels = latest<String, String>(MAX_MESSAGES)
