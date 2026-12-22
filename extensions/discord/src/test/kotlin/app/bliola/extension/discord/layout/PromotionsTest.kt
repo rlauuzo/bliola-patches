@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package app.bliola.extension.discord.layout
+
+import app.bliola.extension.discord.phoenix.FakeDiscord
+import app.bliola.extension.discord.phoenix.Node
+import app.bliola.extension.discord.phoenix.node
+import app.bliola.extension.discord.phoenix.render
+import app.bliola.extension.discord.settings.Applies
+import app.bliola.extension.discord.settings.Switch
+import app.bliola.extension.discord.settings.SwitchBoard
+import app.reseam.discord.phoenix.WireValue
+import app.reseam.discord.phoenix.ui.Views
+import app.reseam.discord.phoenix.ui.text
+import app.reseam.discord.phoenix.ui.view
+import app.reseam.discord.phoenix.wire
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import org.junit.BeforeClass
+
+class PromotionsTest {
+    private val role = "role" to wire("button")
+    private val presses = "on" to WireValue.Array(listOf(wire("press")))
+
+    private fun text(name: String) = node("text", "text" to wire(name))
+
+    private fun group(vararg children: Node) = node("view", "direction" to wire("column"), children = children.toList())
+
+    /** A button of Discord's button component, which gives its id to its own view. */
+    private fun button(id: String) = node("stack", "accessibilityId" to wire(id), role, presses, children = listOf(text(id)))
+
+    private fun icon(name: String) = node("image", "uri" to wire("res://$name"))
+
+    /** Renders [root] and returns the texts Phoenix still shows. */
+    private fun visible(root: Node): List<String?> {
+        render(root)
+        return Views.all(view { kind("text") }).filter { text -> text.ancestors.none { it.props["hidden"] == wire(true) } }.map { it.text }
+    }
+
+    @Test
+    fun `hides the Nitro row of an expression list and keeps Nitro buttons elsewhere`() {
+        fun nitro(name: String) = group(node("view", presses, children = listOf(icon("ic_mana_nitro_wheel"), text(name))))
+        val list = node("list", children = listOf(node("view", "accessibilityId" to wire("expression.emoji:1"), children = listOf(text("emoji"))), nitro("row")))
+        assertEquals(listOf<String?>("emoji", "elsewhere"), visible(group(list, nitro("elsewhere"))))
+    }
+
+    @Test
+    fun `hides the whole bar that floats over the emoji or the stickers`() = listOf("emoji-offer-get", "sticker-offer-get").forEach { id ->
+        val bar = node(
+            "view", "direction" to wire("row"), "radius" to wire(9999.0),
+            children = listOf(group(text("offer")), node("view", "gravity" to wire("center"), children = listOf(button(id))))
+        )
+        val overlay = node(
+            "stack", "absolute" to wire(true), "gravity" to wire("bottom"),
+            children = listOf(node("view", "opacity" to wire(1.0), children = listOf(bar)))
+        )
+        assertEquals(listOf<String?>("tabs", "grid"), visible(group(text("tabs"), node("list", children = listOf(text("grid"))), overlay)))
+    }
+
+    companion object {
+        @BeforeClass
+        @JvmStatic
+        fun install() {
+            FakeDiscord.install()
+            val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
+            fun switch(key: String): Switch = board.add(key, "Promotions", key, "", default = true, Applies.AT_ONCE)
+            hidePickerPromotions(switch("hidePickerPromotions"))
+        }
+    }
+}

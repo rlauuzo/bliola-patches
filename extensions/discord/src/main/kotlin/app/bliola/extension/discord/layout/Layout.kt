@@ -89,6 +89,9 @@ fun hidePickerPromotions(switch: Switch) = switch.gated {
     val expressions = view { kind("list"); contains(view { accessibilityIdStartingWith("expression.") }) }
     // The promotion is an item of the list. Testing that first passes over the list itself and every view outside one.
     Views.hide(view { has({ it.parent?.kind }, "list"); child(view { on("press"); contains(NITRO_ICON) }); within(expressions) })
+    // The bars that float over the emoji and the stickers.
+    Views.hide(cardOf("emoji-offer-get"))
+    Views.hide(cardOf("sticker-offer-get"))
 }
 
 // The picker shows a server's top emoji only when Discord returns some.
@@ -116,6 +119,9 @@ fun hideShopButtons(switch: Switch) {
 fun hidePhoenixSwitches() {
     hideRow(view { matching(ROW); accessibilityId("Phoenix"); within(SETTINGS) })
 }
+
+/** The card around [button], which sits in a view of its own. Discord gives most cards no id of their own. */
+private fun cardOf(button: String) = view { child(view { child(view { accessibilityId(button) }) }) }
 
 /** Hides the row in settings and the tab on your profile that show [icon] while [switch] is on. */
 private fun hideEntry(icon: ViewMatch, switch: Switch) = switch.gated {
