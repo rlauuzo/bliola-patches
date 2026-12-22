@@ -147,6 +147,8 @@ class PrivacyTest {
             cleanLinks("https://youtu.be/a?feature=shared https://www.instagram.com/p/b/?igsh=c")
         )
         assertEquals("||https://youtu.be/abc||", cleanLinks("||https://youtu.be/abc?si=XYZ||"))
+        assertEquals("https://open.spotify.com/track/a?context=b", cleanLinks("https://open.spotify.com/track/a?si=c&context=b"))
+        assertEquals("https://music.youtube.com/watch?v=a", cleanLinks("https://music.youtube.com/watch?v=a&si=b"))
     }
 
     @Test
@@ -173,6 +175,31 @@ class PrivacyTest {
         } finally {
             board.set(linksSwitch, true)
         }
+    }
+
+    @Test
+    fun `cleans the links in a forum post, a scheduled message and an edit`() {
+        val text = "see https://youtu.be/a?si=1"
+        val clean = "see https://youtu.be/a"
+        val post = sentMessage("""{"name":"a","applied_tags":[],"message":{"content":"$text"}}""", "channels/1/threads?use_nested_fields=true")
+        assertEquals(clean, post.getJSONObject("message").getString("content"))
+        assertEquals("a", post.getString("name"))
+        val scheduled = sentMessage("""{"channel_id":"1","content":"$text","scheduled_timestamp":"2030"}""", "users/@me/scheduled-messages")
+        assertEquals(clean, scheduled.getString("content"))
+        assertEquals("2030", scheduled.getString("scheduled_timestamp"))
+        assertEquals(clean, sentMessage("""{"content":"$text"}""", "users/@me/scheduled-messages/2", "PATCH").getString("content"))
+        assertEquals(clean, sentMessage("""{"content":"$text"}""", "channels/1/messages/2", "PATCH").getString("content"))
+    }
+
+    // A thread without a message, a change of only the flags, and a scheduled message sent now, which has no body.
+    @Test
+    fun `sends a request without text as Phoenix wrote it`() {
+        val thread = """{"name":"a"}"""
+        assertEquals(thread, sentMessage(thread, "channels/1/threads").toString())
+        for (path in listOf("channels/1/messages/2", "users/@me/scheduled-messages/2")) {
+            assertEquals("""{"flags":4}""", sentMessage("""{"flags":4}""", path, "PATCH").toString())
+        }
+        assertTrue(FakeDiscord.request("POST", "https://discord.com/api/v9/users/@me/scheduled-messages/2/send").forwarded)
     }
 
     @Test
@@ -253,8 +280,8 @@ class PrivacyTest {
     }
 
     /** The body Discord's server gets when Phoenix sends a message with [body]. */
-    private fun sentMessage(body: String): JSONObject {
-        val send = Networking.Request(7, "POST", "https://discord.com/api/v9/channels/1/messages", emptyList(), payload = body.toByteArray())
+    private fun sentMessage(body: String, path: String = "channels/1/messages", method: String = "POST"): JSONObject {
+        val send = Networking.Request(7, method, "https://discord.com/api/v9/$path", emptyList(), payload = body.toByteArray())
         val forwarded = assertNotNull(Host.invoke(FakeDiscord.phoenixCall(Networking.Request, send)))
         return JSONObject(OwnCalls.request(forwarded).payload.decodeToString())
     }

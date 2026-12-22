@@ -21,6 +21,8 @@ import app.reseam.discord.phoenix.rest.AcknowledgePinnedMessages
 import app.reseam.discord.phoenix.rest.AcknowledgeUserFeature
 import app.reseam.discord.phoenix.rest.BulkUpdateReadStates
 import app.reseam.discord.phoenix.rest.CreateMessage
+import app.reseam.discord.phoenix.rest.CreateThread
+import app.reseam.discord.phoenix.rest.EditMessage
 import app.reseam.discord.phoenix.rest.Rest
 import app.reseam.discord.phoenix.rest.TriggerTypingIndicator
 import java.net.URI
@@ -52,7 +54,22 @@ fun blockCrashReports(switch: Switch) {
 fun filterCrashDsn(dsn: String?): String? = if (crashReportsBlocked) "" else dsn
 
 fun cleanOutgoingLinks(switch: Switch) = switch.gated {
-    Rest.edit(CreateMessage) { request -> request.body.content?.let { request.body.content = cleanLinks(it) } }
+    Rest.edit(CreateMessage) { it.body.json.cleanContent() }
+    Rest.edit(EditMessage) { it.body.json.cleanContent() }
+    // A forum post carries its first message.
+    Rest.edit(CreateThread) { it.body.message?.json?.cleanContent() }
+    // Discord's docs leave this route out.
+    Host.edit(Networking.Request) { request ->
+        if (request.method !in setOf("POST", "PATCH") || "/users/@me/scheduled-messages" !in request.url) return@edit
+        val message = JSONObject(request.payload.decodeToString().ifEmpty { return@edit })
+        message.cleanContent()
+        request.payload = message.toString().toByteArray()
+    }
+}
+
+/** Cleans the links in a message's text. A message without text, such as a sticker, has none or a JSON null. */
+private fun JSONObject.cleanContent() {
+    (opt("content") as? String)?.let { put("content", cleanLinks(it)) }
 }
 
 // Keeps the status the user picked, which may be Idle itself, when Discord turns idle in the background. The
