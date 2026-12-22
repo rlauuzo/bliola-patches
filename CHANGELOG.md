@@ -1,3 +1,9 @@
+## [1.1.0-dev.2](https://github.com/rlauuzo/bliola-patches/compare/v1.1.0-dev.1...v1.1.0-dev.2) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Send animated emoji and stickers as moving pictures ([#76](https://github.com/rlauuzo/bliola-patches/issues/76)) ([87475b6](https://github.com/rlauuzo/bliola-patches/commit/87475b64fb6606da338e21becc567ed19a9c627d))
+
 ## [1.1.0-dev.1](https://github.com/rlauuzo/bliola-patches/compare/v1.0.1-dev.3...v1.1.0-dev.1) (2026-12-22)
 
 ### ✨ New Features
