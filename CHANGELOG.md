@@ -1,3 +1,9 @@
+## [1.1.0-dev.4](https://github.com/rlauuzo/bliola-patches/compare/v1.1.0-dev.3...v1.1.0-dev.4) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Hide the Nitro bar, cards and banners their switches missed ([#77](https://github.com/rlauuzo/bliola-patches/issues/77)) ([169d56c](https://github.com/rlauuzo/bliola-patches/commit/169d56c4a44ae564f52439ae63745c3fdb8940da))
+
 ## [1.1.0-dev.3](https://github.com/rlauuzo/bliola-patches/compare/v1.1.0-dev.2...v1.1.0-dev.3) (2026-12-22)
 
 ### 🐛 Bug Fixes
