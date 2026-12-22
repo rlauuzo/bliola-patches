@@ -57,6 +57,12 @@ class PromotionsTest {
         assertEquals(listOf<String?>("tabs", "grid"), visible(group(text("tabs"), node("list", children = listOf(text("grid"))), overlay)))
     }
 
+    @Test
+    fun `hides the contact sync card and keeps the rest of its screen`() {
+        val card = group(text("title"), text("subtitle"), group(button("add-friends-contact-sync-find")))
+        assertEquals(listOf<String?>("add by username"), visible(group(text("add by username"), group(card))))
+    }
+
     companion object {
         @BeforeClass
         @JvmStatic
@@ -65,6 +71,7 @@ class PromotionsTest {
             val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
             fun switch(key: String): Switch = board.add(key, "Promotions", key, "", default = true, Applies.AT_ONCE)
             hidePickerPromotions(switch("hidePickerPromotions"))
+            hideContactSyncPrompt(switch("hideContactSyncPrompt"))
         }
     }
 }

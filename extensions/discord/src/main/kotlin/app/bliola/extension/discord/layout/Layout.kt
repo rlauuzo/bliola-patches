@@ -79,6 +79,7 @@ fun hideGiftButton(switch: Switch) = switch.gated {
 
 fun hideContactSyncPrompt(switch: Switch) = switch.gated {
     Views.hide(view { accessibilityId("add-friends-find") })
+    Views.hide(cardOf("add-friends-contact-sync-find"))
 }
 
 fun hideGroupChatPromotion(switch: Switch) = switch.gated {
