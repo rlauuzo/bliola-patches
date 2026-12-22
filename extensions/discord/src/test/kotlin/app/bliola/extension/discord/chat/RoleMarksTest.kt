@@ -15,16 +15,20 @@ import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.Networking
+import app.reseam.discord.phoenix.host.WebSocket
 import app.reseam.discord.phoenix.host.event.Http
 import app.reseam.discord.phoenix.opaque
 import app.reseam.discord.phoenix.ui.ViewProps
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.wire
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.json.JSONObject
 import org.junit.BeforeClass
 
 // Colored names and Moderator badges in a rendered chat of server 50, whose role 1 is blue, 3 green and 5 an
@@ -104,6 +108,29 @@ class RoleMarksTest {
         answer()
         val chat = renderChat("hi ", "@\u2068Ocho\u2069", " and ", "Ocho")
         assertEquals(listOf(null, opaque(255).toDouble(), null, null), chat.spanColors())
+    }
+
+    // A restarted Discord takes the membership from its own cache, so the message here names the user alone. The frames
+    // are made before the calls are collected, since making one connects the fake's own collector.
+    @Test
+    fun `asks for a mentioned member not seen yet and colors their nickname`() {
+        val opening = FakeDiscord.phoenixCall(WebSocket.SendText, WebSocket.SendText(3, """{"op":2,"d":{}}""".toByteArray()))
+        val closing = FakeDiscord.phoenixCall(WebSocket.Close, WebSocket.Close(3, 1000))
+        FakeDiscord.received(
+            "MESSAGE_CREATE",
+            """{"id":"60","channel_id":"9","guild_id":"$SERVER","author":{"id":"7"},"member":{"roles":["5"]},
+            "mentions":[{"id":"8","username":"eight"}]}"""
+        )
+        renderChat("@Ocho")
+        answer()
+        val calls = LinkedBlockingQueue<ByteArray>()
+        Phoenix.connect(enqueue = { }, call = { calls += it })
+        Host.invoke(opening)
+        val asked = calls.poll(3, TimeUnit.SECONDS)?.let(OwnCalls::sendText)
+        Host.invoke(closing)
+        assertEquals("""["8"]""", asked?.let { JSONObject(it.payload.decodeToString()).getJSONObject("d").getJSONArray("user_ids").toString() })
+        FakeDiscord.received("GUILD_MEMBERS_CHUNK", """{"guild_id":"$SERVER","members":[{"user":{"id":"8"},"nick":"Ocho","roles":["1"]}]}""")
+        assertEquals(listOf(opaque(255).toDouble()), renderChat("@Ocho").spanColors())
     }
 
     @Test
