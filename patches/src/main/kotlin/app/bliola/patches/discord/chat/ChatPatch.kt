@@ -104,7 +104,8 @@ val tweakChatPatch = phoenixFeaturePatch(
         ),
         SwitchedFeature(
             label = "Show blocked messages",
-            description = "Opens collapsed messages from blocked and ignored users, unless Hide blocked messages is on.",
+            description = "Opens collapsed messages from blocked and ignored users, one group per chat, as Discord keeps " +
+                    "only one open at a time. Does nothing while Hide blocked messages is on.",
             feature = "chat/BlockedMessages;->showBlockedMessages",
             default = false,
             applies = Applies.AT_ONCE

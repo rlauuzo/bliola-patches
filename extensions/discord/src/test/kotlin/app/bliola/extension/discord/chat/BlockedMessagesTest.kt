@@ -5,12 +5,16 @@ package app.bliola.extension.discord.chat
 import app.bliola.extension.discord.phoenix.FakeDiscord
 import app.bliola.extension.discord.phoenix.ViewBatch
 import app.bliola.extension.discord.phoenix.forgetViews
+import app.bliola.extension.discord.phoenix.node
+import app.bliola.extension.discord.phoenix.render
 import app.bliola.extension.discord.settings.Applies
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
 import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.ui.Views
+import app.reseam.discord.phoenix.ui.view
 import app.reseam.discord.phoenix.wire
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -29,40 +33,32 @@ class BlockedMessagesTest {
     private fun shown(author: String) = dispatch("MESSAGE_CREATE", """{"id":"1","channel_id":"9","author":{"id":"$author"},"content":"hi"}""") != null
 
     /**
-     * Renders a message list holding a message with one pressable label, such as a bot's lone button, and a
-     * collapsed row of blocked messages. The returned function tells which of the two were pressed so far. Each list
-     * gets views of its own, as each chat Discord opens does.
+     * Renders the chat of [channel], whose message has one pressable label, such as a bot's lone button, over runs of
+     * blocked messages that are open or not. Phoenix numbers the list of every chat the same. The returned function
+     * tells which views were pressed so far.
      */
-    private fun openChat(): () -> List<String> {
-        val list = nextNode
-        nextNode += 8
-        val (message, buttonRow, button, buttonLabel) = listOf(list + 1, list + 2, list + 3, list + 4)
-        val (cell, collapsed, collapsedLabel) = listOf(list + 5, list + 6, list + 7)
+    private fun openChat(channel: Int = 9, vararg runs: Boolean = booleanArrayOf(false)): () -> List<String> {
         val pressed = mutableListOf<ByteArray>()
-        Views.reset()
         Views.connect { pressed += it }
-        val batch = ViewBatch()
-            .create(list, "list", emptyMap())
-            .create(message, "view", mapOf("accessibilityId" to wire("message-row")))
-            .create(buttonRow, "view", emptyMap())
-            .create(button, "view", mapOf("on" to presses))
-            .create(buttonLabel, "text", emptyMap())
-            .create(cell, "view", emptyMap())
-            .create(collapsed, "view", mapOf("on" to presses))
-            .create(collapsedLabel, "text", emptyMap())
-            .children(list, listOf(message, cell))
-            .children(message, listOf(buttonRow))
-            .children(buttonRow, listOf(button))
-            .children(button, listOf(buttonLabel))
-            .children(cell, listOf(collapsed))
-            .children(collapsed, listOf(collapsedLabel))
-            .bytes()
-        Views.render(batch, batch.size)
-        val names = mapOf(button to "button", collapsed to "collapsed")
-        return { pressed.flatMap { ViewBatch.eventNodes(it, "press") }.map { names[it] ?: "view $it" } }
+        fun label(role: String, vararg props: Pair<String, WireValue>) =
+            node("view", "role" to wire(role), "on" to presses, *props, children = listOf(node("text")))
+        val message = node(
+            "view", "accessibilityId" to wire("message-row"),
+            children = listOf(node("view", "accessibilityId" to wire("message.content:$channel")), node("view", children = listOf(label("button"))))
+        )
+        val cells = runs.mapIndexed { index, open ->
+            val background = if (open) arrayOf("background" to wire(0xFF112233L)) else emptyArray()
+            node("view", children = listOf(label("run $index", *background)))
+        }
+        render(node("list", children = listOf(message) + cells))
+        val roles = Views.all(view { on("press") }).associate { it.id to (it.prop("role") as WireValue.Bytes).text }
+        return { pressed.flatMap { ViewBatch.eventNodes(it, "press") }.map { roles[it] ?: "view $it" } }
     }
 
     private fun pressedInChat() = openChat()()
+
+    /** Phoenix gets message [channel] of [channel], so the chat that shows it is known. */
+    private fun load(channel: Int) = dispatch("MESSAGE_CREATE", """{"id":"$channel","channel_id":"$channel","author":{"id":"4"},"content":"hi"}""")
 
     /** Renders a batch that changes no view, as Discord does after [Views.refresh]. */
     private fun renderNothing() {
@@ -78,6 +74,9 @@ class BlockedMessagesTest {
             on.forEach { board.set(it, false) }
         }
     }
+
+    @BeforeTest
+    fun forget() = forgetViews()
 
     @Test
     fun `hides messages from blocked and ignored users`() = withSwitches(hide) {
@@ -125,17 +124,15 @@ class BlockedMessagesTest {
     @Test
     fun `opens a collapsed row and never a label inside a message`() = withSwitches(show) {
         ready()
-        assertEquals(listOf("collapsed"), pressedInChat())
+        assertEquals(listOf("run 0"), pressedInChat())
     }
 
     @Test
     fun `opens a collapsed row again in a new guest that numbers its views the same`() = withSwitches(show) {
         ready()
-        val ids = nextNode
-        assertEquals(listOf("collapsed"), pressedInChat())
+        assertEquals(listOf("run 0"), pressedInChat())
         forgetViews()
-        nextNode = ids
-        assertEquals(listOf("collapsed"), pressedInChat())
+        assertEquals(listOf("run 0"), pressedInChat())
     }
 
     @Test
@@ -144,7 +141,7 @@ class BlockedMessagesTest {
         val pressed = openChat()
         ready()
         renderNothing()
-        assertEquals(listOf("collapsed"), pressed())
+        assertEquals(listOf("run 0"), pressed())
     }
 
     @Test
@@ -153,7 +150,45 @@ class BlockedMessagesTest {
         val pressed = openChat()
         Views.refresh()
         renderNothing()
-        assertEquals(listOf("collapsed"), pressed())
+        assertEquals(listOf("run 0"), pressed())
+    }
+
+    // Discord keeps one run open, and a row drawn again has a new view.
+    @Test
+    fun `presses no other run of a chat, as that would close the first`() = withSwitches(show) {
+        ready()
+        load(9)
+        assertEquals(listOf("run 0"), openChat(9, false, false)())
+        assertEquals(emptyList(), openChat(9, false, true)())
+        assertEquals(emptyList(), openChat(9, false)())
+    }
+
+    @Test
+    fun `leaves a run the user opened alone`() = withSwitches(show) {
+        ready()
+        assertEquals(emptyList(), openChat(9, false, true)())
+    }
+
+    @Test
+    fun `opens a run in the next chat, which Discord draws in the same list`() = withSwitches(show) {
+        ready()
+        load(9)
+        openChat(9)
+        load(10)
+        assertEquals(listOf("run 0"), openChat(10)())
+    }
+
+    // Discord draws a chat from its cache before the messages load.
+    @Test
+    fun `opens a run in the next chat once its messages load`() = withSwitches(show) {
+        ready()
+        load(9)
+        openChat(9)
+        val pressed = openChat(11)
+        assertEquals(emptyList(), pressed())
+        load(11)
+        renderNothing()
+        assertEquals(listOf("run 0"), pressed())
     }
 
     @Test
@@ -164,7 +199,7 @@ class BlockedMessagesTest {
         try {
             board.set(pending, true)
             ready()
-            assertEquals(listOf("collapsed"), pressedInChat())
+            assertEquals(listOf("run 0"), pressedInChat())
         } finally {
             hideBlockedMessages(hide)
         }
@@ -191,7 +226,6 @@ class BlockedMessagesTest {
 
     companion object {
         private val presses = WireValue.Array(listOf(wire("press")))
-        private var nextNode = 200
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private lateinit var hide: Switch
         private lateinit var show: Switch
