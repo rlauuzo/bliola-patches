@@ -7,7 +7,6 @@ package app.bliola.extension.discord.servers
 
 import app.bliola.extension.discord.chat.IMAGE
 import app.bliola.extension.discord.chat.OpenServer
-import app.bliola.extension.discord.chat.ServerItem
 import app.bliola.extension.discord.chat.TEXT
 import app.bliola.extension.discord.layout.ROW
 import app.bliola.extension.discord.layout.icon
@@ -37,7 +36,7 @@ private const val ACK_SPACING_MS = 500L
 
 // The menu a long press on a server in the rail opens. Discord may leave out its Mark As Read, or show it disabled,
 // for a server with nothing unread, but always shows More Options, its last row.
-private val RAIL = view { kind("list"); contains(ServerItem.match) }
+private val RAIL = view { kind("list"); contains(view { offers(MARK_AS_READ) }) }
 private val RAIL_MENU = view { kind("popover"); contains(icon("ic_mana_settings")); contains(view { accessibilityIdStartingWith("menu-row") }) }
 internal val RAIL_MORE_OPTIONS = view { matching(ROW); child(icon("ic_mana_settings")); within(RAIL_MENU) }
 

@@ -38,12 +38,15 @@ class MarkAllServersReadTest {
 
     private val moreOptions = menuRow("more-options", "ic_mana_settings")
 
-    /** Renders a rail of [count] servers that draws the first [servers], whose last holds its open menu of [menu] rows. */
-    private fun rail(servers: Int, vararg menu: Node, count: Int = servers) = render(
+    /**
+     * Renders a rail of [count] servers that draws the first [servers], whose last holds its open menu of [menu] rows.
+     * [folders] stand in their place in a rail of closed folders, which have no id.
+     */
+    private fun rail(servers: Int, vararg menu: Node, count: Int = servers, folders: Boolean = false) = render(
         node("list", "count" to wire(count), "epoch" to wire(EPOCH), children = (1..servers).map { server ->
             val marks = "accessibilityActions" to WireValue.Array(listOf(record("name" to wire("mark-as-read"))))
             val opened = if (server == servers) listOf(node("popover", "radius" to wire(12.0), children = menu.toList())) else emptyList()
-            node("view", "accessibilityId" to wire("navigation.server:$server"), marks, children = opened)
+            if (folders) node("view", marks, children = opened) else node("view", "accessibilityId" to wire("navigation.server:$server"), marks, children = opened)
         })
     )
 
@@ -113,8 +116,8 @@ class MarkAllServersReadTest {
     fun `marks the servers that Discord did not draw, also when the user scrolls during a pass`() {
         val marked = CopyOnWriteArrayList<String?>()
         rail(2, moreOptions, count = 4)
-        press(markAll())
         Views.connect { frame ->
+            frames += frame
             val whole = record("start" to wire(0), "end" to wire(4), "epoch" to wire(EPOCH), "scrolling" to wire(false))
             if (whole in ViewBatch.eventValues(frame, "range")) rail(4, count = 4)
             ViewBatch.eventNodes(frame, "accessibilityAction").forEach { node ->
@@ -122,8 +125,17 @@ class MarkAllServersReadTest {
                 rail(2, count = 4)
             }
         }
+        press(markAll())
         Thread.sleep(5 * SPACING_MS + 500)
         assertEquals((1..4).map { "navigation.server:$it" }, marked.sortedBy { it })
+    }
+
+    @Test
+    fun `marks the folders of a rail that shows no server of its own`() {
+        rail(2, moreOptions, folders = true)
+        press(markAll())
+        awaitMarked(2)
+        assertEquals(2, marked())
     }
 
     @Test
