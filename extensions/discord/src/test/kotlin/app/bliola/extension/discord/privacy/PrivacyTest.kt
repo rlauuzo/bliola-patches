@@ -27,7 +27,8 @@ class PrivacyTest {
         listOf(
             "https://discord.com/api/v9/science?v=1",
             "https://discord.com/api/v9/science/",
-            "https://discord.com/api/v9/metrics/v2"
+            "https://discord.com/api/v9/metrics/v2",
+            "https://discord.com/api/v9/beaker"
         ).forEach { url ->
             val blocked = FakeDiscord.request("POST", url, """{"events":[]}""")
             assertFalse(blocked.forwarded, "Expected $url to be blocked")
@@ -55,9 +56,11 @@ class PrivacyTest {
             val result = FakeDiscord.request("POST", "https://discord.com/api/v9/science")
             assertTrue(result.forwarded)
             assertNull(result.reply)
+            assertFalse(blocksAnalytics(), "AppsFlyer stays blocked")
         } finally {
             board.set(analyticsSwitch, true)
         }
+        assertTrue(blocksAnalytics(), "AppsFlyer starts")
     }
 
     @Test

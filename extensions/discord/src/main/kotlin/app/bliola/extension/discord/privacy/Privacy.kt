@@ -33,14 +33,26 @@ private const val PRESENCE_UPDATE = 3
 @Volatile
 private var pickedStatus = StatusType.ONLINE
 
-fun blockAnalytics(switch: Switch) = switch.gated {
-    // Discord's docs leave the analytics and client metrics routes out.
-    Host.on(Networking.Request) { request ->
-        val analytics = request.method == "POST" && isAnalyticsUrl(request.url)
-        if (analytics) request.respond(204)
-        !analytics
+@Volatile
+private var analytics: Switch? = null
+
+fun blockAnalytics(switch: Switch) {
+    analytics = switch
+    switch.gated {
+        // Discord's docs leave the analytics and client metrics routes out.
+        Host.on(Networking.Request) { request ->
+            val analytics = request.method == "POST" && isAnalyticsUrl(request.url)
+            if (analytics) request.respond(204)
+            !analytics
+        }
     }
 }
+
+/**
+ * The patch asks this as Discord starts AppsFlyer, which reports each launch through connections of its own. That can
+ * come before Phoenix's features, so it is true until the switch is known.
+ */
+fun blocksAnalytics(): Boolean = analytics?.enabled ?: true
 
 @Volatile
 private var crashReportsBlocked = true
@@ -119,5 +131,6 @@ fun localReadState(switch: Switch) = switch.gated {
 internal fun isAnalyticsUrl(url: String): Boolean =
     runCatching {
         val path = URI(url).path?.trimEnd('/') ?: return@runCatching false
-        path.endsWith("/science") || path.endsWith("/metrics/v2")
+        // The last one reports how sending the first went.
+        listOf("/science", "/metrics/v2", "/beaker").any(path::endsWith)
     }.getOrDefault(false)

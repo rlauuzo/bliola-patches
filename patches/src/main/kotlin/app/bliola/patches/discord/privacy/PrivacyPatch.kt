@@ -12,6 +12,7 @@ import app.bliola.patches.discord.misc.phoenix.phoenixFeaturePatch
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -52,6 +53,18 @@ private object PhoenixCrashDsnFingerprint : Fingerprint(
             parameters = listOf("Ljava/lang/String;"),
             returnType = "Ljava/lang/String;"
         )
+    )
+)
+
+// The SDK's own class, whose public names AppsFlyer keeps. Its other start methods end in this one.
+private object StartAppsFlyerFingerprint : Fingerprint(
+    superclass = "Lcom/appsflyer/AppsFlyerLib;",
+    name = "start",
+    returnType = "V",
+    parameters = listOf(
+        "Landroid/content/Context;",
+        "Ljava/lang/String;",
+        "Lcom/appsflyer/attribution/AppsFlyerRequestListener;"
     )
 )
 
@@ -131,6 +144,18 @@ val privacyPatch = phoenixFeaturePatch(
         """
             invoke-static { p1 }, $PRIVACY->filterCrashDsn(Ljava/lang/String;)Ljava/lang/String;
             move-result-object p1
+        """
+    )
+
+    StartAppsFlyerFingerprint.method.addInstructionsWithLabels(
+        0,
+        """
+            invoke-static { }, $PRIVACY->blocksAnalytics()Z
+            move-result v0
+            if-eqz v0, :start
+            return-void
+            :start
+            nop
         """
     )
 
