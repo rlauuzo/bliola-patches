@@ -1,3 +1,9 @@
+## [1.1.0-dev.7](https://github.com/rlauuzo/bliola-patches/compare/v1.1.0-dev.6...v1.1.0-dev.7) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Support direct messages in Draft preview and Jump to first message, and files in swiped edits ([#78](https://github.com/rlauuzo/bliola-patches/issues/78)) ([0a14606](https://github.com/rlauuzo/bliola-patches/commit/0a14606ea4e208ad08567865e54ed4071da6c8ae))
+
 ## [1.1.0-dev.6](https://github.com/rlauuzo/bliola-patches/compare/v1.1.0-dev.5...v1.1.0-dev.6) (2026-12-22)
 
 ### 🐛 Bug Fixes
