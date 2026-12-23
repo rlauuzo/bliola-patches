@@ -1,3 +1,9 @@
+## [1.1.0-dev.9](https://github.com/rlauuzo/bliola-patches/compare/v1.1.0-dev.8...v1.1.0-dev.9) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Keep features working after sharing to Discord ([#82](https://github.com/rlauuzo/bliola-patches/issues/82)) ([5981e08](https://github.com/rlauuzo/bliola-patches/commit/5981e084e6bb32f43ba3bc0cfc30c98e97b64310))
+
 ## [1.1.0-dev.8](https://github.com/rlauuzo/bliola-patches/compare/v1.1.0-dev.7...v1.1.0-dev.8) (2026-12-22)
 
 ### 🐛 Bug Fixes
