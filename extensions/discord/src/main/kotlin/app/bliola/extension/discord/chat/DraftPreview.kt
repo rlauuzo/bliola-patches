@@ -5,6 +5,7 @@
 
 package app.bliola.extension.discord.chat
 
+import app.bliola.extension.discord.phoenix.onSharePage
 import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.discord.Message
@@ -59,7 +60,8 @@ fun draftPreview(switch: Switch) {
             request.respond(404, UNKNOWN_MESSAGE)
             return@on false
         }
-        if (preview != null && request.method == "POST" && SENT.containsMatchIn(request.url)) remove(preview)
+        // The preview is in the chats, and what the share page sends leaves it there.
+        if (preview != null && request.method == "POST" && SENT.containsMatchIn(request.url) && !onSharePage.get()) remove(preview)
         true
     }
     switch.gated {

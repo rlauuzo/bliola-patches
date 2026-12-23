@@ -3,6 +3,7 @@
 
 package app.bliola.extension.discord.chat
 
+import app.bliola.extension.discord.phoenix.onSharePage
 import app.bliola.extension.discord.servers.GuildData
 import app.reseam.discord.phoenix.Messages
 import app.reseam.discord.phoenix.Phoenix
@@ -106,7 +107,8 @@ internal object Members {
             Messages.edit { message -> read(message.json) }
             Host.on(WebSocket.SendText) { send ->
                 val opening = send.payload.decodeToString(endIndex = minOf(send.payload.size, GATEWAY_OPENINGS[0].length))
-                if (opening in GATEWAY_OPENINGS) {
+                // The share page's connection closes with that page.
+                if (opening in GATEWAY_OPENINGS && !onSharePage.get()) {
                     gateway = send.id
                     // Requests sent on the previous connection may have gone unanswered.
                     synchronized(wanted) {
@@ -121,6 +123,7 @@ internal object Members {
                 true
             }
             Gateway.on(Ready) { ready ->
+                if (onSharePage.get()) return@on true
                 // A new session may be another account's, and the servers' roles may have changed meanwhile.
                 members.clear()
                 synchronized(wanted) { wanted.clear() }
