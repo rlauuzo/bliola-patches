@@ -39,8 +39,8 @@ object GuestRuntime {
             handleGatewayFrames()
             deleteLoginCopy()
             registerFeatures()
+            posters.connect()
         }
-        forgetViews()
         val handler = Handler(Looper.myLooper()!!)
         val edited = EditedBridge(bridge)
         val created = GuestPoster(
@@ -49,10 +49,7 @@ object GuestRuntime {
             invoke = { frame -> bridge.invoke(frame) },
             applyOps = { ops -> edited.applyOps(ops, ops.size) }
         )
-        Phoenix.connect(enqueue = created::dispatch, call = created::call)
-        Views.connect(created::dispatch)
-        BackPress.connect(created::dispatch)
-        Views.connectRenderer(created::render)
+        posters.start(created)
         return WasmRuntime.nativeCreateLinked(edited).also { handle -> posters.register(handle, created) }
     }
 
@@ -66,8 +63,17 @@ object GuestRuntime {
     fun nativeDispatch(handle: Long, frame: ByteArray): Boolean {
         // Events a handler sends while it runs are posted, so they follow this frame.
         val events = editEvents(frame) { event -> Host.deliver(event).also { Host.delivered() } } ?: return true
+        if (onSharePage.get()) return WasmRuntime.nativeDispatch(handle, events)
         return WasmRuntime.nativeDispatch(handle, SameFrame.dispatch(events) ?: return true)
     }
+}
+
+/**
+ * Whether this thread is of Discord's share page, which runs a guest of its own, often beside the one with the chats. It
+ * is set while Android creates that page, and the thread that the page starts for its guest inherits it.
+ */
+internal val onSharePage = object : InheritableThreadLocal<Boolean>() {
+    override fun initialValue() = false
 }
 
 /** Android's Back, which closes what is open on top or leaves the screen. */
@@ -95,7 +101,7 @@ internal fun onForgetViews(forget: () -> Unit) {
     forgetters += forget
 }
 
-/** Call when a guest starts, so no feature acts on a view id the previous guest used. */
+/** Call when the guest with the chats starts, so no feature acts on a view id the previous guest used. */
 internal fun forgetViews() {
     Views.reset()
     forgetters.forEach { it() }
@@ -104,6 +110,29 @@ internal fun forgetViews() {
 /** Tracks live guests by handle so tearing down an old host still zeroes its poster after a newer one starts. */
 internal class GuestPosters {
     private val live = ConcurrentHashMap<Long, GuestPoster>()
+
+    // The guest of the current thread, as each guest runs on its own.
+    private val own = ThreadLocal<GuestPoster>()
+
+    @Volatile
+    private var chats: GuestPoster? = null
+
+    /** Has what a feature sends go to the guest it runs for, and from any other thread to the one with the chats. */
+    fun connect() {
+        val guest = { own.get() ?: chats }
+        Phoenix.connect(enqueue = { guest()?.dispatch(it) }, call = { guest()?.call(it) })
+    }
+
+    /** Call it on a guest's thread as the guest starts. phoenix-runtime holds the views of one guest, the one with the chats. */
+    fun start(poster: GuestPoster) {
+        own.set(poster)
+        if (onSharePage.get()) return
+        forgetViews()
+        chats = poster
+        Views.connect(poster::dispatch)
+        BackPress.connect(poster::dispatch)
+        Views.connectRenderer(poster::render)
+    }
 
     fun register(handle: Long, poster: GuestPoster) {
         if (handle == 0L) return
@@ -153,6 +182,7 @@ internal class EditedBridge(private val discord: WasmRuntime.Bridge) : WasmRunti
     }
 
     override fun applyOps(ops: ByteArray, length: Int) {
+        if (onSharePage.get()) return discord.applyOps(ops, length)
         val edited = RowOrder.apply(Views.render(ops, length))
         discord.applyOps(edited, edited.size)
     }

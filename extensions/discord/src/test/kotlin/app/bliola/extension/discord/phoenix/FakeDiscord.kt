@@ -9,7 +9,9 @@ import app.reseam.discord.phoenix.host.HostMethod
 import app.reseam.discord.phoenix.host.Networking
 import app.reseam.discord.phoenix.host.event.Http
 import app.reseam.discord.phoenix.host.event.Ws
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertNotNull
 import org.json.JSONObject
 
@@ -106,4 +108,14 @@ internal object FakeDiscord {
         val text = assertNotNull(delivered).decodeToString()
         return JSONObject(text.substring(text.indexOf('{')))
     }
+}
+
+/** Runs [run] on the thread of the share page's guest, which that page starts while Android creates it. */
+internal fun <T> onShareThread(run: () -> T): T {
+    val done = CompletableFuture<T>()
+    onSharePage.set(true)
+    val thread = Thread { runCatching(run).fold(done::complete, done::completeExceptionally) }
+    onSharePage.set(false)
+    thread.start()
+    return done.get(10, TimeUnit.SECONDS)
 }

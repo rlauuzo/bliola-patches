@@ -5,6 +5,7 @@ package app.bliola.extension.discord.chat
 import app.bliola.extension.discord.phoenix.FakeDiscord
 import app.bliola.extension.discord.phoenix.chatBody
 import app.bliola.extension.discord.phoenix.node
+import app.bliola.extension.discord.phoenix.onShareThread
 import app.bliola.extension.discord.phoenix.render
 import app.bliola.extension.discord.settings.Applies
 import app.bliola.extension.discord.settings.Switch
@@ -111,6 +112,14 @@ class DraftPreviewTest {
         assertEquals(listOf("7"), sendMessage().of("MESSAGE_DELETE").map { it.getString("guild_id") })
         openChat("hello")
         assertFalse(longPressSend().of("MESSAGE_CREATE").single().has("guild_id"))
+    }
+
+    @Test
+    fun `keeps the preview when the share page sends a message and removes it when the chat does`() = withSwitch {
+        openChat("hello")
+        val preview = longPressSend().of("MESSAGE_CREATE").single().getString("id")
+        assertEquals(emptyList(), onShareThread(::sendMessage).of("MESSAGE_DELETE"))
+        assertEquals(listOf(preview), sendMessage().of("MESSAGE_DELETE").map { it.getString("id") })
     }
 
     @Test

@@ -4,6 +4,7 @@ package app.bliola.extension.discord.chat
 
 import app.bliola.extension.discord.phoenix.FakeDiscord
 import app.bliola.extension.discord.phoenix.OwnCalls
+import app.bliola.extension.discord.phoenix.onShareThread
 import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.WebSocket
@@ -116,6 +117,13 @@ class MembersTest {
     }
 
     @Test
+    fun `keeps the members of the chats when the share page starts a session of its own`() {
+        FakeDiscord.received("GUILD_MEMBERS_CHUNK", """{"guild_id":"49","members":[{"user":{"id":"7"},"roles":["1"]}]}""")
+        onShareThread { FakeDiscord.received("READY", "{}") }
+        assertEquals(listOf("1"), Members.memberOf("49", "7")?.roles)
+    }
+
+    @Test
     fun `gives a webhook's message no author, and a message whose webhook is null its author`() {
         FakeDiscord.received("MESSAGE_CREATE", """{"id":"32","channel_id":"9","guild_id":"22","author":{"id":"5"},"webhook_id":"6"}""")
         FakeDiscord.received("MESSAGE_CREATE", """{"id":"33","channel_id":"9","guild_id":"22","author":{"id":"7"},"webhook_id":null}""")
@@ -130,6 +138,7 @@ class MembersTest {
     fun `asks the gateway Discord opens for the members views wait for, a server at a time`() {
         val opening = FakeDiscord.phoenixCall(WebSocket.SendText, WebSocket.SendText(3, """{"op":2,"d":{}}""".toByteArray()))
         val closing = FakeDiscord.phoenixCall(WebSocket.Close, WebSocket.Close(3, 1000))
+        val shareOpening = FakeDiscord.phoenixCall(WebSocket.SendText, WebSocket.SendText(9, """{"op":2,"d":{}}""".toByteArray()))
         val chunk = FakeDiscord.gatewayFrame("""{"t":"GUILD_MEMBERS_CHUNK","s":1,"op":0,"d":{"guild_id":"47","members":[{"user":{"id":"8"},"roles":[]}]}}""")
         val calls = LinkedBlockingQueue<ByteArray>()
         Phoenix.connect(enqueue = { }, call = { calls += it })
@@ -140,6 +149,7 @@ class MembersTest {
         // Past the second a request waits for more members, so the first try finds no connection.
         Thread.sleep(1500)
         Host.invoke(opening)
+        onShareThread { Host.invoke(shareOpening) }
         val sent = generateSequence { calls.poll(3, TimeUnit.SECONDS) }.mapNotNull(OwnCalls::sendText).take(2).toList()
         Host.invoke(closing)
         assertEquals(listOf(3, 3), sent.map { it.id })
