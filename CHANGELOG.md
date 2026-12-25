@@ -1,3 +1,9 @@
+## [1.1.1-dev.2](https://github.com/rlauuzo/bliola-patches/compare/v1.1.1-dev.1...v1.1.1-dev.2) (2026-12-25)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Show names and badges sooner after a restart ([#85](https://github.com/rlauuzo/bliola-patches/issues/85)) ([6f69511](https://github.com/rlauuzo/bliola-patches/commit/6f69511720c796881b98f8b979deeade8393fbde))
+
 ## [1.1.1-dev.1](https://github.com/rlauuzo/bliola-patches/compare/v1.1.0...v1.1.1-dev.1) (2026-12-25)
 
 ### 🐛 Bug Fixes
