@@ -25,14 +25,13 @@ import app.reseam.discord.phoenix.ui.uri
 import app.reseam.discord.phoenix.ui.view
 import app.reseam.discord.phoenix.wire
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
 
 private const val MARK_AS_READ = "mark-as-read"
 private const val MARK_ALL = "bliola.mark-all-servers-read"
 private const val MARK_ALL_LABEL = "Mark All Servers As Read"
 
-// Each Mark As Read may send Discord its own ack, so a long rail is acked at a steady pace, not in one burst.
-private const val ACK_SPACING_MS = 500L
+// How long Discord gets to draw the rows it had left out.
+private const val DRAW_MS = 500L
 
 // The menu a long press on a server in the rail opens. Discord may leave out its Mark As Read, or show it disabled,
 // for a server with nothing unread, but always shows More Options, its last row.
@@ -40,15 +39,14 @@ private val RAIL = view { kind("list"); contains(view { offers(MARK_AS_READ) }) 
 private val RAIL_MENU = view { kind("popover"); contains(icon("ic_mana_settings")); contains(view { accessibilityIdStartingWith("menu-row") }) }
 internal val RAIL_MORE_OPTIONS = view { matching(ROW); child(icon("ic_mana_settings")); within(RAIL_MENU) }
 
-private val acks by lazy {
+private val passes by lazy {
     Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "bliola-mark-all-read").apply { isDaemon = true } }
 }
 
 // Every server and folder in the rail runs Discord's own Mark As Read, the action its screen reader menu offers.
-// One pass runs at a time, and stops once the switch is off. It looks at the rail anew before each mark, as Discord
-// takes rows away again when the user scrolls.
+// Discord sends what is marked together in shared requests, so marking every row at once is no burst of requests. The
+// pass looks at the rail anew until it finds no new row, as Discord takes rows away again when the user scrolls.
 fun markAllServersRead(switch: Switch) = switch.gated {
-    val marking = AtomicBoolean()
     Views.clone(RAIL_MORE_OPTIONS) { row ->
         edit(row) {
             accessibilityId = MARK_ALL
@@ -61,23 +59,15 @@ fun markAllServersRead(switch: Switch) = switch.gated {
     // More Options is no longer the last row.
     Views.edit(RAIL_MORE_OPTIONS) { previous?.let { innerRow(it) } }
     Views.on(view { accessibilityId(MARK_ALL) }, "press") { _, _ ->
-        if (marking.compareAndSet(false, true)) {
-            // Submitted, not executed, so a throw ends in the pass's future instead of ending the app.
-            acks.submit {
-                try {
-                    val marked = mutableSetOf<Any>()
-                    while (true) {
-                        drawWholeRail()
-                        Thread.sleep(ACK_SPACING_MS)
-                        if (!switch.enabled) break
-                        val item = Views.all(view { offers(MARK_AS_READ); within(RAIL) })
-                            .firstOrNull { marked.add(it.accessibilityId ?: it.id) } ?: break
-                        Views.perform(item, MARK_AS_READ)
-                    }
-                } finally {
-                    marking.set(false)
-                }
-            }
+        // Submitted, not executed, so a throw ends in the pass's future instead of ending the app.
+        passes.submit {
+            val marked = mutableSetOf<Any>()
+            do {
+                drawWholeRail()
+                Thread.sleep(DRAW_MS)
+                val items = Views.all(view { offers(MARK_AS_READ); within(RAIL) }).filter { marked.add(it.accessibilityId ?: it.id) }
+                items.forEach { Views.perform(it, MARK_AS_READ) }
+            } while (items.isNotEmpty())
         }
         Views.all(RAIL_MENU).forEach { Views.send(it, "dismiss") }
         false

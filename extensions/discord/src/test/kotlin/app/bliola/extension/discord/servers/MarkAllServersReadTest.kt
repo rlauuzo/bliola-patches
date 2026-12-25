@@ -23,7 +23,6 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import org.junit.BeforeClass
 
 class MarkAllServersReadTest {
@@ -54,20 +53,14 @@ class MarkAllServersReadTest {
 
     private fun markAll() = menuRows().single { it.accessibilityId == "bliola.mark-all-servers-read" }
 
-    private fun events(name: String) = frames.flatMap { ViewBatch.eventNodes(it, name) }
-
-    // A pass may send Discord a Mark As Read meanwhile, so the press is found among the frames by its event.
-    private fun press(target: View) {
-        Views.send(target, "press", WireValue.Record())
-        Views.dispatch(frames.last { ViewBatch.eventNodes(it, "press").isNotEmpty() })
+    /** Presses Mark All and waits for its pass to end, so it marks nothing in the next test. */
+    private fun markAllRead(rounds: Int) {
+        Views.send(markAll(), "press", WireValue.Record())
+        Views.dispatch(frames.last())
+        Thread.sleep(rounds * DRAW_MS + 400)
     }
 
-    private fun marked() = events("accessibilityAction").size
-
-    private fun awaitMarked(count: Int) {
-        val until = System.nanoTime() + 5_000_000_000L
-        while (marked() < count && System.nanoTime() < until) Thread.sleep(10)
-    }
+    private fun marked() = frames.flatMap { ViewBatch.eventNodes(it, "accessibilityAction") }
 
     @BeforeTest
     fun connect() {
@@ -100,55 +93,42 @@ class MarkAllServersReadTest {
         assertEquals(listOf(wire(0.0), wire(0.0), wire(12.0)), listOf(all.props["borderWidth"], all.props["radiusTopLeft"], all.props["radiusBottomLeft"]))
     }
 
-    // Each pass acks every server, so a second pass while one runs would send Discord each ack twice.
+    // Discord shares requests only between rows marked together, so a round marks every row it finds.
     @Test
-    fun `marks each server once however often Mark All is pressed during a pass`() {
-        rail(2, moreOptions)
-        press(markAll())
-        press(markAll())
-        awaitMarked(2)
-        Thread.sleep(SPACING_MS + 200)
-        assertEquals(2, marked())
+    fun `marks every drawn row in one round`() {
+        rail(3, moreOptions)
+        markAllRead(rounds = 2)
+        val sent = frames.flatMap { frame -> listOf("range", "accessibilityAction").filter { ViewBatch.eventNodes(frame, it).isNotEmpty() } }
+        assertEquals(listOf("range") + List(3) { "accessibilityAction" } + "range", sent)
     }
 
     // Discord draws every row once the visible range says so, for the range's own epoch, and drops rows as the user scrolls.
     @Test
     fun `marks the servers that Discord did not draw, also when the user scrolls during a pass`() {
         val marked = CopyOnWriteArrayList<String?>()
+        val draws = ArrayDeque(listOf(3, 4))
         rail(2, moreOptions, count = 4)
         Views.connect { frame ->
             frames += frame
             val whole = record("start" to wire(0), "end" to wire(4), "epoch" to wire(EPOCH), "scrolling" to wire(false))
-            if (whole in ViewBatch.eventValues(frame, "range")) rail(4, count = 4)
+            if (whole in ViewBatch.eventValues(frame, "range")) rail(draws.removeFirstOrNull() ?: 4, count = 4)
             ViewBatch.eventNodes(frame, "accessibilityAction").forEach { node ->
                 marked += Views.all(view { kind("view") }).single { it.id == node }.accessibilityId
-                rail(2, count = 4)
             }
         }
-        press(markAll())
-        Thread.sleep(5 * SPACING_MS + 500)
-        assertEquals((1..4).map { "navigation.server:$it" }, marked.sortedBy { it })
+        markAllRead(rounds = 3)
+        assertEquals((1..4).map { "navigation.server:$it" }, marked.toList())
     }
 
     @Test
     fun `marks the folders of a rail that shows no server of its own`() {
         rail(2, moreOptions, folders = true)
-        press(markAll())
-        awaitMarked(2)
-        assertEquals(2, marked())
-    }
-
-    @Test
-    fun `stops marking once the switch is off`() {
-        rail(3, moreOptions)
-        press(markAll())
-        board.set(switch, false)
-        Thread.sleep(2 * SPACING_MS + 200)
-        assertTrue(marked() <= 1)
+        markAllRead(rounds = 2)
+        assertEquals(2, marked().size)
     }
 
     companion object {
-        private const val SPACING_MS = 500L
+        private const val DRAW_MS = 500L
         private const val EPOCH = 3
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private lateinit var switch: Switch
