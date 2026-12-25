@@ -114,7 +114,8 @@ class RoleMarksTest {
     // are made before the calls are collected, since making one connects the fake's own collector.
     @Test
     fun `asks for a mentioned member not seen yet and colors their nickname`() {
-        val opening = FakeDiscord.phoenixCall(WebSocket.SendText, WebSocket.SendText(3, """{"op":2,"d":{}}""".toByteArray()))
+        val opening = FakeDiscord.phoenixCall(WebSocket.SendText, WebSocket.SendText(3, """{"op":6,"d":{}}""".toByteArray()))
+        val login = FakeDiscord.gatewayFrame("""{"t":"RESUMED","s":1,"op":0,"d":{}}""")
         val closing = FakeDiscord.phoenixCall(WebSocket.Close, WebSocket.Close(3, 1000))
         FakeDiscord.received(
             "MESSAGE_CREATE",
@@ -126,6 +127,7 @@ class RoleMarksTest {
         val calls = LinkedBlockingQueue<ByteArray>()
         Phoenix.connect(enqueue = { }, call = { calls += it })
         Host.invoke(opening)
+        FakeDiscord.deliver(login)
         val asked = calls.poll(3, TimeUnit.SECONDS)?.let(OwnCalls::sendText)
         Host.invoke(closing)
         assertEquals("""["8"]""", asked?.let { JSONObject(it.payload.decodeToString()).getJSONObject("d").getJSONArray("user_ids").toString() })

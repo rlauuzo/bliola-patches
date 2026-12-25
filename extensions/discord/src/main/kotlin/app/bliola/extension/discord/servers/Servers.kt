@@ -30,8 +30,9 @@ private const val MARK_AS_READ = "mark-as-read"
 private const val MARK_ALL = "bliola.mark-all-servers-read"
 private const val MARK_ALL_LABEL = "Mark All Servers As Read"
 
-// How long Discord gets to draw the rows it had left out.
-private const val DRAW_MS = 500L
+// Discord mostly draws the rows it had left out within one round, but may take longer on a busy phone.
+private const val ROUND_MS = 100L
+private const val EMPTY_ROUNDS = 5
 
 // The menu a long press on a server in the rail opens. Discord may leave out its Mark As Read, or show it disabled,
 // for a server with nothing unread, but always shows More Options, its last row.
@@ -45,7 +46,8 @@ private val passes by lazy {
 
 // Every server and folder in the rail runs Discord's own Mark As Read, the action its screen reader menu offers.
 // Discord sends what is marked together in shared requests, so marking every row at once is no burst of requests. The
-// pass looks at the rail anew until it finds no new row, as Discord takes rows away again when the user scrolls.
+// pass looks at the rail anew until [EMPTY_ROUNDS] in a row find no new row, as Discord takes rows away again when the
+// user scrolls.
 fun markAllServersRead(switch: Switch) = switch.gated {
     Views.clone(RAIL_MORE_OPTIONS) { row ->
         edit(row) {
@@ -62,12 +64,14 @@ fun markAllServersRead(switch: Switch) = switch.gated {
         // Submitted, not executed, so a throw ends in the pass's future instead of ending the app.
         passes.submit {
             val marked = mutableSetOf<Any>()
-            do {
+            var empty = 0
+            while (empty < EMPTY_ROUNDS) {
                 drawWholeRail()
-                Thread.sleep(DRAW_MS)
+                Thread.sleep(ROUND_MS)
                 val items = Views.all(view { offers(MARK_AS_READ); within(RAIL) }).filter { marked.add(it.accessibilityId ?: it.id) }
                 items.forEach { Views.perform(it, MARK_AS_READ) }
-            } while (items.isNotEmpty())
+                if (items.isEmpty()) empty++ else empty = 0
+            }
         }
         Views.all(RAIL_MENU).forEach { Views.send(it, "dismiss") }
         false
