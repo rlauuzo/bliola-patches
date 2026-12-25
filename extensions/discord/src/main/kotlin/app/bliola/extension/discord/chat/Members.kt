@@ -19,6 +19,7 @@ import app.reseam.discord.phoenix.gateway.GuildUpdate
 import app.reseam.discord.phoenix.gateway.PassiveUpdateV2
 import app.reseam.discord.phoenix.gateway.Ready
 import app.reseam.discord.phoenix.gateway.ReadySupplemental
+import app.reseam.discord.phoenix.gateway.Resumed
 import app.reseam.discord.phoenix.gateway.VoiceStateUpdate
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.WebSocket
@@ -34,7 +35,13 @@ import org.json.JSONObject
 private const val MAX_MEMBERS = 5000
 private const val MAX_MESSAGES = 1000
 private const val REFETCH_NS = 30_000_000_000L
-private const val GATHER_MS = 1000L
+
+// How long a request for members waits for others to join it, and for Discord's own request, which the gateway answers
+// in about 200 ms.
+private const val GATHER_NS = 300_000_000L
+
+// The gateway closes a connection that sends more than 120 messages a minute.
+private const val ASK_SPACING_NS = 1_000_000_000L
 
 // Discord's gateway takes up to 100 users in a request for members.
 private const val MAX_REQUESTED = 100
@@ -72,16 +79,19 @@ internal object Members {
     private val following = AtomicBoolean()
     private val worker = Executors.newSingleThreadScheduledExecutor { task -> Thread(task, "bliola-members").apply { isDaemon = true } }
 
-    // Both guarded by [wanted]. [askedAt] holds only requests on the open connection.
+    // All guarded by [wanted]. [askedAt] and [lastAsk] hold only requests on the open connection.
     private val wanted = LinkedHashSet<Pair<String, String>>()
     private val askedAt = latest<Pair<String, String>, Long>(MAX_MEMBERS)
+    private var lastAsk: Long? = null
 
     @Volatile
     private var session = Session()
 
-    // The WebSocket id of Discord's gateway connection, null while none is open.
     @Volatile
-    private var gateway: Int? = null
+    private var openedSocketId: Int? = null
+
+    @Volatile
+    private var loggedInSocketId: Int? = null
 
     /** [server]'s roles and [user]'s membership of it. */
     fun inServer(server: String, user: String): Pair<ServerRoles, Member>? {
@@ -109,17 +119,13 @@ internal object Members {
                 val opening = send.payload.decodeToString(endIndex = minOf(send.payload.size, GATEWAY_OPENINGS[0].length))
                 // The share page's connection closes with that page.
                 if (opening in GATEWAY_OPENINGS && !onSharePage.get()) {
-                    gateway = send.id
-                    // Requests sent on the previous connection may have gone unanswered.
-                    synchronized(wanted) {
-                        askedAt.clear()
-                        if (wanted.isNotEmpty()) askSoon()
-                    }
+                    loggedInSocketId = null
+                    openedSocketId = send.id
                 }
                 true
             }
             Host.on(WebSocket.Close) { close ->
-                if (close.id == gateway) gateway = null
+                if (close.id == loggedInSocketId) loggedInSocketId = null
                 true
             }
             Gateway.on(Ready) { ready ->
@@ -127,9 +133,14 @@ internal object Members {
                 // A new session may be another account's, and the servers' roles may have changed meanwhile.
                 members.clear()
                 synchronized(wanted) { wanted.clear() }
+                loggedIn()
                 session = Session()
                 GuildData.clear()
                 mergedMembers(ready.json)
+                true
+            }
+            Gateway.on(Resumed) {
+                if (!onSharePage.get()) loggedIn()
                 true
             }
             Gateway.on(ReadySupplemental) { mergedMembers(it.json); true }
@@ -200,17 +211,31 @@ internal object Members {
     }
 
     private fun askSoon() {
-        worker.schedule(::ask, GATHER_MS, TimeUnit.MILLISECONDS)
+        val spacingLeft = lastAsk?.let { it + ASK_SPACING_NS - System.nanoTime() } ?: 0
+        worker.schedule(::ask, maxOf(GATHER_NS, spacingLeft), TimeUnit.NANOSECONDS)
     }
 
-    // Without a connection the members stay wanted until one opens. A member not found is asked for again after a while,
+    private fun loggedIn() {
+        loggedInSocketId = openedSocketId
+        synchronized(wanted) {
+            // Requests sent on the previous connection may have gone unanswered.
+            askedAt.clear()
+            lastAsk = null
+            if (wanted.isNotEmpty()) askSoon()
+        }
+    }
+
+    // Without a connection the members stay wanted until one logs in. A member not found is asked for again after a while,
     // not at every draw.
     private fun ask() {
-        val gateway = gateway ?: return
+        val socketId = loggedInSocketId ?: return
         val now = System.nanoTime()
         val asked = synchronized(wanted) {
             wanted.filter { key -> memberOf(key.first, key.second) == null && askedAt[key].let { it == null || now - it > REFETCH_NS } }
-                .onEach { askedAt[it] = now }
+                .onEach {
+                    askedAt[it] = now
+                    lastAsk = now
+                }
                 .also { wanted.clear() }
         }
         asked.groupBy({ it.first }, { it.second }).forEach { (server, users) ->
@@ -219,7 +244,7 @@ internal object Members {
                     "d",
                     JSONObject().put("guild_id", JSONArray().put(server)).put("user_ids", JSONArray(ids)).put("presences", false)
                 )
-                Host.call(WebSocket.SendText, WebSocket.SendText(gateway, request.toString().toByteArray()))
+                Host.call(WebSocket.SendText, WebSocket.SendText(socketId, request.toString().toByteArray()))
             }
         }
     }

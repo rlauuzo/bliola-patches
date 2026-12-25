@@ -12,6 +12,7 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import org.json.JSONObject
 import org.junit.BeforeClass
@@ -136,9 +137,10 @@ class MembersTest {
     // collected, since making one connects the fake's own collector.
     @Test
     fun `asks the gateway Discord opens for the members views wait for, a server at a time`() {
-        val opening = FakeDiscord.phoenixCall(WebSocket.SendText, WebSocket.SendText(3, """{"op":2,"d":{}}""".toByteArray()))
+        val opening = FakeDiscord.phoenixCall(WebSocket.SendText, WebSocket.SendText(3, """{"op":6,"d":{}}""".toByteArray()))
         val closing = FakeDiscord.phoenixCall(WebSocket.Close, WebSocket.Close(3, 1000))
         val shareOpening = FakeDiscord.phoenixCall(WebSocket.SendText, WebSocket.SendText(9, """{"op":2,"d":{}}""".toByteArray()))
+        val login = FakeDiscord.gatewayFrame("""{"t":"RESUMED","s":1,"op":0,"d":{}}""")
         val chunk = FakeDiscord.gatewayFrame("""{"t":"GUILD_MEMBERS_CHUNK","s":1,"op":0,"d":{"guild_id":"47","members":[{"user":{"id":"8"},"roles":[]}]}}""")
         val calls = LinkedBlockingQueue<ByteArray>()
         Phoenix.connect(enqueue = { }, call = { calls += it })
@@ -146,9 +148,10 @@ class MembersTest {
         Members.inServer("47", "8")
         Members.inServer("48", "7")
         FakeDiscord.deliver(chunk)
-        // Past the second a request waits for more members, so the first try finds no connection.
+        // Past the longest wait before a request, so the first try finds no connection.
         Thread.sleep(1500)
         Host.invoke(opening)
+        FakeDiscord.deliver(login)
         onShareThread { Host.invoke(shareOpening) }
         val sent = generateSequence { calls.poll(3, TimeUnit.SECONDS) }.mapNotNull(OwnCalls::sendText).take(2).toList()
         Host.invoke(closing)
@@ -159,6 +162,31 @@ class MembersTest {
             listOf("[\"47\"] [\"7\"] false", "[\"48\"] [\"7\"] false"),
             requests.map { it.getJSONObject("d").run { "${getJSONArray("guild_id")} ${getJSONArray("user_ids")} ${getBoolean("presences")}" } }
         )
+    }
+
+    // Discord's gateway may close a connection that asks before its login, or too often.
+    @Test
+    fun `asks once the gateway has logged in, then a second apart`() {
+        val opening = FakeDiscord.phoenixCall(WebSocket.SendText, WebSocket.SendText(3, """{"op":6,"d":{}}""".toByteArray()))
+        val closing = FakeDiscord.phoenixCall(WebSocket.Close, WebSocket.Close(3, 1000))
+        val ready = FakeDiscord.gatewayFrame("""{"t":"READY","s":1,"op":0,"d":{}}""")
+        val resumed = FakeDiscord.gatewayFrame("""{"t":"RESUMED","s":1,"op":0,"d":{}}""")
+        val requests = LinkedBlockingQueue<WebSocket.SendText>()
+        Phoenix.connect(enqueue = { }, call = { call -> OwnCalls.sendText(call)?.let { requests += it } })
+        fun soon() = requests.poll(700, TimeUnit.MILLISECONDS)
+        // Forgets what other tests wanted.
+        FakeDiscord.deliver(ready)
+
+        Host.invoke(opening)
+        Members.inServer("51", "1")
+        assertNull(soon())
+        FakeDiscord.deliver(resumed)
+        assertNotNull(soon())
+
+        Members.inServer("51", "2")
+        assertNull(soon())
+        assertNotNull(requests.poll(2, TimeUnit.SECONDS))
+        Host.invoke(closing)
     }
 
     companion object {

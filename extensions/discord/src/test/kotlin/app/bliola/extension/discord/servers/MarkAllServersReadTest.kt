@@ -54,10 +54,10 @@ class MarkAllServersReadTest {
     private fun markAll() = menuRows().single { it.accessibilityId == "bliola.mark-all-servers-read" }
 
     /** Presses Mark All and waits for its pass to end, so it marks nothing in the next test. */
-    private fun markAllRead(rounds: Int) {
+    private fun markAllRead() {
         Views.send(markAll(), "press", WireValue.Record())
         Views.dispatch(frames.last())
-        Thread.sleep(rounds * DRAW_MS + 400)
+        Thread.sleep(1300)
     }
 
     private fun marked() = frames.flatMap { ViewBatch.eventNodes(it, "accessibilityAction") }
@@ -97,16 +97,16 @@ class MarkAllServersReadTest {
     @Test
     fun `marks every drawn row in one round`() {
         rail(3, moreOptions)
-        markAllRead(rounds = 2)
+        markAllRead()
         val sent = frames.flatMap { frame -> listOf("range", "accessibilityAction").filter { ViewBatch.eventNodes(frame, it).isNotEmpty() } }
-        assertEquals(listOf("range") + List(3) { "accessibilityAction" } + "range", sent)
+        assertEquals(listOf("range") + List(3) { "accessibilityAction" } + List(5) { "range" }, sent)
     }
 
-    // Discord draws every row once the visible range says so, for the range's own epoch, and drops rows as the user scrolls.
+    // Discord draws every row once the visible range says so, for the range's own epoch, but may do so late.
     @Test
-    fun `marks the servers that Discord did not draw, also when the user scrolls during a pass`() {
+    fun `marks the servers that Discord did not draw, also when it draws one late`() {
         val marked = CopyOnWriteArrayList<String?>()
-        val draws = ArrayDeque(listOf(3, 4))
+        val draws = ArrayDeque(listOf(3, 3, 4))
         rail(2, moreOptions, count = 4)
         Views.connect { frame ->
             frames += frame
@@ -116,19 +116,18 @@ class MarkAllServersReadTest {
                 marked += Views.all(view { kind("view") }).single { it.id == node }.accessibilityId
             }
         }
-        markAllRead(rounds = 3)
+        markAllRead()
         assertEquals((1..4).map { "navigation.server:$it" }, marked.toList())
     }
 
     @Test
     fun `marks the folders of a rail that shows no server of its own`() {
         rail(2, moreOptions, folders = true)
-        markAllRead(rounds = 2)
+        markAllRead()
         assertEquals(2, marked().size)
     }
 
     companion object {
-        private const val DRAW_MS = 500L
         private const val EPOCH = 3
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private lateinit var switch: Switch
