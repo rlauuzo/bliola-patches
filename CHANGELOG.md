@@ -1,3 +1,9 @@
+## [1.1.1-dev.1](https://github.com/rlauuzo/bliola-patches/compare/v1.1.0...v1.1.1-dev.1) (2026-12-25)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Mark all servers read at once ([#83](https://github.com/rlauuzo/bliola-patches/issues/83)) ([efb8382](https://github.com/rlauuzo/bliola-patches/commit/efb8382f93b25cd82dae3d97e29be9c8e7cc30a5))
+
 ## [1.1.0](https://github.com/rlauuzo/bliola-patches/compare/v1.0.0...v1.1.0) (2026-12-23)
 
 ### ✨ New Features
