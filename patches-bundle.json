@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-25T07:25:58",
-  "description": "## [1.1.1-dev.1](https://github.com/rlauuzo/bliola-patches/compare/v1.1.0...v1.1.1-dev.1) (2026-12-25)\n\n### 🐛 Bug Fixes\n\n* **Discord:** Mark all servers read at once ([#83](https://github.com/rlauuzo/bliola-patches/issues/83)) ([efb8382](https://github.com/rlauuzo/bliola-patches/commit/efb8382f93b25cd82dae3d97e29be9c8e7cc30a5))",
-  "download_url": "https://github.com/rlauuzo/bliola-patches/releases/download/v1.1.1-dev.1/patches-1.1.1-dev.1.mpp",
+  "created_at": "2026-12-25T08:02:02",
+  "description": "## [1.1.1-dev.2](https://github.com/rlauuzo/bliola-patches/compare/v1.1.1-dev.1...v1.1.1-dev.2) (2026-12-25)\n\n### 🐛 Bug Fixes\n\n* **Discord:** Show names and badges sooner after a restart ([#85](https://github.com/rlauuzo/bliola-patches/issues/85)) ([6f69511](https://github.com/rlauuzo/bliola-patches/commit/6f69511720c796881b98f8b979deeade8393fbde))",
+  "download_url": "https://github.com/rlauuzo/bliola-patches/releases/download/v1.1.1-dev.2/patches-1.1.1-dev.2.mpp",
   "signature_download_url": "",
-  "version": "1.1.1-dev.1",
+  "version": "1.1.1-dev.2",
   "public_key": "gXgwkePcwOVurhy/z987U+zBn+j6S40me1IBTbi9sOI="
 }
