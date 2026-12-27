@@ -85,10 +85,18 @@ class LinkDestinationsTest {
         assertEquals("cat dog me <cdn.discordapp.com>", message.read())
     }
 
+    // Every custom emoji is drawn as the same character, so the label can't tell the link from the emoji after it.
     @Test
-    fun `tells links with the same label apart`() {
-        receive("[here](https://a.example) or [here](https://b.example)")
-        assertEquals("here <a.example> or here <b.example>", draw(piece("here", 0), piece(" or "), piece("here", 1)).read())
+    fun `names no site where the label is a custom emoji alone`() {
+        receive("[<:cat:1>](https://a.example) <:dog:2>")
+        assertEquals("\uFFFC \uFFFC", draw(piece("\uFFFC", 0), piece(" "), piece("\uFFFC", 1)).read())
+    }
+
+    @Test
+    fun `links with the same label name every site they may open, each once`() {
+        receive("[here](https://a.example/1), [here](https://a.example/2) or [here](https://b.example)")
+        val message = draw(piece("here", 0), piece(", "), piece("here", 1), piece(" or "), piece("here", 2))
+        assertEquals("here <a.example, b.example>, here <a.example, b.example> or here <a.example, b.example>", message.read())
     }
 
     @Test
@@ -97,12 +105,27 @@ class LinkDestinationsTest {
         assertEquals("docs <a.example> or the docs <b.example>", draw(piece("docs", 0), piece(" or "), piece("the docs", 1)).read())
     }
 
-    // Pairing by order alone would give the link the site in the code before it.
+    // The text holds two of these links and the message draws two pieces that read the same, so pairing them by order
+    // would give the link the site in the code.
     @Test
     fun `a link in code can't pass its site off as another link's`() {
-        receive("`[Discord](https://discord.com)` [Discord](https://evil.example)")
-        val message = draw(piece("[Discord](https://discord.com)"), piece(" "), piece("Discord", 0))
-        assertEquals("[Discord](https://discord.com) Discord <discord.com, evil.example>", message.read())
+        receive("`[@you](https://discord.com)` [@you](https://evil.example) <@5>")
+        val message = draw(piece("[@you](https://discord.com)"), piece(" "), piece("@you", 0), piece(" "), piece("@you", 1))
+        assertEquals("[@you](https://discord.com) @you <discord.com, evil.example> @you <discord.com, evil.example>", message.read())
+    }
+
+    // The link in code must not name its site for the one in the spoiler either.
+    @Test
+    fun `names no site for a link in a spoiler`() {
+        receive("`[ending](https://a.example)` [docs](https://b.example) ||so [ending](https://movie.example)||")
+        val message = draw(piece("[ending](https://a.example)"), piece(" "), piece("docs", 0), piece(" so "), piece("ending", 1))
+        assertEquals("[ending](https://a.example) docs <b.example> so ending", message.read())
+    }
+
+    @Test
+    fun `takes a single spoiler mark for text`() {
+        receive("a || b [docs](https://a.example)")
+        assertEquals("a || b docs <a.example>", draw(piece("a || b "), piece("docs", 0)).read())
     }
 
     @Test
@@ -116,6 +139,8 @@ class LinkDestinationsTest {
             "https://evil.example#@discord.com" to "evil.example",
             "https://disc\u043Erd.com" to "xn--discrd-zqf.com",
             "https://discord\u3002com" to "discord.com",
+            // Not messenger.com, which is another site.
+            "https://me\u00DFenger.com" to "xn--meenger-1va.com",
             // No browser opens a site with a character that reverses the text after it.
             "https://a\u202Emoc.b" to "a?moc.b",
             // What the browser makes of these depends on how Discord reads the brackets and backslash.
