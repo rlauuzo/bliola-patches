@@ -315,7 +315,7 @@ class PremiumTest {
     }
 
     @Test
-    fun `puts the link of a locked emoji at the cursor and shrinks the picker when Discord offers Nitro`() {
+    fun `puts the link of a locked emoji and a space at the cursor and shrinks the picker when Discord offers Nitro`() {
         val picker = Picker()
         picker.send("composer", "selectionChange", record("start" to wire(5), "end" to wire(2)))
         picker.press("expression.emoji:custom:12")
@@ -323,7 +323,7 @@ class PremiumTest {
 
         picker.offerNitro()
         val link = "[blob](https://cdn.discordapp.com/emojis/12.webp?size=48&name=blob&animated=true)"
-        assertEquals(listOf<WireValue>(record("text" to wire(link), "start" to wire(5), "end" to wire(2))), picker.pasted())
+        assertEquals(listOf<WireValue>(record("text" to wire("$link "), "start" to wire(5), "end" to wire(2))), picker.pasted())
         assertEquals(1, picker.offersClosed())
 
         picker.showMessage(link)
@@ -420,7 +420,7 @@ class PremiumTest {
         picker.press("expression.emoji:custom:12")
         picker.offerNitro()
         val link = "[blob](https://cdn.discordapp.com/emojis/12.webp?size=48&name=blob&animated=true)"
-        assertEquals(listOf<WireValue>(record("text" to wire(link))), picker.pasted())
+        assertEquals(listOf<WireValue>(record("text" to wire("$link "))), picker.pasted())
     }
 
     @Test

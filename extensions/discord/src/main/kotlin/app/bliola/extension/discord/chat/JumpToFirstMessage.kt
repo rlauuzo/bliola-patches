@@ -5,11 +5,14 @@
 
 package app.bliola.extension.discord.chat
 
+import android.util.Log
 import app.bliola.extension.discord.layout.icon
 import app.bliola.extension.discord.layout.iconUri
 import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.event.Link
+import app.reseam.discord.phoenix.rest.GetChannel
+import app.reseam.discord.phoenix.rest.Rest
 import app.reseam.discord.phoenix.ui.ViewProps.FloatOrString
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.absolute
@@ -32,7 +35,6 @@ private val NAV_BUTTON = view { on("press"); within(JUMP_TO_PRESENT) }
 // Above Discord's Jump To Present, in the same slot, a copy that opens the channel's link to its own id. The id is
 // older than every message in the channel, so Discord's own link handling loads the first messages.
 fun jumpToFirstMessage(switch: Switch) {
-    OpenServer.follow()
     ChatChannel.follow()
     switch.gated {
         // The slot overlays the chat through a negative top margin, so growing it upward takes no room.
@@ -55,10 +57,20 @@ fun jumpToFirstMessage(switch: Switch) {
             edit(IMAGE) { uri = iconUri("ic_mana_arrow_large_up") }
         }
         Views.on(view { accessibilityId(FIRST_MESSAGE) }, "press") { button, _ ->
-            ChatChannel.of(button)?.let { channel ->
-                Host.send(Link(url = "https://discord.com/channels/${OpenServer.id ?: "@me"}/$channel/$channel", isColdStart = false))
-            }
+            ChatChannel.of(button)?.let(::openFirstMessage)
             false
+        }
+    }
+}
+
+// Asks Discord for the channel's server, since the server rail may show another one than the chat's.
+private fun openFirstMessage(channel: String) {
+    Rest.get(GetChannel, channel).whenComplete { response, error ->
+        if (error != null) {
+            Log.w("Bliola", "cannot look up the server of a channel", error)
+        } else {
+            val server = response.body.json.opt("guild_id") as? String ?: "@me"
+            Host.send(Link(url = "https://discord.com/channels/$server/$channel/$channel", isColdStart = false))
         }
     }
 }

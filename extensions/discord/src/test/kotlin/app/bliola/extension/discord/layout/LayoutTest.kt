@@ -47,7 +47,8 @@ class LayoutTest {
     @Test
     fun `removes link cards and keeps those of emoji and stickers`() {
         val emoji = "https://cdn.discordapp.com/emojis/1.webp"
-        val previews = listOf("link", "article", "image", "video", "gifv").joinToString(",") { """{"type":"$it","url":"https://example.com/$it"}""" }
+        val previews = listOf("link", "article", "image", "video", "gifv", "post_preview", "audio", "components", "tweet")
+            .joinToString(",") { """{"type":"$it","url":"https://example.com/$it"}""" }
 
         val embeds = received(""""embeds":[$previews,{"type":"image","url":"$emoji"}]""").getJSONArray("embeds")
 
@@ -73,6 +74,22 @@ class LayoutTest {
         assertEquals(all, keptEmbeds(""""author":{"id":"12"},"webhook_id":"12","""))
         // An update of a message can leave out its author.
         assertEquals(all, keptEmbeds(""))
+    }
+
+    private fun JSONObject.embedTitles() = getJSONArray("embeds").let { embeds -> (0 until embeds.length()).map { embeds.getJSONObject(it).getString("title") } }
+
+    @Test
+    fun `removes the rich cards of links bots post and keeps the bots' own`() {
+        val embeds = """{"type":"rich","title":"site","provider":{"name":"X"}},{"type":"rich","title":"player","video":{"url":"https://example.com/v"}},{"type":"rich","title":"own"}"""
+        assertEquals(listOf("own"), received(""""author":{"id":"12","bot":true},"embeds":[$embeds]""").embedTitles())
+    }
+
+    // A person may have forwarded a bot's message.
+    @Test
+    fun `removes link cards of a forwarded message and keeps the rich ones that may be a bot's own`() {
+        val embeds = """{"type":"article","title":"news"},{"type":"rich","title":"site","provider":{"name":"X"}},{"type":"rich","title":"own"}"""
+        val message = received(""""author":{"id":"12"},"embeds":[],"message_snapshots":[{"message":{"embeds":[$embeds]}}]""")
+        assertEquals(listOf("own"), message.getJSONArray("message_snapshots").getJSONObject(0).getJSONObject("message").embedTitles())
     }
 
     @Test

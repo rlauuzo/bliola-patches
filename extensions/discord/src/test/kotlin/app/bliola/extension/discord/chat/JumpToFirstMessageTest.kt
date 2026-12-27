@@ -3,6 +3,7 @@
 package app.bliola.extension.discord.chat
 
 import app.bliola.extension.discord.phoenix.FakeDiscord
+import app.bliola.extension.discord.phoenix.OwnCalls
 import app.bliola.extension.discord.phoenix.chatBody
 import app.bliola.extension.discord.phoenix.node
 import app.bliola.extension.discord.phoenix.render
@@ -11,12 +12,16 @@ import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
 import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.WireValue
+import app.reseam.discord.phoenix.host.Host
+import app.reseam.discord.phoenix.host.Networking
+import app.reseam.discord.phoenix.host.event.Http
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.view
 import app.reseam.discord.phoenix.wire
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.json.JSONObject
 import org.junit.BeforeClass
 
 class JumpToFirstMessageTest {
@@ -44,15 +49,21 @@ class JumpToFirstMessageTest {
 
     private fun firstMessageButtons() = Views.all(view { accessibilityId("bliola.first-message") })
 
-    /** The links Discord is asked to open when the button is pressed. */
-    private fun pressFirstMessage(): List<String> {
+    /** The links Discord is asked to open when the button is pressed and it says that the channel is in [server], or in none. */
+    private fun pressFirstMessage(server: String?): List<String> {
         lateinit var frame: ByteArray
         Views.connect { frame = it }
         Views.send(firstMessageButtons().single(), "press", WireValue.Record())
-        val queued = mutableListOf<String>()
-        Phoenix.connect(enqueue = { queued += it.decodeToString() }, call = { })
+        val requests = mutableListOf<Networking.Request>()
+        val queued = mutableListOf<ByteArray>()
+        Phoenix.connect(enqueue = { queued += it }, call = { requests += OwnCalls.request(it) })
         Views.dispatch(frame)
-        return queued.mapNotNull { LINK.find(it)?.value }
+        requests.forEach { request ->
+            val channel = JSONObject().put("id", request.url.substringAfter("/channels/")).putOpt("guild_id", server)
+            Host.send(Http(id = request.id, status = 200, payload = channel.toString().toByteArray()))
+        }
+        queued.toList().forEach(FakeDiscord::deliver)
+        return queued.mapNotNull { LINK.find(it.decodeToString())?.value }
     }
 
     private fun withSwitch(test: () -> Unit) {
@@ -95,32 +106,19 @@ class JumpToFirstMessageTest {
     }
 
     @Test
-    fun `opens the link to the channel's own id in the open server or in direct messages`() = withSwitch {
+    fun `opens the link to the channel's own id in its server or in direct messages, whatever the navigation shows`() = withSwitch {
         openChannel("8", "navigation.server:7" to true)
-        assertEquals(listOf("https://discord.com/channels/7/8/8"), pressFirstMessage())
-        openChannel("9", "navigation.server:7" to false)
-        assertEquals(listOf("https://discord.com/channels/@me/9/9"), pressFirstMessage())
-    }
-
-    @Test
-    fun `opens direct messages' link after the open server's item went away`() = withSwitch {
-        openChannel("8", "navigation.server:7" to true)
-        openChannel("9", "navigation.messages" to true)
-        assertEquals(listOf("https://discord.com/channels/@me/9/9"), pressFirstMessage())
-    }
-
-    @Test
-    fun `opens a direct message while the channel list still shows a server's channel`() = withSwitch {
-        openChannel("9", "navigation.messages" to true, "navigation.channel:8" to true)
-        assertEquals(listOf("https://discord.com/channels/@me/9/9"), pressFirstMessage())
+        assertEquals(listOf("https://discord.com/channels/6/8/8"), pressFirstMessage(server = "6"))
+        openChannel("9", "navigation.server:7" to true, "navigation.channel:8" to true)
+        assertEquals(listOf("https://discord.com/channels/@me/9/9"), pressFirstMessage(server = null))
     }
 
     @Test
     fun `opens the link once the messages of a chat drawn from Discord's cache arrive`() = withSwitch {
         openChannel("12", "navigation.messages" to true, "navigation.channel:8" to true, known = false)
-        assertEquals(emptyList(), pressFirstMessage())
+        assertEquals(emptyList(), pressFirstMessage(server = null))
         FakeDiscord.received("MESSAGE_CREATE", """{"id":"912","channel_id":"12"}""")
-        assertEquals(listOf("https://discord.com/channels/@me/12/12"), pressFirstMessage())
+        assertEquals(listOf("https://discord.com/channels/@me/12/12"), pressFirstMessage(server = null))
     }
 
     companion object {
@@ -135,6 +133,8 @@ class JumpToFirstMessageTest {
             FakeDiscord.install()
             jumpSwitch = board.add("jumpToFirstMessage", "Chat", "Jump to first message", "", default = false, Applies.AT_ONCE)
                 .also(::jumpToFirstMessage)
+            // Rest sends nothing before Discord's own first request.
+            FakeDiscord.request("GET", "https://discord.com/api/v9/users/@me")
         }
     }
 }

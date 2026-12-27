@@ -5,6 +5,8 @@ package app.bliola.extension.discord.chat
 
 import app.reseam.discord.phoenix.Messages
 import app.reseam.discord.phoenix.Phoenix
+import app.reseam.discord.phoenix.rest.ListMessages
+import app.reseam.discord.phoenix.rest.Rest
 import app.reseam.discord.phoenix.ui.KeyedIds
 import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.Views
@@ -48,12 +50,17 @@ internal object ChatChannel {
         if (!following.compareAndSet(false, true)) return
         Phoenix.ungated {
             Messages.edit { message -> (message.json.opt("channel_id") as? String)?.let { channels[message.id] = it } }
+            // Phoenix draws the messages it saved before it asks for the ones around them.
+            Rest.edit(ListMessages) { request -> listOfNotNull(request.before, request.after).forEach { channels.putIfAbsent(it, request.channelId) } }
         }
     }
 
     /** The channel of the chat [view] is in, or null when its messages don't tell, as in an empty chat. */
     fun of(view: View): String? {
         val chat = view.ancestors.firstOrNull { it.accessibilityId == "chat-body" } ?: return null
-        return chat.findAll(MESSAGE_ROW).mapNotNull { row -> ChatRows.carriedId(row)?.let(channels::get) }.distinct().singleOrNull()
+        val messages = chat.findAll(MESSAGE_ROW).mapNotNull(ChatRows::carriedId)
+        val shown = messages.mapNotNull(channels::get).distinct()
+        // A thread opens with the message it was started from, which is in the parent channel and has the thread's id.
+        return shown.singleOrNull() ?: shown.singleOrNull { it in messages }
     }
 }

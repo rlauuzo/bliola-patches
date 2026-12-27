@@ -30,9 +30,10 @@ import org.junit.BeforeClass
 class DraftPreviewTest {
     /**
      * Signs in and opens a chat of [server], or of direct messages when it is null, with [draft] in the message box. The
-     * chat shows [messages], and the channel list still shows a server's channel 8.
+     * chat shows [messages], and the channel list still shows a server's channel 8. With [serverOpen] false, the rail
+     * shows the server without its selection.
      */
-    private fun openChat(draft: String, server: String? = null, messages: List<String> = listOf("50")) {
+    private fun openChat(draft: String, server: String? = null, messages: List<String> = listOf("50"), serverOpen: Boolean = true) {
         FakeDiscord.received("READY", """{"user":{"id":"$USER","username":"me","discriminator":"0"}}""")
         val open = server?.let { "navigation.server:$it" } ?: "navigation.messages"
         val composer = node("input", "accessibilityId" to wire("composer"), "value" to wire(draft))
@@ -40,7 +41,8 @@ class DraftPreviewTest {
         render(
             node(
                 "view",
-                children = listOf(open, "navigation.channel:8").map { node("view", "accessibilityId" to wire(it), "accessibilitySelected" to wire(true)) } +
+                children = listOf(open to serverOpen, "navigation.channel:8" to true)
+                    .map { (id, selected) -> node("view", "accessibilityId" to wire(id), "accessibilitySelected" to wire(selected)) } +
                         chatBody(messages, node("view", children = listOf(composer, send)))
             )
         )
@@ -111,6 +113,9 @@ class DraftPreviewTest {
         assertEquals("7", longPressSend().of("MESSAGE_CREATE").single().getString("guild_id"))
         assertEquals(listOf("7"), sendMessage().of("MESSAGE_DELETE").map { it.getString("guild_id") })
         openChat("hello")
+        assertFalse(longPressSend().of("MESSAGE_CREATE").single().has("guild_id"))
+        openChat("hello", server = "7")
+        openChat("hello", server = "7", serverOpen = false)
         assertFalse(longPressSend().of("MESSAGE_CREATE").single().has("guild_id"))
     }
 
@@ -191,6 +196,29 @@ class DraftPreviewTest {
         assertTrue(longPressSend().isEmpty())
     }
 
+    // A thread has the id of the message it was started from.
+    @Test
+    fun `shows the preview in a thread that opens with a message of its parent channel`() = withSwitch {
+        openChat("hello", messages = listOf("50", "51"))
+        assertEquals("50", longPressSend().of("MESSAGE_CREATE").single().getString("channel_id"))
+    }
+
+    @Test
+    fun `shows the preview in a chat of saved messages once Phoenix asks for the ones around them`() = withSwitch {
+        for ((query, message) in listOf("after" to "80", "before" to "81")) {
+            FakeDiscord.response("$API/channels/8/messages?limit=50&$query=$message", """[{"id":"82","channel_id":"8"}]""")
+            openChat("hello", messages = listOf(message))
+            assertEquals("8", longPressSend().of("MESSAGE_CREATE").single().getString("channel_id"))
+        }
+    }
+
+    @Test
+    fun `keeps a message in the channel Discord said when a thread's request names it`() = withSwitch {
+        FakeDiscord.response("$API/channels/50/messages?before=50", """[{"id":"52","channel_id":"50"}]""")
+        openChat("hello")
+        assertEquals("5", longPressSend().of("MESSAGE_CREATE").single().getString("channel_id"))
+    }
+
     @Test
     fun `leaves the long press to Discord while the switch is off`() {
         openChat("hello")
@@ -218,6 +246,7 @@ class DraftPreviewTest {
                 .also(::draftPreview)
             FakeDiscord.received("MESSAGE_CREATE", """{"id":"50","channel_id":"5"}""")
             FakeDiscord.received("MESSAGE_CREATE", """{"id":"60","channel_id":"6"}""")
+            FakeDiscord.received("MESSAGE_CREATE", """{"id":"51","channel_id":"50"}""")
             Gateway.edit(Ready) { if (renameInReady) it.json.optJSONObject("user")?.put("username", "renamed") }
         }
     }
