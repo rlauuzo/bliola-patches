@@ -81,11 +81,10 @@ class FileNamesTest {
     }
 
     @Test
-    fun `keeps the file type and the spoiler mark, and nothing else of the name`() {
+    fun `keeps a common file type and the spoiler mark, and nothing else of the name`() {
         assertRandom(".tar.gz", randomName("backup.tar.gz"))
         assertRandom(".mp4", randomName("a.b.mp4"))
-        assertRandom("", randomName("notes"))
-        assertRandom("", randomName("v2. Final copy"))
+        for (name in listOf("notes", "v2. Final copy", "Contract John.Smith", "scan 2026.12.27", "John.tar.Smith")) assertRandom("", randomName(name))
         val spoiler = randomName("SPOILER_ending.png")
         assertTrue(spoiler.startsWith("SPOILER_"))
         assertRandom(".png", spoiler.removePrefix("SPOILER_"))

@@ -88,7 +88,7 @@ val privacyPatch = phoenixFeaturePatch(
     features = listOf(
         SwitchedFeature(
             label = "Anonymous file names",
-            description = "Gives files a random name when you send them. The file type stays.",
+            description = "Gives files a random name when you send them. A common file type stays.",
             feature = "privacy/FileNames;->anonymousFileNames",
             default = false,
             applies = Applies.AT_ONCE

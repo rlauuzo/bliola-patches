@@ -17,7 +17,17 @@ internal const val SPOILER = "SPOILER_"
 
 private const val NAME_LENGTH = 8
 private val NAME_CHARACTERS = ('a'..'z') + ('0'..'9')
-private val EXTENSION = Regex("(\\.tar)?\\.[a-z0-9]{1,10}$", RegexOption.IGNORE_CASE)
+private val EXTENSION = Regex("(?:\\.tar)?\\.([a-z0-9]+)$", RegexOption.IGNORE_CASE)
+
+// The end of any other name may say something, as in "John.Smith" or "2026.12.27".
+private val FILE_TYPES = listOf(
+    "jpg jpeg jfif png apng gif webp avif heic heif bmp tif tiff svg ico psd",
+    "mp4 m4v mov webm mkv avi 3gp mpg mpeg mp3 m4a aac ogg oga opus flac wav mid midi",
+    "pdf doc docx xls xlsx ppt pptx odt ods odp rtf epub csv txt md log srt ics vcf ttf otf woff woff2",
+    "zip rar 7z tar gz tgz bz2 xz zst apk apks apkm xapk exe msi dmg iso jar",
+    "json xml yml yaml toml ini cfg conf html css js jsx ts tsx py java kt kts c cc cpp h hpp cs go rs rb php swift lua sh",
+    "bat ps1 sql gradle diff patch"
+).flatMap { it.split(' ') }.toSet()
 
 @Volatile
 private var anonymous: Switch? = null
@@ -51,9 +61,10 @@ internal fun hideFileName(attachment: JSONObject) {
     (attachment.opt("filename") as? String)?.let { attachment.put("filename", randomName(it)) }
 }
 
-/** A random name that keeps what Discord and other apps read from [name]: its spoiler mark and its extension. */
+/** A random name that keeps what Discord and other apps read from [name]: its spoiler mark and a common extension. */
 internal fun randomName(name: String): String {
     val spoiler = if (name.startsWith(SPOILER)) SPOILER else ""
     val random = List(NAME_LENGTH) { NAME_CHARACTERS.random() }.joinToString("")
-    return spoiler + random + EXTENSION.find(name)?.value.orEmpty()
+    val extension = EXTENSION.find(name)?.takeIf { it.groupValues[1].lowercase() in FILE_TYPES }
+    return spoiler + random + extension?.value.orEmpty()
 }
