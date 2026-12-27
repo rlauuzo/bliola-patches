@@ -31,6 +31,8 @@ private const val CHANNELS = 1
 private const val SHOWN = 3
 private const val KEY = 1
 
+private const val RETRY_NS = 30_000_000_000
+
 private val UserSettingsProtoUpdate = GatewayEvent("USER_SETTINGS_PROTO_UPDATE", ::RawObject)
 
 /**
@@ -44,30 +46,41 @@ fun localFavorites() {
     }
 }
 
-internal fun localFavorites(open: (user: String) -> PhoneFavorites) {
+internal fun localFavorites(now: () -> Long = System::nanoTime, open: (user: String) -> PhoneFavorites) {
     var favorites: PhoneFavorites? = null
-    var unasked = false
+    // When to ask for Discord's favorites, or null once asked.
+    var askAt: Long? = null
 
-    // Rest throws until Discord has sent an API request, which may be after Ready.
     fun askDiscord() {
-        val account = favorites?.takeIf { unasked } ?: return
-        val answer = runCatching { Rest.get(GetUserSettingsProto, PRELOADED) }.getOrNull() ?: return
-        unasked = false
-        answer.whenComplete { response, error ->
-            if (error == null) response.body.json.edit("settings", account::received)
-            else Log.w("Bliola", "cannot load Discord's favorite channels", error)
+        val account = favorites?.takeUnless { it.knowsDiscord } ?: return
+        if (now() < (askAt ?: return)) return
+        askAt = null
+        Rest.get(GetUserSettingsProto, PRELOADED).whenComplete { response, error ->
+            if (favorites !== account) return@whenComplete
+            if (error != null) {
+                askAt = now() + RETRY_NS
+                Log.w("Bliola", "cannot load Discord's favorite channels", error)
+                return@whenComplete
+            }
+            response.body.json.edit("settings") { discord ->
+                // Phoenix may lack the phone's favorites, as after a time without this patch. Its next save would then remove them.
+                account.received(discord).also { if (it != discord) Gateway.dispatch(UserSettingsProtoUpdate, settingsUpdate(it)) }
+            }
         }
     }
 
     Gateway.edit(Ready) { ready ->
         val user = ready.json.optJSONObject("user")?.opt("id") as? String ?: return@edit
         val account = favorites?.takeIf { it.user == user } ?: open(user).also { favorites = it }
-        ready.json.edit("user_settings_proto", account::received)
         // Discord leaves the settings out while Phoenix has them saved.
-        unasked = !account.knowsDiscord
-        askDiscord()
+        ready.json.edit("user_settings_proto", account::received)
+        askAt = now()
     }
-    Host.on(Networking.Request) { askDiscord(); true }
+    // Rest sends requests as the account of Discord's last API request, which is another one's just after a switch.
+    Host.on(Networking.Request) { request ->
+        if ("/api/" in request.url) askDiscord()
+        true
+    }
     Gateway.edit(UserSettingsProtoUpdate) { update ->
         val settings = update.json.optJSONObject("settings")
         if (settings?.optString("type") == PRELOADED) {
@@ -84,6 +97,9 @@ internal fun localFavorites(open: (user: String) -> PhoneFavorites) {
         if (request.userSettingsProtoType == PRELOADED) request.body.json.edit("settings") { favorites?.sent(it) ?: it }
     }
 }
+
+private fun settingsUpdate(settings: String) =
+    RawObject(JSONObject().put("settings", JSONObject().put("type", PRELOADED.toInt()).put("proto", settings)).put("partial", false))
 
 // Settings that can't be read stay as they are, since a throw would undo the other features' edits.
 private fun JSONObject.edit(name: String, edit: (String) -> String) {
@@ -142,10 +158,8 @@ internal class PhoneFavorites(val user: String, saved: Set<String>, private val 
         val favorites = all.favorites()
         val channels = favorites.channels()
         val before = onPhone
-        onDiscord?.let { discord ->
-            onDiscord = discord intersect channels.keys
-            onPhone = channels - discord
-        }
+        // What Discord has changes only with its answer, since the save may fail.
+        onDiscord?.let { onPhone = channels - it }
         if (before.isEmpty() && onPhone.isEmpty()) return settings
         val synced = favorites.filterNot { it.number == CHANNELS && it.key in onPhone }
         return all.withFavorites(if (synced.any { it.number == CHANNELS }) synced else synced.filterNot { it.number == SHOWN && it.value.isNotEmpty() })

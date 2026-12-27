@@ -10,7 +10,6 @@ import app.bliola.extension.discord.settings.SwitchBoard
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.Networking
 import app.reseam.discord.phoenix.host.event.Http
-import app.reseam.discord.phoenix.rest.Rest
 import java.util.Base64
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -51,8 +50,11 @@ class LocalFavoritesTest {
     fun `sends Discord the changes to its own favorites`() {
         val account = account(listOf(channel(3)), discord = listOf(channel(1), channel(2)))
         assertEquals(settings(channel(2, place = 5)), account.sent(settings(channel(2, place = 5), channel(3))))
-        // Channel 1 is gone from Discord, so it is a new favorite when it comes back.
-        assertEquals(settings(channel(2)), account.sent(settings(channel(1), channel(2), channel(3))))
+        // Without an answer, the save may have failed, and Discord still has channel 1.
+        assertEquals(settings(channel(1), channel(2)), account.sent(settings(channel(1), channel(2), channel(3))))
+
+        account.received(settings(channel(2)))
+        assertEquals(settings(channel(2)), account.sent(settings(channel(1), channel(2), channel(3))), "channel 1 is a new favorite now")
     }
 
     @Test
@@ -121,19 +123,57 @@ class LocalFavoritesTest {
         assertEquals(settings(channel(2), SHOWN), ready("20", settings()).getString("user_settings_proto"))
     }
 
+    // Rest sends a request as the account of Phoenix's last API request, which was another one's before this account's first.
     @Test
-    fun `asks for Discord's favorites once when Ready leaves them out`() {
-        // Another test class may have sent the first request, before which Rest throws.
-        Rest::class.java.getDeclaredField("api").apply { isAccessible = true }.set(Rest, null)
+    fun `asks for Discord's favorites after the account's first API request when Ready leaves them out`() {
         ready("30", null)
-        repeat(2) { FakeDiscord.request("GET", "https://discord.com/api/v9/users/@me") }
+        FakeDiscord.request("GET", "https://cdn.discordapp.com/icons/1/a.webp")
+        assertEquals(emptyList(), FakeDiscord.requests)
+        repeat(2) { apiRequest() }
         val request = FakeDiscord.requests.single()
         assertEquals("GET" to "$SETTINGS/1", request.method to request.url)
 
-        FakeDiscord.answer(request, answer(settings(channel(1))))
+        answer(request, settings(channel(1)))
         assertEquals(settings(channel(1)), save(type = 1, settings(channel(1), channel(2)), answered = settings(channel(1))).first)
         ready("30", null)
+        apiRequest()
         assertEquals(1, FakeDiscord.requests.size, "Discord's favorites are already known")
+    }
+
+    @Test
+    fun `asks again 30 seconds after the request failed`() {
+        ready("40", null)
+        apiRequest()
+        answer(FakeDiscord.requests.single(), settings(), status = 500)
+        now += 29_999_999_999
+        apiRequest()
+        assertEquals(1, FakeDiscord.requests.size)
+        now += 1
+        apiRequest()
+        answer(FakeDiscord.requests[1], settings())
+        assertEquals(settings(), save(type = 1, settings(channel(2)), answered = settings()).first)
+    }
+
+    // Phoenix has none of them after a time without the patch, and what it saves next would remove them all.
+    @Test
+    fun `gives Phoenix the phone's favorites once Discord answered`() {
+        stored["50"] = setOf(base64(channel(2)))
+        ready("50", null)
+        apiRequest()
+        assertEquals(listOf(settings(channel(1), channel(2), SHOWN)), answer(FakeDiscord.requests.single(), settings(channel(1))))
+
+        ready("51", null)
+        apiRequest()
+        assertEquals(emptyList(), answer(FakeDiscord.requests[1], settings(channel(1))), "this account has none on the phone")
+    }
+
+    @Test
+    fun `gives Phoenix nothing of an account it switched away from`() {
+        stored["60"] = setOf(base64(channel(2)))
+        ready("60", null)
+        apiRequest()
+        ready("61", settings())
+        assertEquals(emptyList(), answer(FakeDiscord.requests.single(), settings(channel(1))))
     }
 
     private fun ready(user: String, settings: String?) =
@@ -156,11 +196,20 @@ class LocalFavoritesTest {
                 JSONObject(received.substring(received.indexOf('{'))).getString("settings")
     }
 
-    private fun FakeDiscord.answer(request: Networking.Request, body: String) {
-        lateinit var frame: ByteArray
-        phoenixCall(Networking.Request, request) { frame = it }
-        Host.send(Http(id = request.id, status = 200, payload = body.toByteArray()))
-        deliver(frame)
+    private fun apiRequest() = FakeDiscord.request("GET", "https://discord.com/api/v9/users/@me")
+
+    /** The settings Phoenix gets as an update when Discord answers the feature's [request] with [settings]. */
+    private fun answer(request: Networking.Request, settings: String, status: Int = 200): List<String> {
+        val queued = mutableListOf<ByteArray>()
+        FakeDiscord.phoenixCall(Networking.Request, request) { queued += it }
+        Host.send(Http(id = request.id, status = status, payload = answer(settings).toByteArray()))
+        FakeDiscord.deliver(queued.removeAt(0))
+        return queued.map { frame ->
+            val update = frame.decodeToString().let { JSONObject(it.substring(it.indexOf('{'))) }
+            assertEquals("USER_SETTINGS_PROTO_UPDATE", update.getString("t"))
+            assertEquals(1, update.getJSONObject("d").getJSONObject("settings").getInt("type"))
+            update.getJSONObject("d").getJSONObject("settings").getString("proto")
+        }
     }
 
     @BeforeTest
@@ -197,6 +246,7 @@ class LocalFavoritesTest {
 
         // The feature keeps the account of the last Ready, so each test has accounts of its own.
         private val stored = HashMap<String, Set<String>>()
+        private var now = 0L
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private lateinit var gate: Switch
 
@@ -206,7 +256,7 @@ class LocalFavoritesTest {
             FakeDiscord.install()
             // The feature has no switch. This one keeps it from the other test classes, which share this Phoenix.
             gate = board.add("localFavorites", "", "", "", default = false, Applies.AT_ONCE)
-            gate.gated { localFavorites { user -> PhoneFavorites(user, stored[user].orEmpty()) { stored[user] = it } } }
+            gate.gated { localFavorites({ now }) { user -> PhoneFavorites(user, stored[user].orEmpty()) { stored[user] = it } } }
         }
     }
 }
