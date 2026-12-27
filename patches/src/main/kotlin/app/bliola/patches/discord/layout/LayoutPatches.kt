@@ -61,8 +61,8 @@ val hidePromotionsPatch = phoenixFeaturePatch(
 
 val hideChatComponentsPatch = phoenixFeaturePatch(
     name = "Hide chat components",
-    description = "Adds switches in the Bliola menu to hide activity invites, gift cards, link cards, reactions " +
-            "and reply previews in chat, and a server's top emoji in the emoji picker.",
+    description = "Adds switches in the Bliola menu to hide activity invites, gift cards, link cards, reactions, " +
+            "reply previews and system messages in chat, and a server's top emoji in the emoji picker.",
     group = "Chat",
     features = listOf(
         SwitchedFeature(
@@ -97,6 +97,14 @@ val hideChatComponentsPatch = phoenixFeaturePatch(
             label = "Hide reply previews",
             description = "Shows replies as plain messages, without the message they reply to.",
             feature = "layout/Layout;->hideReplyPreviews",
+            default = false,
+            applies = Applies.AFTER_RESTART
+        ),
+        SwitchedFeature(
+            label = "Hide system messages",
+            description = "Hides lines such as joins, boosts and pins in chats. Calls, new threads and poll results stay, " +
+                    "and so does a whole page of such lines.",
+            feature = "chat/HiddenMessages;->hideSystemMessages",
             default = false,
             applies = Applies.AFTER_RESTART
         ),

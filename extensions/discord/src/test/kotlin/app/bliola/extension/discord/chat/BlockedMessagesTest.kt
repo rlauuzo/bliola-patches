@@ -11,9 +11,6 @@ import app.bliola.extension.discord.settings.Applies
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
 import app.reseam.discord.phoenix.WireValue
-import app.reseam.discord.phoenix.host.Host
-import app.reseam.discord.phoenix.host.Networking
-import app.reseam.discord.phoenix.host.event.Http
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.view
 import app.reseam.discord.phoenix.wire
@@ -22,7 +19,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import org.json.JSONArray
 import org.junit.BeforeClass
 
 class BlockedMessagesTest {
@@ -62,13 +58,8 @@ class BlockedMessagesTest {
 
     /** The messages Phoenix gets when Discord answers its request for history with messages 1 and up by [authors]. */
     private fun history(vararg authors: String): List<String> {
-        lateinit var response: ByteArray
-        val request = Networking.Request(7, "GET", "https://discord.com/api/v9/channels/9/messages?limit=25", emptyList(), payload = byteArrayOf())
-        Host.invoke(FakeDiscord.phoenixCall(Networking.Request, request) { response = it })
         val body = authors.withIndex().joinToString(",", "[", "]") { (id, author) -> """{"id":"${id + 1}","channel_id":"9","author":{"id":"$author"},"content":""}""" }
-        Host.send(Http(id = 7, status = 200, payload = body.toByteArray()))
-        FakeDiscord.deliver(response)
-        return JSONArray(received!!.payload.decodeToString()).objects().map { if (it.length() == 0) "unreadable" else it.getString("id") }
+        return FakeDiscord.history(body).objects().map { if (it.length() == 0) "unreadable" else it.getString("id") }
     }
 
     /** Renders a batch that changes no view, as Discord does after [Views.refresh]. */
@@ -254,7 +245,6 @@ class BlockedMessagesTest {
 
     companion object {
         private val presses = WireValue.Array(listOf(wire("press")))
-        private var received: Http? = null
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private lateinit var hide: Switch
         private lateinit var show: Switch
@@ -267,7 +257,6 @@ class BlockedMessagesTest {
                 .also { hideBlockedMessages(it, emptySet()) { } }
             show = board.add("showBlockedMessages", "Chat", "Show blocked messages", "", default = false, Applies.AT_ONCE)
                 .also(::showBlockedMessages)
-            Host.onEvent(Http) { received = it }
         }
     }
 }

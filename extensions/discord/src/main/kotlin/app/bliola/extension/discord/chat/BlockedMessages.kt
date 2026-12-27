@@ -9,17 +9,12 @@ import android.content.Context
 import app.bliola.extension.discord.phoenix.viewIdSet
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.application
-import app.reseam.discord.phoenix.Messages
-import app.reseam.discord.phoenix.discord.Message
 import app.reseam.discord.phoenix.discord.RelationshipType
 import app.reseam.discord.phoenix.gateway.Gateway
-import app.reseam.discord.phoenix.gateway.MessageCreate
-import app.reseam.discord.phoenix.gateway.MessageUpdate
 import app.reseam.discord.phoenix.gateway.Ready
 import app.reseam.discord.phoenix.gateway.RelationshipAdd
 import app.reseam.discord.phoenix.gateway.RelationshipRemove
 import app.reseam.discord.phoenix.gateway.RelationshipUpdate
-import app.reseam.discord.phoenix.rest.ListMessages
 import app.reseam.discord.phoenix.rest.Logout1
 import app.reseam.discord.phoenix.rest.Rest
 import app.reseam.discord.phoenix.ui.Views
@@ -63,19 +58,8 @@ internal fun hideBlockedMessages(switch: Switch, saved: Set<String>, save: (Set<
     hiding = switch
     BlockedUsers.restore(saved, save)
     BlockedUsers.follow()
-    switch.gated {
-        Messages.hide { (it is MessageCreate || it is MessageUpdate) && hides(it.json) }
-        // Phoenix takes a page shorter than it asked for as the end of the channel, but counts the messages it can't read.
-        // So one without an id replaces each hidden message. A page without any other message would still be the end, so
-        // it stays as it is, and Discord collapses it.
-        Rest.onResponse(ListMessages) { history ->
-            if (!history.body.all { hides(it.json) }) history.body.replaceAll { if (hides(it.json)) Message(JSONObject()) else it }
-        }
-    }
+    hideMessages(switch) { message -> message.optJSONObject("author")?.optString("id").orEmpty() in BlockedUsers }
 }
-
-/** Whether Hide blocked messages hides [message] now. */
-internal fun hides(message: JSONObject) = hiding?.enabled == true && message.optJSONObject("author")?.optString("id").orEmpty() in BlockedUsers
 
 // Discord keeps one run open at a time, so this opens the first one drawn while none of those drawn is open. A run that
 // was open stays closed once the user closes it, until Discord draws it anew.

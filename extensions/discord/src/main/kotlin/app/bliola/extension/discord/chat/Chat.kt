@@ -13,6 +13,7 @@ import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.snowflakeTime
 import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.Views
+import app.reseam.discord.phoenix.ui.accessibilityId
 import app.reseam.discord.phoenix.ui.accessibilityLabel
 import app.reseam.discord.phoenix.ui.field
 import app.reseam.discord.phoenix.ui.selectable
@@ -29,11 +30,11 @@ import java.util.concurrent.atomic.AtomicLong
 
 private const val REVEAL_SPOILERS = "reveal_spoilers"
 
-// A Delete row opens its confirmation at once, so one that opens later was asked for by something else.
+// A row opens its confirmation at once, so one that opens later was asked for by something else.
 private const val CONFIRMATION_DELAY_NS = 3_000_000_000L
 
 internal val MESSAGE_LIST = view { kind("list"); contains(MESSAGE_ROW) }
-private val DELETE = view { accessibilityId("message.actions.delete") }
+private val MESSAGE_ACTION = view { accessibilityIdStartingWith("message.actions.") }
 private val MASKED_LINK_WARNING = view { matching(ALERT); contains(view { accessibilityId("masked-link-url") }) }
 private val SEARCH_RESULT_HEADER = view { precedes(view { accessibilityId("message-row-chat-item") }) }
 // Part tests its owner last, so it comes first here too, before sibling walks that would run for every text in the app.
@@ -82,11 +83,19 @@ fun skipMaskedLinkWarnings(switch: Switch) = switch.gated {
 
 fun deleteWithoutConfirmation(switch: Switch) = deleteWithoutConfirmation(switch, System::nanoTime)
 
-/** Accepts the confirmation that a press on Delete opens. [now] is a clock in nanoseconds. */
-internal fun deleteWithoutConfirmation(switch: Switch, now: () -> Long) = switch.gated {
+internal fun deleteWithoutConfirmation(switch: Switch, now: () -> Long) = skipConfirmation(switch, setOf("message.actions.delete"), now)
+
+fun pinWithoutConfirmation(switch: Switch) = pinWithoutConfirmation(switch, System::nanoTime)
+
+internal fun pinWithoutConfirmation(switch: Switch, now: () -> Long) =
+    skipConfirmation(switch, setOf("message.actions.pin", "message.actions.unpin"), now)
+
+/** Accepts the confirmation that a press on one of [rows] in a message's menu opens. [now] is a clock in nanoseconds. */
+private fun skipConfirmation(switch: Switch, rows: Set<String>, now: () -> Long) = switch.gated {
     val pressedAt = AtomicLong()
-    Views.on(DELETE, "press") { _, _ ->
-        pressedAt.set(now())
+    // A press may open no confirmation, and one that another row opens next must not be taken for it.
+    Views.on(MESSAGE_ACTION, "press") { row, _ ->
+        pressedAt.set(if (row.accessibilityId in rows) now() else 0L)
         true
     }
     // The confirmation's preview shows its message's timestamp a batch after the alert itself.
