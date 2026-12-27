@@ -1,3 +1,11 @@
+## [1.2.0-dev.2](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.1...v1.2.0-dev.2) (2026-12-27)
+
+### ✨ New Features
+
+* **Discord:** Clean copied links and anonymize file names ([#90](https://github.com/rlauuzo/bliola-patches/issues/90)) ([03c4ed7](https://github.com/rlauuzo/bliola-patches/commit/03c4ed7c5b0c561d6a185d0b1a07e2d4c06dfe62))
+* **Discord:** Hide system messages and skip pin confirmation ([#89](https://github.com/rlauuzo/bliola-patches/issues/89)) ([bceb47b](https://github.com/rlauuzo/bliola-patches/commit/bceb47b1ff89148f13e12ba89cade923231215e5))
+* **Discord:** Show which site a masked link opens ([#88](https://github.com/rlauuzo/bliola-patches/issues/88)) ([09ca258](https://github.com/rlauuzo/bliola-patches/commit/09ca25806d01713b5e13c9dc26d06242b493d9d4))
+
 ## [1.2.0-dev.1](https://github.com/rlauuzo/bliola-patches/compare/v1.1.1-dev.2...v1.2.0-dev.1) (2026-12-27)
 
 ### ✨ New Features
