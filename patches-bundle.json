@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-27T08:57:50",
-  "description": "## [1.2.0-dev.1](https://github.com/rlauuzo/bliola-patches/compare/v1.1.1-dev.2...v1.2.0-dev.1) (2026-12-27)\n\n### ✨ New Features\n\n* **Discord:** Add Local favorites ([#87](https://github.com/rlauuzo/bliola-patches/issues/87)) ([d020d84](https://github.com/rlauuzo/bliola-patches/commit/d020d849527bf4a613a66ef8c8e28b6a7515dbcc))\n\n### 🐛 Bug Fixes\n\n* **Discord:** Cover threads, more link cards and the soundboard offer ([#86](https://github.com/rlauuzo/bliola-patches/issues/86)) ([bdfbe4d](https://github.com/rlauuzo/bliola-patches/commit/bdfbe4d7abbeef52cbe2fd497e9d14492770813f))",
-  "download_url": "https://github.com/rlauuzo/bliola-patches/releases/download/v1.2.0-dev.1/patches-1.2.0-dev.1.mpp",
+  "created_at": "2026-12-27T11:14:15",
+  "description": "## [1.2.0-dev.2](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.1...v1.2.0-dev.2) (2026-12-27)\n\n### ✨ New Features\n\n* **Discord:** Clean copied links and anonymize file names ([#90](https://github.com/rlauuzo/bliola-patches/issues/90)) ([03c4ed7](https://github.com/rlauuzo/bliola-patches/commit/03c4ed7c5b0c561d6a185d0b1a07e2d4c06dfe62))\n* **Discord:** Hide system messages and skip pin confirmation ([#89](https://github.com/rlauuzo/bliola-patches/issues/89)) ([bceb47b](https://github.com/rlauuzo/bliola-patches/commit/bceb47b1ff89148f13e12ba89cade923231215e5))\n* **Discord:** Show which site a masked link opens ([#88](https://github.com/rlauuzo/bliola-patches/issues/88)) ([09ca258](https://github.com/rlauuzo/bliola-patches/commit/09ca25806d01713b5e13c9dc26d06242b493d9d4))",
+  "download_url": "https://github.com/rlauuzo/bliola-patches/releases/download/v1.2.0-dev.2/patches-1.2.0-dev.2.mpp",
   "signature_download_url": "",
-  "version": "1.2.0-dev.1",
+  "version": "1.2.0-dev.2",
   "public_key": "gXgwkePcwOVurhy/z987U+zBn+j6S40me1IBTbi9sOI="
 }
