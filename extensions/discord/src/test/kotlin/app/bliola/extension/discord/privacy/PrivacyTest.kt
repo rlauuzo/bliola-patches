@@ -7,8 +7,10 @@ import app.bliola.extension.discord.phoenix.OwnCalls
 import app.bliola.extension.discord.settings.Applies
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
+import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.gateway.Gateway
 import app.reseam.discord.phoenix.gateway.Ready
+import app.reseam.discord.phoenix.host.Clipboard
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.Networking
 import app.reseam.discord.phoenix.host.WebSocket
@@ -194,6 +196,19 @@ class PrivacyTest {
         assertEquals(clean, sentMessage("""{"content":"$text"}""", "channels/1/messages/2", "PATCH").getString("content"))
     }
 
+    @Test
+    fun `cleans the links in copied text while its switch is on`() {
+        val tracked = "see https://youtu.be/a?si=1"
+        assertEquals("see https://youtu.be/a", copied(tracked))
+        assertEquals("héllo", copied("héllo"))
+        board.set(copiedLinksSwitch, false)
+        try {
+            assertEquals(tracked, copied(tracked))
+        } finally {
+            board.set(copiedLinksSwitch, true)
+        }
+    }
+
     // A thread without a message, a change of only the flags, and a scheduled message sent now, which has no body.
     @Test
     fun `sends a request without text as Phoenix wrote it`() {
@@ -275,6 +290,14 @@ class PrivacyTest {
         }
     }
 
+    /** What the clipboard gets when Phoenix copies [text]. */
+    private fun copied(text: String): String {
+        var clipboard = ""
+        Phoenix.ungated { Host.on(Clipboard.SetString) { copy -> true.also { clipboard = copy.payload.decodeToString() } } }
+        Host.invoke(FakeDiscord.phoenixCall(Clipboard.SetString, Clipboard.SetString(text.toByteArray())))
+        return clipboard
+    }
+
     /** The text Discord's socket gets when Phoenix sends [frame]. */
     private fun sent(frame: String): String {
         val call = FakeDiscord.phoenixCall(WebSocket.SendText, WebSocket.SendText(1, frame.toByteArray()))
@@ -305,6 +328,7 @@ class PrivacyTest {
         private lateinit var readStateSwitch: Switch
         private lateinit var idleSwitch: Switch
         private lateinit var linksSwitch: Switch
+        private lateinit var copiedLinksSwitch: Switch
 
         @BeforeClass
         @JvmStatic
@@ -320,6 +344,8 @@ class PrivacyTest {
                 .also(::disableIdleStatus)
             linksSwitch = board.add("cleanOutgoingLinks", "Privacy", "Clean sent links", "", default = true, Applies.AT_ONCE)
                 .also(::cleanOutgoingLinks)
+            copiedLinksSwitch = board.add("cleanCopiedLinks", "Privacy", "Clean copied links", "", default = true, Applies.AT_ONCE)
+                .also(::cleanCopiedLinks)
             Gateway.edit(Ready) { it.json.put(READY_EDIT, true) }
         }
     }

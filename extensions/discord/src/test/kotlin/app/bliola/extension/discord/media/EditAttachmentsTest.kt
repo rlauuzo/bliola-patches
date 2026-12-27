@@ -7,6 +7,7 @@ import app.bliola.extension.discord.phoenix.OwnCalls
 import app.bliola.extension.discord.phoenix.RowOrder
 import app.bliola.extension.discord.phoenix.SameFrame
 import app.bliola.extension.discord.phoenix.ViewBatch
+import app.bliola.extension.discord.privacy.anonymousFileNames
 import app.bliola.extension.discord.settings.Applies
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
@@ -505,6 +506,23 @@ class EditAttachmentsTest {
         assertEquals("SPOILER_new.jpg", patchedFiles().getJSONObject(0).getString("filename"))
     }
 
+    // These requests are the patch's own, which other features' hooks never see.
+    @Test
+    fun `gives the files it adds or puts in a random name while Anonymous file names is on`() {
+        board.set(anonymousSwitch, true)
+        try {
+            messageOnServer = """{"id":"2001","attachments":[{"id":"81","filename":"SPOILER_old.jpg"}]}"""
+            longPressFile(files = 1, pressed = 0)
+            replaceAndPick()
+            stageAndLetPatchSend()
+            sendFiles(content = "")
+            val name = patchedFiles().getJSONObject(0).getString("filename")
+            assertTrue(Regex("SPOILER_[a-z0-9]{8}\\.jpg").matches(name), name)
+        } finally {
+            board.set(anonymousSwitch, false)
+        }
+    }
+
     @Test
     fun `leaves a later pick alone when Discord's picker never opened`() {
         longPressFile(files = 1, pressed = 0)
@@ -975,6 +993,7 @@ class EditAttachmentsTest {
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private var current: EditAttachmentsTest? = null
         private lateinit var attachSwitch: Switch
+        private lateinit var anonymousSwitch: Switch
 
         @BeforeClass
         @JvmStatic
@@ -984,6 +1003,8 @@ class EditAttachmentsTest {
                 .also(::addAttachmentsWhenEditing)
             board.add("replaceAttachment", "Media", "Replace attachments", "", default = true, Applies.AT_ONCE)
                 .also(::replaceAttachment)
+            anonymousSwitch = board.add("anonymousFileNames", "Privacy", "Anonymous file names", "", default = false, Applies.AT_ONCE)
+                .also(::anonymousFileNames)
             Phoenix.ungated { Host.onEvent(Http) { http -> current?.answers?.add(http) } }
         }
     }

@@ -10,6 +10,7 @@ import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.discord.StatusType
 import app.reseam.discord.phoenix.gateway.Gateway
 import app.reseam.discord.phoenix.gateway.Ready
+import app.reseam.discord.phoenix.host.Clipboard
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.Networking
 import app.reseam.discord.phoenix.host.WebSocket
@@ -77,6 +78,10 @@ fun cleanOutgoingLinks(switch: Switch) = switch.gated {
         message.cleanContent()
         request.payload = message.toString().toByteArray()
     }
+}
+
+fun cleanCopiedLinks(switch: Switch) = switch.gated {
+    Host.edit(Clipboard.SetString) { it.payload = cleanLinks(it.payload.decodeToString()).toByteArray() }
 }
 
 /** Cleans the links in a message's text. A message without text, such as a sticker, has none or a JSON null. */
