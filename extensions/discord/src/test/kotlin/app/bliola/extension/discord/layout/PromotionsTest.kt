@@ -49,7 +49,7 @@ class PromotionsTest {
     }
 
     @Test
-    fun `hides the whole bar that floats over the emoji or the stickers`() = listOf("emoji-offer-get", "sticker-offer-get").forEach { id ->
+    fun `hides the whole bar that floats over the emoji, stickers or sounds`() = listOf("emoji-offer-get", "sticker-offer-get", "soundboard-offer-get").forEach { id ->
         val bar = node(
             "view", "direction" to wire("row"), "radius" to wire(9999.0),
             children = listOf(group(text("offer")), node("view", "gravity" to wire("center"), children = listOf(button(id))))

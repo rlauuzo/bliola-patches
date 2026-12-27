@@ -170,9 +170,9 @@ private fun hidePickerLocks(cells: String, bar: ViewMatch) {
  * Uses the link of a pressed emoji or sticker when Discord answers the press with its Nitro offer, and closes the
  * offer. The picker marks most locked ones only with a line above all of them, which may be scrolled away.
  *
- * As with an unlocked one, an emoji goes into the message and shrinks the picker, a suggested emoji goes after the typed
- * word, and a sticker is sent at once, along with what the message already says, and closes the picker. While editing, a
- * sticker only goes into the message, since sending would save the edit.
+ * As with an unlocked one, an emoji goes into the message with a space after it and shrinks the picker, a suggested emoji
+ * goes after the typed word, and a sticker is sent at once, along with what the message already says, and closes the
+ * picker. While editing, a sticker only goes into the message, since sending would save the edit.
  *
  * Call [follow] before a feature calls [emoji], [suggestedEmoji] or [sticker] from a press.
  */
@@ -226,7 +226,8 @@ internal object LockedPress {
 
     fun follow() = Unit
 
-    fun emoji(text: String?) = remember(text, Kind.EMOJI)
+    // Discord shows only the first picture of links that touch.
+    fun emoji(text: String?) = remember(text?.let { "$it " }, Kind.EMOJI)
 
     fun suggestedEmoji(text: String?) = remember(text, Kind.SUGGESTED_EMOJI)
 
