@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file. If you are not using semantic release, then on every release regenerate this file by running \"./gradlew generatePatchesList\" and commit patches-list.json with patches-bundle.json",
-  "version": "1.1.1-dev.2",
+  "version": "1.2.0-dev.1",
   "patches": [
     {
       "name": "Always use Phoenix",
@@ -284,7 +284,7 @@
     },
     {
       "name": "Hide promotions",
-      "description": "Hides Nitro, Shop and gift buttons, quests, the contact sync prompt, and Nitro promotions in group chats and the emoji and sticker pickers. Each has a switch in the Bliola menu.",
+      "description": "Hides Nitro, Shop and gift buttons, quests, the contact sync prompt, and Nitro promotions in group chats and the emoji, sticker and soundboard pickers. Each has a switch in the Bliola menu.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -372,6 +372,35 @@
     {
       "name": "Keep message history",
       "description": "Adds switches in the Bliola menu to keep messages that others delete and to show earlier versions of edited messages. This saves both in the app's private storage until you log out.",
+      "default": false,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.discord",
+          "name": "Discord",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#5865F2",
+          "signatures": [
+            "3c39d23cf9367849a5c699395647fe0e5bfea5a1f1f40d8c717ddc70f8bfa113"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "359.24 - Stable",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Local favorites",
+      "description": "Lets you add up to 200 favorite channels without Nitro. New ones stay on this phone and aren't sent to Discord.",
       "default": false,
       "category": null,
       "compatiblePackages": [

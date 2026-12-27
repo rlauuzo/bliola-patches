@@ -1,3 +1,13 @@
+## [1.2.0-dev.1](https://github.com/rlauuzo/bliola-patches/compare/v1.1.1-dev.2...v1.2.0-dev.1) (2026-12-27)
+
+### ✨ New Features
+
+* **Discord:** Add Local favorites ([#87](https://github.com/rlauuzo/bliola-patches/issues/87)) ([d020d84](https://github.com/rlauuzo/bliola-patches/commit/d020d849527bf4a613a66ef8c8e28b6a7515dbcc))
+
+### 🐛 Bug Fixes
+
+* **Discord:** Cover threads, more link cards and the soundboard offer ([#86](https://github.com/rlauuzo/bliola-patches/issues/86)) ([bdfbe4d](https://github.com/rlauuzo/bliola-patches/commit/bdfbe4d7abbeef52cbe2fd497e9d14492770813f))
+
 ## [1.1.1-dev.2](https://github.com/rlauuzo/bliola-patches/compare/v1.1.1-dev.1...v1.1.1-dev.2) (2026-12-25)
 
 ### 🐛 Bug Fixes
