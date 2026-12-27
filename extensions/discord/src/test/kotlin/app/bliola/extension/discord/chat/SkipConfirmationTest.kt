@@ -17,17 +17,19 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.BeforeClass
 
-class DeleteConfirmationTest {
+class SkipConfirmationTest {
     private val presses = WireValue.Array(listOf(wire("press")))
 
-    /** Taps Delete in a message's action sheet, as Discord sends the tap. */
-    private fun tapDelete() {
+    private fun tapDelete() = tap("delete")
+
+    /** Taps [action] in a message's action sheet, as Discord sends the tap. */
+    private fun tap(action: String) {
         Views.reset()
-        val bytes = ViewBatch().create(DELETE_NODE, "view", mapOf("accessibilityId" to wire("message.actions.delete"), "on" to presses)).bytes()
+        val bytes = ViewBatch().create(ROW_NODE, "view", mapOf("accessibilityId" to wire("message.actions.$action"), "on" to presses)).bytes()
         Views.render(bytes, bytes.size)
         lateinit var frame: ByteArray
         Views.connect { frame = it }
-        Views.send(Views.all(view { accessibilityId("message.actions.delete") }).single(), "press", WireValue.Record())
+        Views.send(Views.all(view { accessibilityId("message.actions.$action") }).single(), "press", WireValue.Record())
         SameFrame.dispatch(frame)
     }
 
@@ -35,7 +37,7 @@ class DeleteConfirmationTest {
     private enum class Arrival { TOGETHER, TIMESTAMP_FIRST, TIMESTAMP_LATER }
 
     /**
-     * Shows a new delete confirmation, its preview with the message's timestamp, and returns whether its primary
+     * Shows a new confirmation, its preview with the message's timestamp, and returns whether its primary
      * action was pressed. Each confirmation gets views of its own, as each one Discord opens does.
      */
     private fun confirmationAccepted(arrival: Arrival = Arrival.TOGETHER): Boolean {
@@ -62,12 +64,12 @@ class DeleteConfirmationTest {
         return pressed.flatMap { ViewBatch.eventNodes(it, "press") } == listOf(action)
     }
 
-    private fun withSwitch(test: () -> Unit) {
-        board.set(deleteSwitch, true)
+    private fun withSwitch(switch: Switch = deleteSwitch, test: () -> Unit) {
+        board.set(switch, true)
         try {
             test()
         } finally {
-            board.set(deleteSwitch, false)
+            board.set(switch, false)
         }
     }
 
@@ -112,17 +114,46 @@ class DeleteConfirmationTest {
     }
 
     @Test
+    fun `accepts the confirmation a tap on Pin or Unpin opens`() = withSwitch(pinSwitch) {
+        for (action in listOf("pin", "unpin")) {
+            tap(action)
+            assertTrue(confirmationAccepted(), action)
+        }
+    }
+
+    @Test
+    fun `accepts only the confirmations of its own rows`() {
+        withSwitch(pinSwitch) {
+            tapDelete()
+            assertFalse(confirmationAccepted(), "deletes without asking")
+        }
+        withSwitch(deleteSwitch) {
+            tap("pin")
+            assertFalse(confirmationAccepted(), "pins without asking")
+        }
+    }
+
+    // Discord opens no confirmation when a pin can't be made, and Delete's would come next.
+    @Test
+    fun `leaves the confirmation of Delete after a tap on Pin that opened none`() = withSwitch(pinSwitch) {
+        tap("pin")
+        tapDelete()
+        assertFalse(confirmationAccepted())
+    }
+
+    @Test
     fun `leaves the confirmation while the switch is off`() {
         tapDelete()
         assertFalse(confirmationAccepted())
     }
 
     companion object {
-        private const val DELETE_NODE = 1
+        private const val ROW_NODE = 1
         private var nextNode = 10
         private var now = 1L
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private lateinit var deleteSwitch: Switch
+        private lateinit var pinSwitch: Switch
 
         @BeforeClass
         @JvmStatic
@@ -130,6 +161,8 @@ class DeleteConfirmationTest {
             FakeDiscord.install()
             deleteSwitch = board.add("deleteWithoutConfirmation", "Chat", "Delete without confirmation", "", default = false, Applies.AT_ONCE)
                 .also { deleteWithoutConfirmation(it) { now } }
+            pinSwitch = board.add("pinWithoutConfirmation", "Chat", "Pin without confirmation", "", default = false, Applies.AT_ONCE)
+                .also { pinWithoutConfirmation(it) { now } }
         }
     }
 }

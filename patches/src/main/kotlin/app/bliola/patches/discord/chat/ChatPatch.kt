@@ -13,7 +13,7 @@ val tweakChatPatch = phoenixFeaturePatch(
     description = "Adds switches in the Bliola menu for what chats show: role colors on mentions, staff badges, draft " +
             "previews, seconds, full search dates, spoilers and blocked messages. Others jump without scrolling or to " +
             "the first message, reply or delete with taps, turn off message swipes, copy profile text, and skip the " +
-            "prompts for deleting messages and opening masked links.",
+            "prompts for deleting and pinning messages and opening masked links.",
     group = "Chat",
     features = listOf(
         SwitchedFeature(
@@ -81,6 +81,13 @@ val tweakChatPatch = phoenixFeaturePatch(
             description = "Marks the owner, admins and moderators next to their names in chat.",
             feature = "chat/ModeratorBadges;->moderatorBadges",
             applies = Applies.AFTER_RESTART
+        ),
+        SwitchedFeature(
+            label = "Pin without confirmation",
+            description = "Pins and unpins messages from the long-press menu without asking.",
+            feature = "chat/Chat;->pinWithoutConfirmation",
+            default = false,
+            applies = Applies.AT_ONCE
         ),
         SwitchedFeature(
             label = "Precise timestamps",

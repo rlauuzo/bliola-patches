@@ -13,6 +13,7 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertNotNull
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Result of sending a Phoenix [Networking.Request] through the bridge. */
@@ -99,6 +100,16 @@ internal object FakeDiscord {
         Host.invoke(phoenixCall(Networking.Request, request) { response = it })
         Host.send(Http(id = 7, status = 200, payload = body.toByteArray()))
         return json(deliver(response))
+    }
+
+    /** The messages Phoenix gets when the server answers its request for a channel's history with [messages]. */
+    fun history(messages: String): JSONArray {
+        lateinit var response: ByteArray
+        val request = Networking.Request(7, "GET", "https://discord.com/api/v9/channels/9/messages?limit=25", emptyList(), payload = byteArrayOf())
+        Host.invoke(phoenixCall(Networking.Request, request) { response = it })
+        Host.send(Http(id = 7, status = 200, payload = messages.toByteArray()))
+        deliver(response)
+        return JSONArray(lastHttp!!.payload.decodeToString())
     }
 
     private fun connect(enqueue: (ByteArray) -> Unit) =
