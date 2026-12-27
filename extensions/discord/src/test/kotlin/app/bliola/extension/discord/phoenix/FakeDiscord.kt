@@ -32,7 +32,8 @@ internal object FakeDiscord {
         "margin", "direction", "justify", "radius", "radiusTopLeft", "radiusTopRight", "radiusBottomLeft",
         "radiusBottomRight", "borderWidth", "borderSides", "borderColor", "accessibilityAction", "dismiss", "spans", "color", "forceValue", "seq",
         "background", "padding", "fontWeight", "paragraphs", "kind", "start", "end", "width", "gap",
-        "src", "index", "rowDoubleTap", "rowPress", "rowLongPress", "first", "scale", "pasteText", "selectionChange", "accessibilityExpanded"
+        "src", "index", "rowDoubleTap", "rowPress", "rowLongPress", "first", "scale", "pasteText", "selectionChange", "accessibilityExpanded",
+        "link", "bg", "bgRadius", "bgInsetY"
     )
 
     /** The requests features sent on their own. A test class that reads them clears them before each test. */

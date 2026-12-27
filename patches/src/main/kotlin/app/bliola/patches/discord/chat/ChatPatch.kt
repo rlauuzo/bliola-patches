@@ -11,7 +11,7 @@ import app.bliola.patches.discord.misc.phoenix.phoenixFeaturePatch
 val tweakChatPatch = phoenixFeaturePatch(
     name = "Tweak chat",
     description = "Adds switches in the Bliola menu for what chats show: role colors on mentions, staff badges, draft " +
-            "previews, seconds, full search dates, spoilers and blocked messages. Others jump without scrolling or to " +
+            "previews, link destinations, seconds, full search dates, spoilers and blocked messages. Others jump without scrolling or to " +
             "the first message, reply or delete with taps, turn off message swipes, copy profile text, and skip the " +
             "prompts for deleting messages and opening masked links.",
     group = "Chat",
@@ -110,6 +110,12 @@ val tweakChatPatch = phoenixFeaturePatch(
             feature = "chat/BlockedMessages;->showBlockedMessages",
             default = false,
             applies = Applies.AT_ONCE
+        ),
+        SwitchedFeature(
+            label = "Show link destinations",
+            description = "Shows which site a masked link opens, next to the link.",
+            feature = "chat/LinkDestinations;->showLinkDestinations",
+            applies = Applies.AFTER_RESTART
         ),
         SwitchedFeature(
             label = "Skip masked link warnings",

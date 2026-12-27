@@ -24,6 +24,8 @@ private val AlertAction = KeyedIds("alert-action:")
 internal val TEXT = view { kind("text") }
 internal val IMAGE = view { kind("image") }
 
+internal val MESSAGE_TEXT = MessageContent.part(TEXT)
+
 internal const val MESSAGE_ROW_ID = "message-row"
 internal val MESSAGE_ROW = view { accessibilityId(MESSAGE_ROW_ID) }
 

@@ -33,7 +33,7 @@ private val QUESTS_ICON = icon("ic_mana_quests")
 private val PHOENIX_ICON = icon("ic_mana_fire")
 private val PICKER_OFFERS = setOf("emoji-offer-get", "sticker-offer-get", "soundboard-offer-get")
 private val GIFT_ART = Regex("^res://rn_gift(_premium|ing_standard_|ing_seasonal_)")
-private val EMOJI_OR_STICKER = Regex("^https://(cdn|media)\\.discordapp\\.(com|net)/(emojis|stickers)/")
+internal val EMOJI_OR_STICKER = Regex("^https://(cdn|media)\\.discordapp\\.(com|net)/(emojis|stickers)/")
 
 // The embed types Discord generates from a URL in a message. The runtime has no names for the last three.
 private val LINK_CARDS = setOf(EmbedType.LINK, EmbedType.ARTICLE, EmbedType.IMAGE, EmbedType.VIDEO, EmbedType.GIFV, EmbedType.POST_PREVIEW) +
