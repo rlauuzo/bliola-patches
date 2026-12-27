@@ -7,7 +7,6 @@ package app.bliola.extension.discord.chat
 
 import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.opaque
-import app.reseam.discord.phoenix.ui.KeyedIds
 import app.reseam.discord.phoenix.ui.ViewProps
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.color
@@ -15,8 +14,6 @@ import app.reseam.discord.phoenix.ui.spans
 
 // Phoenix may wrap a mention, or the name after its @, in bidi isolates.
 private val ISOLATES = charArrayOf('\u2068', '\u2069')
-
-private val MESSAGE_TEXT = KeyedIds("message.content:").part(TEXT)
 
 // Mentions take the member's role color in the open server, as Discord gives authors and member lists. The members
 // are followed in a session this or Moderator badges launched on.
