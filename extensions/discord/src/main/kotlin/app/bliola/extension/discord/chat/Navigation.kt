@@ -50,8 +50,11 @@ internal object ChatChannel {
         if (!following.compareAndSet(false, true)) return
         Phoenix.ungated {
             Messages.edit { message -> (message.json.opt("channel_id") as? String)?.let { channels[message.id] = it } }
-            // Phoenix draws the messages it saved before it asks for the ones around them.
-            Rest.edit(ListMessages) { request -> listOfNotNull(request.before, request.after).forEach { channels.putIfAbsent(it, request.channelId) } }
+            // Phoenix draws the messages it saved before it asks for the ones around them. One with the channel's own id is the
+            // message a thread was started from, which is in the parent channel.
+            Rest.edit(ListMessages) { request ->
+                listOfNotNull(request.before, request.after).filter { it != request.channelId }.forEach { channels[it] = request.channelId }
+            }
         }
     }
 

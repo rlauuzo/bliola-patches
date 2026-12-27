@@ -31,6 +31,7 @@ private const val BUTTON_GAP = 8f
 private val ARROW_DOWN = icon("ic_mana_arrow_large_down")
 private val JUMP_TO_PRESENT = view { accessibilityId("floating-nav-slot"); contains(ARROW_DOWN) }
 private val NAV_BUTTON = view { on("press"); within(JUMP_TO_PRESENT) }
+private val FIRST_MESSAGE_BUTTON = view { accessibilityId(FIRST_MESSAGE) }
 
 // Above Discord's Jump To Present, in the same slot, a copy that opens the channel's link to its own id. The id is
 // older than every message in the channel, so Discord's own link handling loads the first messages.
@@ -56,19 +57,20 @@ fun jumpToFirstMessage(switch: Switch) {
             }
             edit(IMAGE) { uri = iconUri("ic_mana_arrow_large_up") }
         }
-        Views.on(view { accessibilityId(FIRST_MESSAGE) }, "press") { button, _ ->
+        Views.on(FIRST_MESSAGE_BUTTON, "press") { button, _ ->
             ChatChannel.of(button)?.let(::openFirstMessage)
             false
         }
     }
 }
 
-// Asks Discord for the channel's server, since the server rail may show another one than the chat's.
+// Asks Discord for the channel's server, since the server rail may show another one than the chat's. The user may have
+// left the chat by the time it answers.
 private fun openFirstMessage(channel: String) {
     Rest.get(GetChannel, channel).whenComplete { response, error ->
         if (error != null) {
             Log.w("Bliola", "cannot look up the server of a channel", error)
-        } else {
+        } else if (Views.all(FIRST_MESSAGE_BUTTON).any { ChatChannel.of(it) == channel }) {
             val server = response.body.json.opt("guild_id") as? String ?: "@me"
             Host.send(Link(url = "https://discord.com/channels/$server/$channel/$channel", isColdStart = false))
         }

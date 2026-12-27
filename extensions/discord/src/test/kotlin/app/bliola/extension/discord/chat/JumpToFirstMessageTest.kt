@@ -49,8 +49,11 @@ class JumpToFirstMessageTest {
 
     private fun firstMessageButtons() = Views.all(view { accessibilityId("bliola.first-message") })
 
-    /** The links Discord is asked to open when the button is pressed and it says that the channel is in [server], or in none. */
-    private fun pressFirstMessage(server: String?): List<String> {
+    /**
+     * The links Discord is asked to open when the button is pressed and it says that the channel is in [server], or in none.
+     * It answers after [meanwhile].
+     */
+    private fun pressFirstMessage(server: String?, meanwhile: () -> Unit = { }): List<String> {
         lateinit var frame: ByteArray
         Views.connect { frame = it }
         Views.send(firstMessageButtons().single(), "press", WireValue.Record())
@@ -58,6 +61,9 @@ class JumpToFirstMessageTest {
         val queued = mutableListOf<ByteArray>()
         Phoenix.connect(enqueue = { queued += it }, call = { requests += OwnCalls.request(it) })
         Views.dispatch(frame)
+        meanwhile()
+        // What happened meanwhile may have connected Phoenix elsewhere.
+        Phoenix.connect(enqueue = { queued += it }, call = { })
         requests.forEach { request ->
             val channel = JSONObject().put("id", request.url.substringAfter("/channels/")).putOpt("guild_id", server)
             Host.send(Http(id = request.id, status = 200, payload = channel.toString().toByteArray()))
@@ -111,6 +117,12 @@ class JumpToFirstMessageTest {
         assertEquals(listOf("https://discord.com/channels/6/8/8"), pressFirstMessage(server = "6"))
         openChannel("9", "navigation.server:7" to true, "navigation.channel:8" to true)
         assertEquals(listOf("https://discord.com/channels/@me/9/9"), pressFirstMessage(server = null))
+    }
+
+    @Test
+    fun `opens nothing when the user left the chat before Discord answered`() = withSwitch {
+        openChannel("8", "navigation.server:7" to true)
+        assertEquals(emptyList(), pressFirstMessage(server = "7") { openChannel("9", "navigation.messages" to true) })
     }
 
     @Test

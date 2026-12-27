@@ -213,10 +213,12 @@ class DraftPreviewTest {
     }
 
     @Test
-    fun `keeps a message in the channel Discord said when a thread's request names it`() = withSwitch {
-        FakeDiscord.response("$API/channels/50/messages?before=50", """[{"id":"52","channel_id":"50"}]""")
-        openChat("hello")
-        assertEquals("5", longPressSend().of("MESSAGE_CREATE").single().getString("channel_id"))
+    fun `keeps to the parent channel after Phoenix asked for the messages around the one its thread was started from`() = withSwitch {
+        for (query in listOf("before", "after")) {
+            FakeDiscord.response("$API/channels/70/messages?$query=70", """[{"id":"71","channel_id":"70"}]""")
+            openChat("hello", messages = listOf("70", "50"))
+            assertEquals("5", longPressSend().of("MESSAGE_CREATE").single().getString("channel_id"))
+        }
     }
 
     @Test
