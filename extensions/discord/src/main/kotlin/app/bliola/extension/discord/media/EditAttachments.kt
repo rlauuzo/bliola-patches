@@ -7,6 +7,8 @@ package app.bliola.extension.discord.media
 import android.widget.Toast
 import app.bliola.extension.discord.layout.icon
 import app.bliola.extension.discord.phoenix.SameFrame
+import app.bliola.extension.discord.privacy.SPOILER
+import app.bliola.extension.discord.privacy.hideFileName
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.application
 import app.reseam.discord.phoenix.Phoenix
@@ -70,8 +72,6 @@ private val DRAFT = view {
     has({ node: View -> (node.prop("value") as? WireValue.Bytes)?.text?.isNotEmpty() == true }, true)
 }
 
-// Discord hides a file behind a spoiler by this start of its name.
-private const val SPOILER = "SPOILER_"
 private val FAILED = """{"message":"Could not change the files of the message","code":0}""".toByteArray()
 
 /**
@@ -333,7 +333,7 @@ internal object EditedMessage {
         Rest.get(ListMessages, channelId, query = mapOf("around" to messageId, "limit" to "1"))
             .thenCompose { read ->
                 val message = read.body.first { it.id == messageId }
-                val added = (0 until uploads.length()).map(uploads::getJSONObject)
+                val added = (0 until uploads.length()).map(uploads::getJSONObject).onEach(::hideFileName)
                 val replaced = target.replaced?.let {
                     checkNotNull(it.among(message.attachments)) { "cannot tell which attachment to replace" }
                 }

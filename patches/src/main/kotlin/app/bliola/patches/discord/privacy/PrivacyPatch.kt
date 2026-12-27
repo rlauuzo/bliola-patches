@@ -81,10 +81,18 @@ internal fun filterCrashDsnCall(register: Int): String {
 
 val privacyPatch = phoenixFeaturePatch(
     name = "Privacy",
-    description = "Blocks analytics, crash reports and tracking in links you send, and adds switches in the Bliola " +
-            "menu to lock the app, keep your status from going idle, hide your typing indicator and keep read state local.",
+    description = "Blocks analytics, crash reports and tracking in links you send or copy, and adds switches in the " +
+            "Bliola menu to lock the app, give files you send random names, keep your status from going idle, hide your " +
+            "typing indicator and keep read state local.",
     group = "Privacy",
     features = listOf(
+        SwitchedFeature(
+            label = "Anonymous file names",
+            description = "Gives files a random name when you send them. A common file type stays.",
+            feature = "privacy/FileNames;->anonymousFileNames",
+            default = false,
+            applies = Applies.AT_ONCE
+        ),
         SwitchedFeature(
             label = "App lock",
             description = "Asks for your phone's screen lock when you open Discord or return after 30 seconds. On " +
@@ -106,6 +114,12 @@ val privacyPatch = phoenixFeaturePatch(
             feature = "privacy/Privacy;->blockCrashReports",
             applies = Applies.AFTER_RESTART,
             early = true
+        ),
+        SwitchedFeature(
+            label = "Clean copied links",
+            description = "Removes tracking from links when you copy them or a message.",
+            feature = "privacy/Privacy;->cleanCopiedLinks",
+            applies = Applies.AT_ONCE
         ),
         SwitchedFeature(
             label = "Clean sent links",
