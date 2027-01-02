@@ -25,7 +25,7 @@ val mediaPatch = phoenixFeaturePatch(
         ),
         SwitchedFeature(
             label = "Better video quality",
-            description = "Uploads videos in up to 1080p if they stay within your upload limit.",
+            description = "Uploads videos in up to 1080p and 60 fps if they stay within your upload limit.",
             feature = "media/Media;->betterVideoQuality",
             default = false,
             applies = Applies.AT_ONCE
@@ -33,8 +33,8 @@ val mediaPatch = phoenixFeaturePatch(
         // Must stay after Better video quality, so a video uploadOriginalVideos sends on to Java keeps its preset.
         SwitchedFeature(
             label = "Upload original videos",
-            description = "Uploads videos as they are when they fit your upload limit. Others may not be able to " +
-                    "play some formats, such as HEVC, in Discord.",
+            description = "Uploads videos as they are when they fit your upload limit. VP9 videos are converted, " +
+                    "since iPhones can't play them. Others may not be able to play some formats, such as HEVC, in Discord.",
             feature = "media/Media;->uploadOriginalVideos",
             default = false,
             applies = Applies.AT_ONCE

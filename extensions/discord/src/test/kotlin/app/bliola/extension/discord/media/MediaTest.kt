@@ -51,9 +51,9 @@ class MediaTest {
     }
 
     /** Phoenix's call for a video of [width], [height] and [bitrate] that it holds to its 720p preset. */
-    private fun videoTranscode(id: Int, width: Int = 3840, height: Int = 2160, bitrate: Double = 40e6, seconds: Long = 10): MediaTranscoder.TranscodeVideo {
+    private fun videoTranscode(id: Int, width: Int = 3840, height: Int = 2160, bitrate: Double = 40e6, seconds: Long = 10, codec: String = "video/avc", frameRate: Double = 60.0): MediaTranscoder.TranscodeVideo {
         val config = MediaTranscoder.TranscodeVideo.Config(1280, 720, 30.0, 0, "medium", 2_250_000L, 2, false, false, false, 1, 2, 128_000L)
-        val metadata = MediaTranscoder.TranscodeVideo.Metadata(width.toDouble(), height.toDouble(), seconds * 1000, bitrate, "mp4", 60.0, false, 0)
+        val metadata = MediaTranscoder.TranscodeVideo.Metadata(width.toDouble(), height.toDouble(), seconds * 1000, bitrate, codec, frameRate, false, 0)
         return MediaTranscoder.TranscodeVideo(id, VIDEO, "video/mp4", config, metadata)
     }
 
@@ -108,6 +108,43 @@ class MediaTest {
             assertEquals(Triple(640, 362, 500_000L), transcodePreset(videoTranscode(1, width = 640, height = 361, bitrate = 500_000.0)))
         } finally {
             board.set(videoQualitySwitch, false)
+        }
+    }
+
+    @Test
+    fun `keeps a video's own frame rate up to 60 when better video quality is enabled`() {
+        fun frameRate(source: Double): Double {
+            transcodePreset(videoTranscode(1, frameRate = source))
+            return assertNotNull(observedConfig).frame_rate
+        }
+        assertEquals(30.0, frameRate(60.0))
+        board.set(videoQualitySwitch, true)
+        try {
+            assertEquals(50.0, frameRate(50.0))
+            assertEquals(60.0, frameRate(240.0))
+            // A file that doesn't tell its frame rate.
+            assertEquals(30.0, frameRate(0.0))
+        } finally {
+            board.set(videoQualitySwitch, false)
+        }
+    }
+
+    // Phoenix uploads the original when the transcoded video is not smaller, so a VP9 video can't keep its bitrate.
+    @Test
+    fun `transcodes a VP9 video with either video switch on, at a bitrate that makes it smaller`() {
+        fun transcode(codec: String) = transcodePreset(videoTranscode(1, width = 1080, height = 1920, bitrate = 4_500_000.0, codec = codec))
+        val vp9 = "video/x-vnd.on2.vp9"
+        board.set(videoQualitySwitch, true)
+        try {
+            assertEquals(Triple(1080, 1920, 4_500_000L), transcode("video/avc"))
+            assertEquals(Triple(1080, 1920, 3_497_600L), transcode(vp9))
+            board.set(originalVideosSwitch, true)
+            assertEquals(Triple(1080, 1920, 3_497_600L), transcode(vp9))
+            board.set(videoQualitySwitch, false)
+            assertEquals(PICKED, transcode(vp9))
+        } finally {
+            board.set(videoQualitySwitch, false)
+            board.set(originalVideosSwitch, false)
         }
     }
 

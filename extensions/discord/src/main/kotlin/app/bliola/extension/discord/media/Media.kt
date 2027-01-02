@@ -5,6 +5,7 @@
 
 package app.bliola.extension.discord.media
 
+import android.media.MediaFormat
 import app.bliola.extension.discord.premium.LocalNitro
 import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.Phoenix
@@ -29,6 +30,8 @@ private const val BEST_BITRATE = 7_000_000L
 private const val LEAST_BITRATE = 300_000L
 private const val MOST_AUDIO_BITRATE = 128_000L
 
+private const val MOST_FRAME_RATE = 60.0
+
 private const val HEIC_QUALITY = 0.95
 private val ORIGINAL_TYPES = setOf("image/jpeg", "image/png", "image/gif", "image/webp")
 
@@ -36,31 +39,39 @@ private data class Dimensions(val width: Int, val height: Int)
 
 private class Decoded(val original: ByteArray?, val size: Dimensions? = null)
 
-// Phoenix holds a video's shorter side and bitrate to one of five presets and passes Java the result. This puts in its
-// best preset by Phoenix's own math: no more than the video has, in its proportions, with even sides. A video that
-// could then pass the upload limit keeps the preset Phoenix picked. Java falls back to a size the phone can encode.
+private val MediaTranscoder.TranscodeVideo.isVp9 get() = metadata.format == MediaFormat.MIMETYPE_VIDEO_VP9
+
+// Phoenix holds a video's shorter side and bitrate to one of five presets and its frame rate to 30, and passes Java the
+// result. This puts in its best preset by Phoenix's own math, at up to 60 frames a second: no more than the video has,
+// in its proportions, with even sides. A video that could then pass the upload limit keeps the preset Phoenix picked.
+// Java falls back to a size the phone can encode.
 fun betterVideoQuality(switch: Switch) {
     LocalNitro.ensureTracking()
     switch.gated {
         Host.edit(MediaTranscoder.TranscodeVideo) { video ->
             val source = video.metadata
-            val bitrate = source.bit_rate.toLong().coerceIn(LEAST_BITRATE, BEST_BITRATE)
+            val sourceBitrate = source.bit_rate.toLong()
+            // Phoenix uploads the original when the transcoded video is not smaller, so VP9 gets less than its own bitrate,
+            // which includes audio. An encoder can overshoot, so a fifth stays free, here and of the upload limit.
+            val mostBitrate = if (video.isVp9) (sourceBitrate - MOST_AUDIO_BITRATE) / 5 * 4 else sourceBitrate
+            val bitrate = mostBitrate.coerceIn(LEAST_BITRATE, BEST_BITRATE)
             val size = (bitrate + MOST_AUDIO_BITRATE) * source.duration_ms / 8000
-            // An encoder can overshoot its bitrate, so a fifth of the limit stays free.
             if (size !in 1..uploadLimit() / 5 * 4) return@edit
             val scale = minOf(1.0, BEST_SIDE / minOf(source.width, source.height))
             video.config.width = evenSide(source.width * scale)
             video.config.height = evenSide(source.height * scale)
             video.config.bitrate = bitrate
+            video.config.frame_rate = maxOf(video.config.frame_rate, minOf(source.frame_rate, MOST_FRAME_RATE))
         }
     }
 }
 
 private fun evenSide(side: Double) = side.roundToInt().let { it + it % 2 }
 
-// Phoenix uploads what Java's transcode hands back. A video within the account's upload limit is handed back as it
-// is, and a larger one goes on to Java. The patch registers this after betterVideoQuality, so a video that goes on
-// keeps the best preset when that switch is on.
+// Phoenix uploads what Java's transcode hands back, or the original when that is not smaller. A video within the
+// account's upload limit is handed back as it is. A larger one goes on to Java, and so does VP9, which iPhones don't play
+// in Discord. The patch registers this after betterVideoQuality, so a video that goes on keeps the best preset when that
+// switch is on.
 fun uploadOriginalVideos(switch: Switch) {
     LocalNitro.ensureTracking()
     val describing = ConcurrentHashMap.newKeySet<Int>()
@@ -68,6 +79,7 @@ fun uploadOriginalVideos(switch: Switch) {
     Phoenix.ungated { Host.edit(MediaTranscoder.Cancel) { describing -= it.id } }
     switch.gated {
         Host.take(MediaTranscoder.TranscodeVideo) { video ->
+            if (video.isVp9) return@take false
             describing += video.id
             val describe = { id: Int -> MediaPicker.Describe(id, listOf(video.file)) }
             Host.request(MediaPicker.Describe, Described, Described::id, describe) { described ->
