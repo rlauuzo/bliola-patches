@@ -41,6 +41,18 @@ public final class ViewBatch {
         return this;
     }
 
+    public ViewBatch delete(List<Integer> nodes) {
+        ViewOpsKt.op(ops, new ViewOp.Delete(nodes));
+        return this;
+    }
+
+    /** Brings back the given deleted view and those deleted with it, which Discord encodes as op 11. */
+    public ViewBatch revive(int node) {
+        ops.u8(11);
+        ops.i32(node);
+        return this;
+    }
+
     public byte[] bytes() {
         byte[] header = ViewOpsKt.emptyViewBatch();
         byte[] body = ops.bytes();
