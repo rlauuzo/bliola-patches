@@ -40,7 +40,8 @@ private val CREATE_UPLOADS = Route(CreateMessageAttachments.method, CreateMessag
 // A forward to several chats is one request each, which should not wait for each other's files.
 private val workers = Executors.newCachedThreadPool { task -> Thread(task, "bliola-forward").apply { isDaemon = true } }
 
-// The ids of the forwards being copied. Discord's host never got them, so a cancel of one is the patch's to follow.
+// The ids of the forwards being copied. Discord's host never got them, so a cancel of one is the patch's to follow. An
+// id goes before its forward is answered, since Phoenix may use it again after that.
 private val copying = ConcurrentHashMap.newKeySet<Int>()
 
 private class Copy(val text: String, val files: List<Attachment>)
@@ -69,13 +70,12 @@ fun forwardWithoutSource(switch: Switch) {
                     makeCopy(forward, source)
                     // Passed on under its own id, so Discord gets the server's answer. Rest would send it again after a
                     // 429, which in a channel with slowmode can be hours later.
-                    if (request.id in copying) Host.call(Networking.Request, request)
+                    if (copying.remove(request.id)) Host.call(Networking.Request, request)
                 } catch (e: Exception) {
+                    copying.remove(request.id)
                     Log.w("Bliola", "cannot forward a message without its source", e)
                     // Phoenix may send a request again after a server error.
                     forward.respond(400, JSONObject().put("message", "Could not copy the message to forward").put("code", 0))
-                } finally {
-                    copying.remove(request.id)
                 }
             }
             false
