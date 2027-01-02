@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v1.2.0-dev.9** (`dev`) · **23 patches** across **1 app** · back to [README](README.md)
+> Generated from `patches-list.json` — **v1.2.0-dev.10** (`dev`) · **24 patches** across **1 app** · back to [README](README.md)
 
 ---
 
@@ -12,6 +12,7 @@
 |---|---|
 | **Always use Phoenix** | Always starts Phoenix, Discord's new native client, including on accounts without access to it. This patch requires an arm64-v8a device. |
 | **Appearance** | Adds switches in the Bliola menu to show your phone's own emoji, to give Discord the colors of your wallpaper and to put the Bliola dog on seven of Discord's app icons. Before you patch again without this patch, turn the dog icons off, or Discord loses its launcher icon. |
+| **Call sounds** | Brings back the sounds for joining, leaving, streams and more, which Google Play doesn't deliver to patched apps. Downloads 3 MB from Discord while patching. |
 | **Calls** | Adds switches in the Bliola menu to stay in DM calls nobody joins and to talk through your phone's microphone while Bluetooth headphones play in media quality. |
 | **Clone** | Changes the package name and the app name, so the patched app installs alongside Discord. Purchases and linking a Samsung account may not work in the clone.<br><sub>Options: Package name, App name</sub> |
 | **Disable Play Store updates** | Keeps the Play Store from offering updates, and lets you install an older version of Discord over a newer one. To go back to an app without this patch, uninstall this one first. |

@@ -33,11 +33,11 @@ button.
 ## Patches list
 
 <!-- PATCHES_START -->
-> **[v1.2.0-dev.9](https://github.com/rlauuzo/bliola-patches/releases/tag/v1.2.0-dev.9)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`dev`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**23 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
+> **[v1.2.0-dev.10](https://github.com/rlauuzo/bliola-patches/releases/tag/v1.2.0-dev.10)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`dev`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**24 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
 
 | # | App | Patches | Version | Package |
 |---|---|---|---|---|
-| 1 | [**Discord**](PATCHES.md#discord-comdiscord) | 23 | `359.24 - Stable` | [`com.discord`](https://play.google.com/store/apps/details?id=com.discord) |
+| 1 | [**Discord**](PATCHES.md#discord-comdiscord) | 24 | `359.24 - Stable` | [`com.discord`](https://play.google.com/store/apps/details?id=com.discord) |
 <!-- PATCHES_END -->
 
 ## Building locally

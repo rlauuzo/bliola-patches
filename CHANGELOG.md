@@ -1,3 +1,9 @@
+## [1.2.0-dev.10](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.9...v1.2.0-dev.10) (2027-01-02)
+
+### ✨ New Features
+
+* **Discord:** Add Call sounds ([#107](https://github.com/rlauuzo/bliola-patches/issues/107)) ([185f36e](https://github.com/rlauuzo/bliola-patches/commit/185f36e5401e0ce65250004999dea02853f6e2dc))
+
 ## [1.2.0-dev.9](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.8...v1.2.0-dev.9) (2027-01-02)
 
 ### ✨ New Features
