@@ -171,16 +171,6 @@ class RoleMarksTest {
         assertTrue(renderChat(id = "61").badges().isEmpty())
     }
 
-    // Draft preview puts its message in the server the rail shows.
-    @Test
-    fun `keeps the server of a channel when a later message names another`() {
-        message()
-        renderChat()
-        answer()
-        FakeDiscord.received("MESSAGE_CREATE", """{"id":"63","channel_id":"9","guild_id":"51","author":{"id":"7"}}""")
-        assertEquals(listOf(wire(StaffTag.ADMIN.name)), renderChat().badges().map { it["text"] })
-    }
-
     // The history Discord answers with doesn't name the server of its messages.
     @Test
     fun `asks for the server of a channel once and marks the messages of its history`() {
@@ -192,6 +182,29 @@ class RoleMarksTest {
         renderChat(id = "62")
         assertEquals(listOf("/channels/11"), requests.map { it.url.substringAfter("/v9") })
         answer(channel = """{"id":"11","guild_id":"$SERVER"}""")
+        assertEquals(listOf(wire(StaffTag.ADMIN.name)), renderNothing().badges().map { it["text"] })
+    }
+
+    @Test
+    fun `asks for the channel of direct messages once`() {
+        FakeDiscord.history("""[{"id":"63","channel_id":"12","author":{"id":"7"}}]""")
+        renderChat(id = "63")
+        answer(channel = """{"id":"12","type":1}""")
+        assertTrue(renderChat(id = "63").badges().isEmpty())
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun `marks the messages already drawn once a new one names the server that Discord failed to tell`() {
+        message()
+        renderChat()
+        answer()
+        FakeDiscord.history("""[{"id":"65","channel_id":"13","author":{"id":"7"}}]""")
+        renderChat(id = "65")
+        requests.forEach { Host.send(Http(id = it.id, status = 500)) }
+        requests.clear()
+        while (queued.isNotEmpty()) FakeDiscord.deliver(queued.removeFirst())
+        FakeDiscord.received("MESSAGE_CREATE", """{"id":"66","channel_id":"13","guild_id":"$SERVER","author":{"id":"8"}}""")
         assertEquals(listOf(wire(StaffTag.ADMIN.name)), renderNothing().badges().map { it["text"] })
     }
 

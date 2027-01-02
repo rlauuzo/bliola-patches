@@ -282,7 +282,7 @@ internal object Members {
         var awaited = messages.update(id) { users }
         // Discord names the server in gateway events, but not in the history it answers with.
         val server = message.opt("guild_id")
-        if (server is String) session.servers.values.putIfAbsent(channel, Optional.of(server))
+        if (server is String && session.servers.values.putIfAbsent(channel, Optional.of(server)) == null) awaited = true
         if (person) awaited = store(server, message.optJSONObject("member"), author) || awaited
         mentions.forEach { user -> awaited = store(server, user.optJSONObject("member"), user.opt("id")) || awaited }
         refreshIf(awaited)
