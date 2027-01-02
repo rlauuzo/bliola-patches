@@ -69,6 +69,7 @@ internal fun clearOnLogout(archive: MessageArchive) = Rest.edit(Logout1) { archi
  * background, and puts it back into the history Discord answers with. One deleted on this phone goes as usual.
  */
 internal fun keepDeletedMessages(switch: Switch, archive: MessageArchive) = switch.gated {
+    ChatChannel.follow()
     val seen = latest<String, JSONObject>(MAX_MESSAGES)
     val deletedHere = HashSet<String>()
 
@@ -120,11 +121,9 @@ internal fun keepDeletedMessages(switch: Switch, archive: MessageArchive) = swit
         // A kept message's author may be blocked since.
         val kept = archive.kept(request.channelId).filterNot(::hides).ifEmpty { return@onHistory }
         val limit = runCatching { request.limit }.getOrDefault(DEFAULT_LIMIT).toInt()
-        // Hide blocked messages may have left messages without an id here, which only count for the page's length.
-        val (shown, hidden) = history.partition { it.json.has("id") }
-        val page = pageWith(kept.map(::Message), shown, request, limit, full = history.size >= limit)
+        val page = pageWith(kept.map(::Message), history, request, limit, full = history.size >= limit)
         history.clear()
-        history.addAll(page + hidden)
+        history.addAll(page)
     }
     Views.edit(ROW_BODY) { if (parent?.let(ChatRows::messageOf)?.let(archive::isKept) == true) background = DELETED_BACKGROUND }
 }

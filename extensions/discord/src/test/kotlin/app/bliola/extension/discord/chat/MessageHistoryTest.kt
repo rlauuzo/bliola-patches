@@ -5,6 +5,7 @@ package app.bliola.extension.discord.chat
 import app.bliola.extension.discord.phoenix.FakeDiscord
 import app.bliola.extension.discord.phoenix.Node
 import app.bliola.extension.discord.phoenix.ViewBatch
+import app.bliola.extension.discord.phoenix.chatBody
 import app.bliola.extension.discord.phoenix.node
 import app.bliola.extension.discord.phoenix.render
 import app.bliola.extension.discord.settings.Applies
@@ -301,6 +302,20 @@ class MessageHistoryTest {
     }
 
     @Test
+    fun `marks a deleted picture that was forwarded to another channel`() {
+        val picture = "https://cdn.discordapp.com/attachments/9/74/fox.png"
+        create(4)
+        create(5, content = "", extra = ""","attachments":[{"url":"$picture"}]""")
+        event(
+            "MESSAGE_CREATE",
+            """{"id":"${first + 6}","channel_id":"8","author":{"id":"3"},"message_snapshots":[{"message":{"attachments":[{"url":"$picture"}]}}]}"""
+        )
+        delete(5)
+        val chat = chatBody(listOf("${first + 4}"), row(node("image", "uri" to wire(picture))))
+        assertEquals(listOf(true), red(chat))
+    }
+
+    @Test
     fun `marks a deleted forward by the picture it shows`() {
         val picture = "https://cdn.discordapp.com/attachments/9/73/dog.png"
         create(5, content = "", extra = ""","message_snapshots":[{"message":{"attachments":[{"url":"$picture"}]}}]""")
@@ -402,7 +417,6 @@ class MessageHistoryTest {
         fun install() {
             FakeDiscord.install()
             Messages.edit { edited += it.id }
-            // Registered first, so its messages are gone before history is filled.
             hide = board.add("hideBlockedMessages", "Chat", "Hide blocked messages", "", default = false, Applies.AT_ONCE)
                 .also { hideBlockedMessages(it, emptySet()) { } }
             deletes = board.add("keepDeletedMessages", "Chat", "Keep deleted messages", "", default = false, Applies.AT_ONCE)
