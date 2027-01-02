@@ -156,19 +156,6 @@ class RoleMarksTest {
         assertEquals(1, chat.withProp("accessibilityId") { it == wire("message.timestamp:60") }.size)
     }
 
-    // Discord draws the messages it saved before it signs in, which starts the members and roles over.
-    @Test
-    fun `asks for the roles of a saved message again once Discord signs in`() {
-        FakeDiscord.saved("""{"id":"64","channel_id":"9","author":{"id":"7"}}""")
-        renderChat(id = "64")
-        assertTrue(requests.isNotEmpty())
-        FakeDiscord.received("READY", "{}")
-        Phoenix.connect(enqueue = { queued += it }, call = { requests += OwnCalls.request(it) })
-        requests.clear()
-        renderNothing()
-        assertTrue(requests.isNotEmpty())
-    }
-
     // Role 5 trades administrator for managing the server, 32.
     @Test
     fun `relabels a badge when its role's permissions change`() {
@@ -247,6 +234,19 @@ class RoleMarksTest {
         val chat = renderChat("@Ocho")
         assertTrue(chat.badges().isEmpty())
         assertEquals(listOf(null), chat.spanColors())
+    }
+
+    // Discord draws the messages it saved before it signs in, which starts the members and roles over.
+    @Test
+    fun `asks for the roles of a saved message again once Discord signs in`() {
+        FakeDiscord.saved("""{"id":"64","channel_id":"9","author":{"id":"7"}}""")
+        renderChat(id = "64")
+        assertTrue(requests.isNotEmpty())
+        FakeDiscord.received("READY", "{}")
+        Phoenix.connect(enqueue = { queued += it }, call = { requests += OwnCalls.request(it) })
+        requests.clear()
+        renderNothing()
+        assertTrue(requests.isNotEmpty())
     }
 
     companion object {
