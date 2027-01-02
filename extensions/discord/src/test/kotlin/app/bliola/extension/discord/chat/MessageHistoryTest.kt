@@ -343,6 +343,15 @@ class MessageHistoryTest {
         assertEquals(listOf<String?>("a"), quotes(5))
     }
 
+    // The archive has the edit from before the restart, and Phoenix's saved copy may not.
+    @Test
+    fun `quotes an earlier version once when the saved copy still says it`() {
+        archive.addEdit("${first + 5}", "a")
+        FakeDiscord.saved(json(5, content = "a"))
+        answered("limit=50", "[${json(5, content = "b")}]")
+        assertEquals(listOf<String?>("a"), quotes(5))
+    }
+
     @Test
     fun `quotes earlier versions in the color of Discord's timestamps`() {
         create(5, content = "a")
