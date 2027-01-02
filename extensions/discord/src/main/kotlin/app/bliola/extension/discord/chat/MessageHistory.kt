@@ -8,6 +8,7 @@ package app.bliola.extension.discord.chat
 import app.bliola.extension.discord.phoenix.sendToPhoenix
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.application
+import app.reseam.discord.phoenix.Messages
 import app.reseam.discord.phoenix.discord.Message
 import app.reseam.discord.phoenix.discord.MessageFlags
 import app.reseam.discord.phoenix.gateway.Gateway
@@ -69,6 +70,7 @@ internal fun clearOnLogout(archive: MessageArchive) = Rest.edit(Logout1) { archi
  * background, and puts it back into the history Discord answers with. One deleted on this phone goes as usual.
  */
 internal fun keepDeletedMessages(switch: Switch, archive: MessageArchive) = switch.gated {
+    ChatChannel.follow()
     val seen = latest<String, JSONObject>(MAX_MESSAGES)
     val deletedHere = HashSet<String>()
 
@@ -115,16 +117,14 @@ internal fun keepDeletedMessages(switch: Switch, archive: MessageArchive) = swit
         deletingHere(request.channelId, request.messageId).also { send -> if (!send) request.respond(204) }
     }
 
-    Rest.onResponse(ListMessages) { request, history ->
+    // This runs before any feature changes the messages, so each gets to change the kept ones too.
+    Messages.onHistory { request, history ->
         // A kept message's author may be blocked since.
-        val kept = archive.kept(request.channelId).filterNot(::hides).ifEmpty { return@onResponse }
-        kept.forEach(ChatRows::index)
+        val kept = archive.kept(request.channelId).filterNot(::hides).ifEmpty { return@onHistory }
         val limit = runCatching { request.limit }.getOrDefault(DEFAULT_LIMIT).toInt()
-        // Hide blocked messages may have left messages without an id here, which only count for the page's length.
-        val (shown, hidden) = history.body.partition { it.json.has("id") }
-        val page = pageWith(kept.map(::Message), shown, request, limit, full = history.body.size >= limit)
-        history.body.clear()
-        history.body.addAll(page + hidden)
+        val page = pageWith(kept.map(::Message), history, request, limit, full = history.size >= limit)
+        history.clear()
+        history.addAll(page)
     }
     Views.edit(ROW_BODY) { if (parent?.let(ChatRows::messageOf)?.let(archive::isKept) == true) background = DELETED_BACKGROUND }
 }

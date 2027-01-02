@@ -5,11 +5,13 @@ package app.bliola.extension.discord.chat
 import app.bliola.extension.discord.phoenix.FakeDiscord
 import app.bliola.extension.discord.phoenix.Node
 import app.bliola.extension.discord.phoenix.ViewBatch
+import app.bliola.extension.discord.phoenix.chatBody
 import app.bliola.extension.discord.phoenix.node
 import app.bliola.extension.discord.phoenix.render
 import app.bliola.extension.discord.settings.Applies
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
+import app.reseam.discord.phoenix.Messages
 import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.Networking
@@ -290,6 +292,58 @@ class MessageHistoryTest {
     }
 
     @Test
+    fun `tells a picture from its forward in the same chat`() {
+        val picture = "https://cdn.discordapp.com/attachments/9/72/cat.png"
+        val row = row(node("image", "uri" to wire(picture)))
+        create(5, content = "", extra = ""","attachments":[{"url":"$picture"}]""")
+        create(6, content = "", extra = ""","message_snapshots":[{"message":{"attachments":[{"url":"$picture"}]}}]""")
+        delete(5)
+        assertEquals(listOf(false), red(row))
+    }
+
+    @Test
+    fun `marks a deleted picture that was forwarded to another channel`() {
+        val picture = "https://cdn.discordapp.com/attachments/9/74/fox.png"
+        create(4)
+        create(5, content = "", extra = ""","attachments":[{"url":"$picture"}]""")
+        event(
+            "MESSAGE_CREATE",
+            """{"id":"${first + 6}","channel_id":"8","author":{"id":"3"},"message_snapshots":[{"message":{"attachments":[{"url":"$picture"}]}}]}"""
+        )
+        delete(5)
+        val chat = chatBody(listOf("${first + 4}"), row(node("image", "uri" to wire(picture))))
+        assertEquals(listOf(true), red(chat))
+    }
+
+    // Each post of a bot may show the same logo beside a picture of its own.
+    @Test
+    fun `marks a deleted message by the picture that only it shows`() {
+        val files = { name: String -> """{"url":"https://cdn.discordapp.com/attachments/9/75/$name.png"}""" }
+        val image = { name: String -> node("image", "uri" to wire("https://cdn.discordapp.com/attachments/9/75/$name.png")) }
+        create(5, content = "", extra = ""","attachments":[${files("logo")},${files("one")}]""")
+        create(6, content = "", extra = ""","attachments":[${files("logo")},${files("two")}]""")
+        delete(5)
+        assertEquals(listOf(true, false), red(row(image("logo"), image("one")), row(image("logo"), image("two"))))
+    }
+
+    @Test
+    fun `marks a deleted forward by the picture it shows`() {
+        val picture = "https://cdn.discordapp.com/attachments/9/73/dog.png"
+        create(5, content = "", extra = ""","message_snapshots":[{"message":{"attachments":[{"url":"$picture"}]}}]""")
+        delete(5)
+        assertEquals(listOf(true), red(row(node("image", "uri" to wire(picture)))))
+    }
+
+    // After a restart, the archive is all that knows an old message.
+    @Test
+    fun `passes a message it puts back to the other features`() {
+        archive.keep(JSONObject(json(5)))
+        edited.clear()
+        assertEquals(listOf(6, 5, 4), ids("limit=50", 6, 4))
+        assertEquals(setOf(6, 5, 4), edited.map { it.toInt() - first }.toSet())
+    }
+
+    @Test
     fun `marks no reply to a kept message`() {
         deleted(5)
         val author = node("view", "accessibilityId" to wire("message.author:${first + 6}"))
@@ -358,6 +412,9 @@ class MessageHistoryTest {
 
     companion object {
         private var nextFirst = 1_000
+
+        // The messages another feature gets to change.
+        private val edited = mutableListOf<String>()
         private const val API = "https://discord.com/api/v9"
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private val archive = MessageArchive(File.createTempFile("bliola", null).apply { delete(); deleteOnExit() })
@@ -370,7 +427,7 @@ class MessageHistoryTest {
         @JvmStatic
         fun install() {
             FakeDiscord.install()
-            // Registered first, so its messages are gone before history is filled.
+            Messages.edit { edited += it.id }
             hide = board.add("hideBlockedMessages", "Chat", "Hide blocked messages", "", default = false, Applies.AT_ONCE)
                 .also { hideBlockedMessages(it, emptySet()) { } }
             deletes = board.add("keepDeletedMessages", "Chat", "Keep deleted messages", "", default = false, Applies.AT_ONCE)

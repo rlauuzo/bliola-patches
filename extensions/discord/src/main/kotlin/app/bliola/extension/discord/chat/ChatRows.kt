@@ -22,19 +22,23 @@ private val MESSAGE_IDS = listOf(MessageTimestamp, MessageAuthor, MessageAvatar,
  * on the guest's thread.
  */
 internal object ChatRows {
-    private val byMedia = latest<String, Set<String>>(MAX_MEDIA)
+    // The ids of the messages that show a path, each with its channel.
+    private val byMedia = latest<String, Map<String, String?>>(MAX_MEDIA)
 
     fun index(message: JSONObject) {
         val id = message.opt("id") as? String ?: return
-        media(message).forEach { byMedia[it] = byMedia[it].orEmpty() + id }
+        media(message).forEach { byMedia[it] = byMedia[it].orEmpty() + (id to message.opt("channel_id") as? String) }
     }
 
     /**
      * The id of [row]'s message. A row that continues its author's messages with media alone carries no message id, so
-     * it is known by its media, or null when several messages show the same.
+     * it is known by its media, or null when several messages of its channel show the same.
      */
-    fun messageOf(row: View): String? =
-        carriedId(row) ?: row.findAll(view { }).firstNotNullOfOrNull { shown -> (shown.src ?: shown.uri)?.let { byMedia[path(it)] }?.singleOrNull() }
+    fun messageOf(row: View): String? = carriedId(row) ?: row.findAll(view { }).firstNotNullOfOrNull { shown ->
+        (shown.src ?: shown.uri)?.let { byMedia[path(it)] }?.let { messages ->
+            messages.keys.singleOrNull() ?: ChatChannel.of(row)?.let { messages.filterValues(it::equals).keys.singleOrNull() }
+        }
+    }
 
     /** The message named by the row that [list]'s row event [row] is about, or null as in [carriedId]. */
     fun messageAt(list: View, row: WireValue): String? = row.field("index")?.int()?.let(list::row)?.let(::carriedId)
@@ -42,7 +46,11 @@ internal object ChatRows {
     /** The message [row] names itself, or null for a row that shows media alone, which another message may show too. */
     fun carriedId(row: View): String? = MESSAGE_IDS.firstNotNullOfOrNull { ids -> row.find(ids.match)?.let(ids::keyOf) }
 
-    private fun media(message: JSONObject): List<String> {
+    // A forward shows the media of the messages in its snapshots.
+    private fun media(message: JSONObject): List<String> =
+        (listOf(message) + message.optJSONArray("message_snapshots").objects().mapNotNull { it.optJSONObject("message") }).flatMap(::ownMedia)
+
+    private fun ownMedia(message: JSONObject): List<String> {
         val embedded = message.optJSONArray("embeds").objects()
             .flatMap { embed -> listOf("image", "thumbnail", "video").mapNotNull(embed::optJSONObject) }
         val served = (message.optJSONArray("attachments").objects() + embedded)
