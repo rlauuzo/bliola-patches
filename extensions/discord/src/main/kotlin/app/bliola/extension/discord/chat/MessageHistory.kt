@@ -84,17 +84,20 @@ internal fun keepDeletedMessages(switch: Switch, archive: MessageArchive) = swit
         return true
     }
 
-    readMessages { message ->
-        val known = seen[message.id]
+    // Copies what Discord sent, since other features then change the same message.
+    fun remember(message: Message) {
+        val sent = JSONObject(message.json.toString())
         if (message is MessageUpdate) {
             // An update may carry only what changed.
-            known ?: return@readMessages
-            message.json.keys().forEach { known.put(it, message.json.get(it)) }
+            seen[message.id]?.let { known -> sent.keys().forEach { known.put(it, sent.get(it)) } }
         } else {
-            seen[message.id] = message.json
+            seen[message.id] = sent
         }
-        ChatRows.index(message.json)
     }
+
+    Messages.onReceived(::remember)
+    Messages.onSaved { message -> if (message.id !in seen) remember(message) }
+    readMessages { message -> ChatRows.index(message.json) }
     Gateway.on(MessageDelete) { delete -> !keep(delete.json.opt("id"), delete.json.opt("guild_id")) }
     Gateway.on(MessageDeleteBulk) { delete ->
         val ids = delete.json.optJSONArray("ids") ?: return@on true
@@ -126,7 +129,10 @@ internal fun keepDeletedMessages(switch: Switch, archive: MessageArchive) = swit
         history.clear()
         history.addAll(page)
     }
-    Views.edit(ROW_BODY) { if (parent?.let(ChatRows::messageOf)?.let(archive::isKept) == true) background = DELETED_BACKGROUND }
+    // A row drawn later may tell the channel. Checking all rows again at each change in the list takes long, so that
+    // starts only once a row has missed its channel.
+    val list = view { has({ ChatRows.hasMissedChannel }, true); matching(MESSAGE_LIST) }
+    Views.edit(ROW_BODY, around = list) { if (parent?.let(ChatRows::messageOf)?.let(archive::isKept) == true) background = DELETED_BACKGROUND }
 }
 
 /**

@@ -25,6 +25,9 @@ internal object ChatRows {
     // The ids of the messages that show a path, each with its channel.
     private val byMedia = latest<String, Map<String, String?>>(MAX_MEDIA)
 
+    var hasMissedChannel = false
+        private set
+
     fun index(message: JSONObject) {
         val id = message.opt("id") as? String ?: return
         media(message).forEach { byMedia[it] = byMedia[it].orEmpty() + (id to message.opt("channel_id") as? String) }
@@ -36,7 +39,8 @@ internal object ChatRows {
      */
     fun messageOf(row: View): String? = carriedId(row) ?: row.findAll(view { }).firstNotNullOfOrNull { shown ->
         (shown.src ?: shown.uri)?.let { byMedia[path(it)] }?.let { messages ->
-            messages.keys.singleOrNull() ?: ChatChannel.of(row)?.let { messages.filterValues(it::equals).keys.singleOrNull() }
+            messages.keys.singleOrNull() ?: ChatChannel.of(row).also { if (it == null) hasMissedChannel = true }
+                ?.let { messages.filterValues(it::equals).keys.singleOrNull() }
         }
     }
 
