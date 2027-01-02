@@ -121,6 +121,15 @@ class QuickActionsTest {
     }
 
     @Test
+    fun `replies to an own message that Phoenix had only from its saved copy`() {
+        FakeDiscord.saved("""{"id":"${first + 1}","channel_id":"9","author":{"id":"1"},"content":"m","type":0}""")
+        chat(row(1))
+        assertFalse(doubleTap())
+        pass(700)
+        assertEquals(1, sheetsOpened())
+    }
+
+    @Test
     fun `deletes exactly the tapped message on a third tap, and replies to none`() {
         create(1)
         create(2)

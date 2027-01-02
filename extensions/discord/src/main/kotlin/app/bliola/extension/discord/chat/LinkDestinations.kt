@@ -7,7 +7,6 @@ package app.bliola.extension.discord.chat
 import android.icu.text.IDNA
 import app.bliola.extension.discord.layout.EMOJI_OR_STICKER
 import app.bliola.extension.discord.settings.Switch
-import app.reseam.discord.phoenix.Messages
 import app.reseam.discord.phoenix.ui.ViewProps
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.color
@@ -34,9 +33,9 @@ internal class MaskedLink(val before: String, val site: String?, val inSpoiler: 
  */
 fun showLinkDestinations(switch: Switch) = switch.gated {
     val messages = Recent<String, List<MaskedLink>>(MAX_MESSAGES)
-    Messages.edit { message ->
+    readMessages { message ->
         // An update may carry only what changed.
-        val content = message.json.opt("content") as? String ?: return@edit
+        val content = message.json.opt("content") as? String ?: return@readMessages
         if (messages.update(message.id) { old -> maskedLinks(content).takeIf { it.isNotEmpty() || old != null } }) Views.refresh()
     }
     Views.edit(MESSAGE_TEXT) { message ->

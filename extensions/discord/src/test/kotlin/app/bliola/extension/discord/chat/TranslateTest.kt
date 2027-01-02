@@ -146,6 +146,13 @@ class TranslateTest {
     }
 
     @Test
+    fun `offers to translate a message that Phoenix had only from its saved copy`() {
+        FakeDiscord.saved("""{"id":"${first + 1}","channel_id":"9","author":{"id":"3"},"content":"hallo"}""")
+        longPressRow(list(textRow(1)))
+        assertEquals(listOf("Translate message", "Translate chat"), labels())
+    }
+
+    @Test
     fun `translates every message drawn of a chat in one request, until it is turned off`() {
         create(1)
         create(2)

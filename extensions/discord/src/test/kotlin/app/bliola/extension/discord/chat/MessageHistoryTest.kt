@@ -110,6 +110,24 @@ class MessageHistoryTest {
         assertEquals("3", kept[1].getJSONObject("author").getString("id"))
     }
 
+    // A restarted Discord draws the messages it saved before it asks for new ones.
+    @Test
+    fun `keeps a deleted message that Phoenix had only from its saved copy`() {
+        FakeDiscord.saved(json(5))
+        assertNull(delete(5))
+        assertEquals(listOf(6, 5), ids("limit=50", 6))
+    }
+
+    // Phoenix may save an edit after it read the message again.
+    @Test
+    fun `keeps what Discord sent when an older saved copy comes after it`() {
+        create(5)
+        update(5, """"content":"edited"""")
+        FakeDiscord.saved(json(5))
+        assertNull(delete(5))
+        assertEquals("edited", page("limit=50", 6).last().getString("content"))
+    }
+
     @Test
     fun `passes on the delete of a message it never saw`() {
         assertNotNull(delete(5))
@@ -288,6 +306,22 @@ class MessageHistoryTest {
         assertEquals(emptyList(), quotes(5))
         listOf("b", "c", "d", "e").forEach { update(5, """"content":"$it"""") }
         assertEquals(listOf<String?>("d\nc\nb"), quotes(5))
+    }
+
+    @Test
+    fun `shows what a message said in Phoenix's saved copy when it was edited while Discord was closed`() {
+        FakeDiscord.saved(json(5, content = "a"))
+        answered("limit=50", "[${json(5, content = "b")}]")
+        assertEquals(listOf<String?>("a"), quotes(5))
+    }
+
+    // The archive has the edit from before the restart, and Phoenix's saved copy may not.
+    @Test
+    fun `quotes an earlier version once when the saved copy still says it`() {
+        archive.addEdit("${first + 5}", "a")
+        FakeDiscord.saved(json(5, content = "a"))
+        answered("limit=50", "[${json(5, content = "b")}]")
+        assertEquals(listOf<String?>("a"), quotes(5))
     }
 
     @Test
