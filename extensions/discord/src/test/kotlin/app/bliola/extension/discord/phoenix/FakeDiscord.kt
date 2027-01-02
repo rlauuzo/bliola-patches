@@ -3,6 +3,7 @@
 package app.bliola.extension.discord.phoenix
 
 import app.reseam.discord.phoenix.Phoenix
+import app.reseam.discord.phoenix.host.Database
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.HostCall
 import app.reseam.discord.phoenix.host.HostMethod
@@ -47,7 +48,7 @@ internal object FakeDiscord {
         if (Phoenix.installed) return
         // The runtime lists the calls and events it uses, but not their modules.
         val names = Phoenix::class.java.getResource("/META-INF/phoenix/host-names.txt")!!.readText().lines() +
-                listOf("Networking", "AppIcon", "MediaTranscoder", "MediaPicker", "Clipboard", "WebSocket", "Timing", "Voice")
+                listOf("Networking", "AppIcon", "MediaTranscoder", "MediaPicker", "Clipboard", "WebSocket", "Timing", "Voice", "Database")
         Phoenix.install(names.toTypedArray(), VIEW_PROPS.toTypedArray())
         handleGatewayFrames()
         Host.onEvent(Http) { lastHttp = it }
@@ -111,6 +112,12 @@ internal object FakeDiscord {
         Host.send(Http(id = 7, status = 200, payload = messages.toByteArray()))
         deliver(response)
         return JSONArray(lastHttp!!.payload.decodeToString())
+    }
+
+    /** Has Phoenix read [message] from the copy of it that it saved. */
+    fun saved(message: String) {
+        val read = phoenixCall(Database.Get, Database.Get(1, "messages", "key", byteArrayOf()))
+        Host.reply(read, SavedReply.to(read, message.toByteArray()))
     }
 
     private fun connect(enqueue: (ByteArray) -> Unit) =

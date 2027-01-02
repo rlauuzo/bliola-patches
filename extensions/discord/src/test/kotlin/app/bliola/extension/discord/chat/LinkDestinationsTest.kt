@@ -59,6 +59,12 @@ class LinkDestinationsTest {
         assertEquals("@you see the docs <docs.example.com> or https://example.org", message.read())
     }
 
+    @Test
+    fun `names the site in a message that Phoenix had only from its saved copy`() {
+        FakeDiscord.saved("""{"id":"$id","channel_id":"9","content":"[docs](https://docs.example.com)"}""")
+        assertEquals("docs <docs.example.com>", draw(piece("docs", 0)).read())
+    }
+
     // The tag opens nothing, so it must not carry the link's number, and its background needs a space at each side.
     @Test
     fun `draws the tag smaller and in the message's color, faded`() {

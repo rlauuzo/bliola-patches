@@ -213,6 +213,13 @@ class DraftPreviewTest {
     }
 
     @Test
+    fun `shows the preview in a chat of saved messages before Phoenix asks for more`() = withSwitch {
+        FakeDiscord.saved("""{"id":"90","channel_id":"8"}""")
+        openChat("hello", messages = listOf("90"))
+        assertEquals("8", longPressSend().of("MESSAGE_CREATE").single().getString("channel_id"))
+    }
+
+    @Test
     fun `keeps to the parent channel after Phoenix asked for the messages around the one its thread was started from`() = withSwitch {
         for (query in listOf("before", "after")) {
             FakeDiscord.response("$API/channels/70/messages?$query=70", """[{"id":"71","channel_id":"70"}]""")

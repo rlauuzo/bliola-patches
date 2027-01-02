@@ -65,13 +65,13 @@ class RoleMarksTest {
      * Renders the open server's chat with message 60, whose text shows [texts] as its spans, collects the requests
      * sent meanwhile, and returns the props of each view Discord gets back, by node.
      */
-    private fun renderChat(vararg texts: String): Map<Int, Map<String, WireValue>> {
+    private fun renderChat(vararg texts: String, id: String = "60"): Map<Int, Map<String, WireValue>> {
         Phoenix.connect(enqueue = { queued += it }, call = { requests += OwnCalls.request(it) })
         val spans = WireValue.Array(texts.map { text -> ViewProps.Span().also { it.text = text }.record })
-        val author = node("view", "accessibilityId" to wire("message.author:60"), children = listOf(node("text", "text" to wire("Seven"))))
+        val author = node("view", "accessibilityId" to wire("message.author:$id"), children = listOf(node("text", "text" to wire("Seven"))))
         val header = node("view", children = listOf(author))
-        val timestamp = node("text", "accessibilityId" to wire("message.timestamp:60"), "text" to wire("1:05 PM"))
-        val content = node("view", "accessibilityId" to wire("message.content:60"), children = listOf(node("text", "spans" to spans)))
+        val timestamp = node("text", "accessibilityId" to wire("message.timestamp:$id"), "text" to wire("1:05 PM"))
+        val content = node("view", "accessibilityId" to wire("message.content:$id"), children = listOf(node("text", "spans" to spans)))
         val row = node("view", "accessibilityId" to wire("message-row"), children = listOf(node("view", children = listOf(header, timestamp)), content))
         val server = node("view", "accessibilityId" to wire("navigation.server:$SERVER"), "accessibilitySelected" to wire(true))
         return ViewBatch.props(render(node("view", children = listOf(server, row))))
@@ -154,6 +154,19 @@ class RoleMarksTest {
         assertEquals(1, chat.badges().size)
         assertEquals(listOf(wire(StaffTag.ADMIN.name)), chat.badges().map { it["text"] })
         assertEquals(1, chat.withProp("accessibilityId") { it == wire("message.timestamp:60") }.size)
+    }
+
+    // Discord draws the messages it saved before it signs in, which starts the members and roles over.
+    @Test
+    fun `asks for the roles of a saved message again once Discord signs in`() {
+        FakeDiscord.saved("""{"id":"64","channel_id":"9","author":{"id":"7"}}""")
+        renderChat(id = "64")
+        assertTrue(requests.isNotEmpty())
+        FakeDiscord.received("READY", "{}")
+        Phoenix.connect(enqueue = { queued += it }, call = { requests += OwnCalls.request(it) })
+        requests.clear()
+        renderNothing()
+        assertTrue(requests.isNotEmpty())
     }
 
     // Role 5 trades administrator for managing the server, 32.
