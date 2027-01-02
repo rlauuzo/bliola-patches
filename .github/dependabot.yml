@@ -45,6 +45,8 @@ updates:
     schedule:
       interval: monthly
     cooldown:
+      # Any setting here turns off Dependabot's own default of three days.
+      default-days: 3
       exclude:
         # Reseam's server gives no release dates, and Dependabot skips a version whose age it cannot tell.
         - app.reseam:phoenix-runtime
