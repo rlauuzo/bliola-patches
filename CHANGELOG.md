@@ -1,3 +1,9 @@
+## [1.2.0-dev.5](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.4...v1.2.0-dev.5) (2027-01-02)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Treat kept deleted messages like the others ([#99](https://github.com/rlauuzo/bliola-patches/issues/99)) ([1fb08b1](https://github.com/rlauuzo/bliola-patches/commit/1fb08b1dec5955fde3f2e1de19ff32a212309bfb))
+
 ## [1.2.0-dev.4](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.3...v1.2.0-dev.4) (2027-01-02)
 
 ### 🐛 Bug Fixes
