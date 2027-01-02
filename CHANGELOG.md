@@ -1,3 +1,9 @@
+## [1.2.0-dev.7](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.6...v1.2.0-dev.7) (2027-01-02)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Keep deleted messages as Discord sent them ([#104](https://github.com/rlauuzo/bliola-patches/issues/104)) ([f94d0e7](https://github.com/rlauuzo/bliola-patches/commit/f94d0e762fc3f04450b1e0154b2412afa76b922b))
+
 ## [1.2.0-dev.6](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.5...v1.2.0-dev.6) (2027-01-02)
 
 ### ✨ New Features
