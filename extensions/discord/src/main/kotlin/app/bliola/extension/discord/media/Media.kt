@@ -39,7 +39,11 @@ private data class Dimensions(val width: Int, val height: Int)
 
 private class Decoded(val original: ByteArray?, val size: Dimensions? = null)
 
-private val MediaTranscoder.TranscodeVideo.isVp9 get() = metadata.format == MediaFormat.MIMETYPE_VIDEO_VP9
+@Volatile
+private var convertVp9: Switch? = null
+
+private val MediaTranscoder.TranscodeVideo.convertsVp9
+    get() = convertVp9?.enabled == true && metadata.format == MediaFormat.MIMETYPE_VIDEO_VP9
 
 // Phoenix seems to upload the original when the transcoded video is not smaller. The original's bitrate includes audio,
 // and an encoder can overshoot, so a fifth stays free. At LEAST_BITRATE the result can still be larger.
@@ -55,7 +59,7 @@ fun betterVideoQuality(switch: Switch) {
     switch.gated {
         Host.edit(MediaTranscoder.TranscodeVideo) { video ->
             val source = video.metadata
-            val bitrate = (if (video.isVp9) video.smallerBitrate else source.bit_rate.toLong())
+            val bitrate = (if (video.convertsVp9) video.smallerBitrate else source.bit_rate.toLong())
                 .coerceIn(LEAST_BITRATE, BEST_BITRATE)
             val size = (bitrate + MOST_AUDIO_BITRATE) * source.duration_ms / 8000
             // An encoder can overshoot its bitrate, so a fifth of the limit stays free.
@@ -72,7 +76,7 @@ fun betterVideoQuality(switch: Switch) {
 private fun evenSide(side: Double) = side.roundToInt().let { it + it % 2 }
 
 // Phoenix uploads what Java's transcode hands back. A video within the account's upload limit is handed back as it is.
-// A larger one goes on to Java, and so does VP9, which iPhones don't play in Discord. The patch registers this after
+// A larger one goes on to Java, and so does VP9 while convertVp9Videos is on. The patch registers this after
 // betterVideoQuality, so a video that goes on keeps the best preset when that switch is on.
 fun uploadOriginalVideos(switch: Switch) {
     LocalNitro.ensureTracking()
@@ -81,13 +85,7 @@ fun uploadOriginalVideos(switch: Switch) {
     Phoenix.ungated { Host.edit(MediaTranscoder.Cancel) { describing -= it.id } }
     switch.gated {
         Host.take(MediaTranscoder.TranscodeVideo) { video ->
-            if (video.isVp9) {
-                // 0 when the file doesn't tell its bitrate.
-                if (video.metadata.bit_rate > 0) {
-                    video.config.bitrate = minOf(video.config.bitrate, video.smallerBitrate)
-                }
-                return@take false
-            }
+            if (video.convertsVp9) return@take false
             describing += video.id
             val describe = { id: Int -> MediaPicker.Describe(id, listOf(video.file)) }
             Host.request(MediaPicker.Describe, Described, Described::id, describe) { described ->
@@ -101,6 +99,19 @@ fun uploadOriginalVideos(switch: Switch) {
                 }
             }
             true
+        }
+    }
+}
+
+// iPhones don't play VP9 in Discord, and Java always converts to H.264.
+fun convertVp9Videos(switch: Switch) {
+    convertVp9 = switch
+    switch.gated {
+        Host.edit(MediaTranscoder.TranscodeVideo) { video ->
+            // 0 when the file doesn't tell its bitrate.
+            if (video.convertsVp9 && video.metadata.bit_rate > 0) {
+                video.config.bitrate = minOf(video.config.bitrate, video.smallerBitrate)
+            }
         }
     }
 }

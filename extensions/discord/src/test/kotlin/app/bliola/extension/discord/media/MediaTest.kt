@@ -75,10 +75,10 @@ class MediaTest {
      * when [size] is null. Phoenix cancels the upload while Java describes it when [cancelled]. Returns the transcode
      * Phoenix gets back without Java, or null, and the transcode call Java gets, or null.
      */
-    private fun uploadVideo(id: Int, size: Long?, cancelled: Boolean = false): Pair<Transcode?, ByteArray?> {
+    private fun uploadVideo(id: Int, size: Long?, cancelled: Boolean = false, codec: String = "video/avc"): Pair<Transcode?, ByteArray?> {
         val toPhoenix = mutableListOf<ByteArray>()
         val toJava = mutableListOf<ByteArray>()
-        val call = FakeDiscord.phoenixCall(MediaTranscoder.TranscodeVideo, videoTranscode(id))
+        val call = FakeDiscord.phoenixCall(MediaTranscoder.TranscodeVideo, videoTranscode(id, codec = codec))
         val cancel = FakeDiscord.phoenixCall(MediaTranscoder.Cancel, MediaTranscoder.Cancel(id))
         Phoenix.connect(enqueue = { toPhoenix += it }, call = { toJava += it })
         assertNull(Host.invoke(call))
@@ -132,23 +132,43 @@ class MediaTest {
         }
     }
 
+    private fun transcodePortrait(codec: String, bitrate: Double = 4_500_000.0) =
+        transcodePreset(videoTranscode(1, width = 1080, height = 1920, bitrate = bitrate, codec = codec))
+
     @Test
-    fun `transcodes a VP9 video with either video switch on, at a bitrate that makes it smaller`() {
-        fun transcode(codec: String, bitrate: Double = 4_500_000.0) =
-            transcodePreset(videoTranscode(1, width = 1080, height = 1920, bitrate = bitrate, codec = codec))
-        val vp9 = "video/x-vnd.on2.vp9"
-        board.set(videoQualitySwitch, true)
+    fun `transcodes VP9 at a bitrate that makes it smaller while Convert VP9 videos is on`() {
         try {
-            assertEquals(Triple(1080, 1920, 4_500_000L), transcode("video/avc"))
-            assertEquals(Triple(1080, 1920, 3_497_600L), transcode(vp9))
-            board.set(originalVideosSwitch, true)
-            assertEquals(Triple(1080, 1920, 3_497_600L), transcode(vp9))
-            board.set(videoQualitySwitch, false)
-            assertEquals(PICKED, transcode(vp9))
-            assertEquals(PICKED.copy(third = 1_097_600L), transcode(vp9, bitrate = 1_500_000.0))
-            // A file that doesn't tell its bitrate.
-            assertEquals(PICKED, transcode(vp9, bitrate = 0.0))
+            for (original in listOf(false, true)) {
+                board.set(originalVideosSwitch, original)
+                board.set(videoQualitySwitch, false)
+                assertEquals(PICKED, transcodePortrait(VP9))
+                assertEquals(PICKED.copy(third = 1_097_600L), transcodePortrait(VP9, bitrate = 1_500_000.0))
+                // A file that doesn't tell its bitrate.
+                assertEquals(PICKED, transcodePortrait(VP9, bitrate = 0.0))
+                board.set(videoQualitySwitch, true)
+                assertEquals(Triple(1080, 1920, 3_497_600L), transcodePortrait(VP9))
+            }
+            board.set(originalVideosSwitch, false)
+            assertEquals(Triple(1080, 1920, 4_500_000L), transcodePortrait("video/avc"))
         } finally {
+            board.set(videoQualitySwitch, false)
+            board.set(originalVideosSwitch, false)
+        }
+    }
+
+    @Test
+    fun `treats VP9 like any other video while Convert VP9 videos is off`() {
+        board.set(convertVp9Switch, false)
+        try {
+            assertEquals(PICKED, transcodePortrait(VP9, bitrate = 1_500_000.0))
+            board.set(videoQualitySwitch, true)
+            assertEquals(Triple(1080, 1920, 4_500_000L), transcodePortrait(VP9))
+            board.set(originalVideosSwitch, true)
+            val (handedBack, toJava) = uploadVideo(31, size = 1_000, codec = VP9)
+            assertEquals(VIDEO, handedBack?.handle)
+            assertNull(toJava)
+        } finally {
+            board.set(convertVp9Switch, true)
             board.set(videoQualitySwitch, false)
             board.set(originalVideosSwitch, false)
         }
@@ -353,7 +373,9 @@ class MediaTest {
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private lateinit var videoQualitySwitch: Switch
         private lateinit var originalVideosSwitch: Switch
+        private lateinit var convertVp9Switch: Switch
         private lateinit var imageQualitySwitch: Switch
+        private const val VP9 = "video/x-vnd.on2.vp9"
         private val PICKED = Triple(1280, 720, 2_250_000L)
         private val BEST = Triple(1920, 1080, 7_000_000L)
         private var observedConfig: MediaTranscoder.TranscodeVideo.Config? = null
@@ -370,6 +392,8 @@ class MediaTest {
                 .also(::betterVideoQuality)
             originalVideosSwitch = board.add("uploadOriginalVideos", "Media", "Upload original videos", "", default = false, Applies.AT_ONCE)
                 .also(::uploadOriginalVideos)
+            convertVp9Switch = board.add("convertVp9Videos", "Media", "Convert VP9 videos", "", default = true, Applies.AT_ONCE)
+                .also(::convertVp9Videos)
             imageQualitySwitch = board.add("betterImageQuality", "Media", "Better image quality", "", default = false, Applies.AT_ONCE)
                 .also(::betterImageQuality)
             showStillsOfVideos()
