@@ -54,9 +54,10 @@ internal class MessageArchive(private val file: File, private val saveDelayMs: L
     @Synchronized
     fun edits(id: String): List<String> = saved.edits[id].orEmpty()
 
-    /** Adds [before], what message [id] said until its latest edit. */
+    /** Adds [before], what message [id] said until its latest edit. An outdated copy of the message may report it again. */
     @Synchronized
     fun addEdit(id: String, before: String) {
+        if (edits(id).lastOrNull() == before) return
         saved.edits[id] = (edits(id) + before).takeLast(MAX_EDITS)
         save()
     }
