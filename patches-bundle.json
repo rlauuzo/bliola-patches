@@ -1,8 +1,8 @@
 {
-  "created_at": "2027-01-02T14:25:41",
-  "description": "## [1.2.0-dev.13](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.12...v1.2.0-dev.13) (2027-01-02)\n\n### 🔧 Improvements\n\n* **Discord:** Test fewer views and parse saved messages once ([#111](https://github.com/rlauuzo/bliola-patches/issues/111)) ([209fc78](https://github.com/rlauuzo/bliola-patches/commit/209fc78e288eec65b2a2c1269a4b997d622d3cef))",
-  "download_url": "https://github.com/rlauuzo/bliola-patches/releases/download/v1.2.0-dev.13/patches-1.2.0-dev.13.mpp",
+  "created_at": "2027-01-02T14:31:35",
+  "description": "## [1.2.0-dev.14](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.13...v1.2.0-dev.14) (2027-01-02)\n\n### 🔧 Improvements\n\n* **Discord:** Redraw only the messages that wait for data ([#112](https://github.com/rlauuzo/bliola-patches/issues/112)) ([8c17dfd](https://github.com/rlauuzo/bliola-patches/commit/8c17dfd84efce1114cc295431c39c491e1b53d3a))",
+  "download_url": "https://github.com/rlauuzo/bliola-patches/releases/download/v1.2.0-dev.14/patches-1.2.0-dev.14.mpp",
   "signature_download_url": "",
-  "version": "1.2.0-dev.13",
+  "version": "1.2.0-dev.14",
   "public_key": "gXgwkePcwOVurhy/z987U+zBn+j6S40me1IBTbi9sOI="
 }
