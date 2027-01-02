@@ -5,7 +5,7 @@ morphe-patches-library = "2.4.1"
 smali = "a68ae1212f"
 gson = "2.15.0"
 animalsniffer = "2.0.1"
-gummy-bears = "0.16.0"
+gummy-bears = "0.18.1"
 phoenix-runtime = "0.1.5"
 kotlinx-coroutines = "1.11.0"
 
