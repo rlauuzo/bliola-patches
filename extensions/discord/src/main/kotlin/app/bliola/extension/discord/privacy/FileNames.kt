@@ -57,9 +57,11 @@ fun anonymousFileNames(switch: Switch) {
  */
 internal fun hideFileName(attachment: JSONObject) {
     // A file already on the message has no upload. A voice message has a waveform, and Discord names it the same for everyone.
-    if (anonymous?.enabled != true || !attachment.has("uploaded_filename") || attachment.has("waveform")) return
-    (attachment.opt("filename") as? String)?.let { attachment.put("filename", randomName(it)) }
+    if (!attachment.has("uploaded_filename") || attachment.has("waveform")) return
+    (attachment.opt("filename") as? String)?.let { attachment.put("filename", sentFileName(it)) }
 }
+
+internal fun sentFileName(name: String): String = if (anonymous?.enabled == true) randomName(name) else name
 
 /** A random name that keeps what Discord and other apps read from [name]: its spoiler mark and a common extension. */
 internal fun randomName(name: String): String {
