@@ -9,11 +9,11 @@ import app.reseam.discord.phoenix.gateway.Resumed
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.event.Ws
 import app.reseam.discord.phoenix.json.DiscordObject
+import java.util.concurrent.ConcurrentHashMap
 import org.json.JSONObject
 
-// The gateway connection of the guest with the chats.
-@Volatile
-private var chatsSocket: Int? = null
+// The gateway connection of each guest, by whether it is the share page's.
+private val sockets = ConcurrentHashMap<Boolean, Int>()
 
 /** Runs the handlers features add to [Gateway]. Gateway frames reach Phoenix as [Ws] events. */
 internal fun handleGatewayFrames() {
@@ -22,7 +22,7 @@ internal fun handleGatewayFrames() {
     val edited = ThreadLocal<ByteArray?>()
     val socket = ThreadLocal<Int>()
     fun loggedIn() {
-        if (!onSharePage.get()) chatsSocket = socket.get()
+        sockets[onSharePage.get()] = socket.get()
     }
     Gateway.edit(Ready) { loggedIn() }
     Gateway.edit(Resumed) { loggedIn() }
@@ -36,11 +36,12 @@ internal fun handleGatewayFrames() {
 }
 
 /**
- * Has the chats get [payload] as if Discord's gateway sent it. Use this in place of [Gateway.dispatch], which keeps to the
- * connection of the last Ready, while Discord may have resumed on another or the share page may have opened its own.
+ * Has Phoenix get [payload] as if Discord's gateway sent it, in the guest of the current thread or else the one with the
+ * chats. Use this in place of [Gateway.dispatch], which keeps to the connection of the last Ready, while Discord may have
+ * resumed on another or the other guest may have opened its own.
  */
-internal fun <T : DiscordObject> sendToChats(event: GatewayEvent<T>, payload: T) {
-    val socket = checkNotNull(chatsSocket) { "Discord's gateway has not logged in yet" }
+internal fun <T : DiscordObject> sendToPhoenix(event: GatewayEvent<T>, payload: T) {
+    val socket = checkNotNull(sockets[onSharePage.get()]) { "Discord's gateway has not logged in yet" }
     val frame = JSONObject().put("t", event.name).put("s", JSONObject.NULL).put("op", 0).put("d", payload.json)
     Host.send(Ws(id = socket, event = "binary", payload = frame.toString().toByteArray()))
 }

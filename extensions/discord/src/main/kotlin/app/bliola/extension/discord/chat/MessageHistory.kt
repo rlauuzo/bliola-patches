@@ -5,7 +5,7 @@
 
 package app.bliola.extension.discord.chat
 
-import app.bliola.extension.discord.phoenix.sendToChats
+import app.bliola.extension.discord.phoenix.sendToPhoenix
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.application
 import app.reseam.discord.phoenix.Messages
@@ -108,7 +108,7 @@ internal fun keepDeletedMessages(switch: Switch, archive: MessageArchive) = swit
         // Discord no longer has a kept message, so this delete is for Phoenix alone.
         if (kept != null) {
             val delete = JSONObject().put("id", message).put("channel_id", channel).putOpt("guild_id", kept.opt("guild_id"))
-            sendToChats(MessageDelete, MessageDelete(delete))
+            sendToPhoenix(MessageDelete, MessageDelete(delete))
         }
         kept == null
     }

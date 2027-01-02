@@ -4,12 +4,14 @@ package app.bliola.extension.discord.premium
 
 import app.bliola.extension.discord.phoenix.FakeDiscord
 import app.bliola.extension.discord.phoenix.OwnCalls
+import app.bliola.extension.discord.phoenix.onShareThread
 import app.bliola.extension.discord.settings.Applies
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.Networking
 import app.reseam.discord.phoenix.host.event.Http
+import app.reseam.discord.phoenix.host.event.Ws
 import java.util.Base64
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -167,6 +169,20 @@ class LocalFavoritesTest {
         assertEquals(emptyList(), answer(FakeDiscord.requests[1], settings(channel(1))), "this account has none on the phone")
     }
 
+    // The share page runs a Phoenix of its own, which takes events only from its own connection.
+    @Test
+    fun `gives the share page's Phoenix the phone's favorites on its own connection`() {
+        stored["52"] = setOf(base64(channel(2)))
+        ready("52", null)
+        onShareThread {
+            FakeDiscord.deliver(FakeDiscord.gatewayFrame("""{"t":"READY","s":1,"op":0,"d":{"user":{"id":"52"}}}""", socket = 3))
+            apiRequest()
+            sockets.clear()
+            answer(FakeDiscord.requests.single(), settings(channel(1)))
+        }
+        assertEquals(listOf(3), sockets)
+    }
+
     @Test
     fun `gives Phoenix nothing of an account it switched away from`() {
         stored["60"] = setOf(base64(channel(2)))
@@ -205,6 +221,7 @@ class LocalFavoritesTest {
         Host.send(Http(id = request.id, status = status, payload = answer(settings).toByteArray()))
         FakeDiscord.deliver(queued.removeAt(0))
         return queued.map { frame ->
+            FakeDiscord.deliver(frame)
             val update = frame.decodeToString().let { JSONObject(it.substring(it.indexOf('{'))) }
             assertEquals("USER_SETTINGS_PROTO_UPDATE", update.getString("t"))
             assertEquals(1, update.getJSONObject("d").getJSONObject("settings").getInt("type"))
@@ -247,6 +264,9 @@ class LocalFavoritesTest {
         // The feature keeps the account of the last Ready, so each test has accounts of its own.
         private val stored = HashMap<String, Set<String>>()
         private var now = 0L
+
+        // The connection of each gateway event Phoenix gets.
+        private val sockets = mutableListOf<Int>()
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private lateinit var gate: Switch
 
@@ -254,6 +274,7 @@ class LocalFavoritesTest {
         @BeforeClass
         fun install() {
             FakeDiscord.install()
+            Host.onEvent(Ws) { sockets += it.id }
             // The feature has no switch. This one keeps it from the other test classes, which share this Phoenix.
             gate = board.add("localFavorites", "", "", "", default = false, Applies.AT_ONCE)
             gate.gated { localFavorites({ now }) { user -> PhoneFavorites(user, stored[user].orEmpty()) { stored[user] = it } } }
