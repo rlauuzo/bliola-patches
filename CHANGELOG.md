@@ -1,3 +1,9 @@
+## [1.2.0-dev.9](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.8...v1.2.0-dev.9) (2027-01-02)
+
+### ✨ New Features
+
+* **Discord:** Convert VP9 videos and keep 60 fps ([#105](https://github.com/rlauuzo/bliola-patches/issues/105)) ([93919d4](https://github.com/rlauuzo/bliola-patches/commit/93919d442d67e2264a6ef20a6387fd1b16c17cf6))
+
 ## [1.2.0-dev.8](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.7...v1.2.0-dev.8) (2027-01-02)
 
 ### ✨ New Features
