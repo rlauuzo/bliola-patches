@@ -1,3 +1,9 @@
+## [1.2.0-dev.11](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.10...v1.2.0-dev.11) (2027-01-02)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Stop a masked link from showing another link's site ([#108](https://github.com/rlauuzo/bliola-patches/issues/108)) ([28cca6f](https://github.com/rlauuzo/bliola-patches/commit/28cca6f1bb0f5862f288d056021a4a361c4eaa1a))
+
 ## [1.2.0-dev.10](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.9...v1.2.0-dev.10) (2027-01-02)
 
 ### ✨ New Features
