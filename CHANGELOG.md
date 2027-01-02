@@ -1,3 +1,9 @@
+## [1.2.0-dev.15](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.14...v1.2.0-dev.15) (2027-01-02)
+
+### 🔧 Improvements
+
+* **Discord:** Redraw only the messages when a translation arrives ([#113](https://github.com/rlauuzo/bliola-patches/issues/113)) ([e473494](https://github.com/rlauuzo/bliola-patches/commit/e473494c32a9c7fe9745c3b6ee08ea8e25038363))
+
 ## [1.2.0-dev.14](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.13...v1.2.0-dev.14) (2027-01-02)
 
 ### 🔧 Improvements
