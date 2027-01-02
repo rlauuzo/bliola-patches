@@ -34,6 +34,13 @@ public final class ViewBatch {
         return this;
     }
 
+    public ViewBatch update(int node, Map<String, ? extends WireValue> props) {
+        Map<Integer, WireValue> indexed = new HashMap<>();
+        props.forEach((name, value) -> indexed.put(index(name), value));
+        ViewOpsKt.op(ops, new ViewOp.Update(node, indexed));
+        return this;
+    }
+
     public byte[] bytes() {
         byte[] header = ViewOpsKt.emptyViewBatch();
         byte[] body = ops.bytes();

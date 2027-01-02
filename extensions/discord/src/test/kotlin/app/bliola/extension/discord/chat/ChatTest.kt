@@ -63,4 +63,27 @@ class ChatTest {
         // The list is view 1 and its rows are 2 and 4.
         assertEquals(listOf(4), sent.flatMap { ViewBatch.eventNodes(it, "accessibilityAction") })
     }
+
+    // Discord takes the action away once the spoilers show, and an edit of the message may add another spoiler.
+    @Test
+    fun `reveals the spoilers of a row again once it offers to anew`() {
+        FakeDiscord.install()
+        forgetViews()
+        val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
+        val switch = board.add("revealSpoilers", "Chat", "Reveal spoilers", "", default = false, Applies.AT_ONCE).also(::revealSpoilers)
+        val sent = mutableListOf<ByteArray>()
+        Views.connect { sent += it }
+        fun offer(vararg actions: String) = "accessibilityActions" to WireValue.Array(actions.map { record("name" to wire(it)) })
+        fun update(vararg actions: String) = ViewBatch().update(2, mapOf(offer(*actions))).bytes().let { Views.render(it, it.size) }
+        board.set(switch, true)
+        try {
+            render(node("list", children = listOf(node("view", "accessibilityId" to wire("message-row"), offer("reveal_spoilers")))))
+            update("reveal_spoilers", "reply")
+            update("reply")
+            update("reveal_spoilers")
+        } finally {
+            board.set(switch, false)
+        }
+        assertEquals(listOf(2, 2), sent.flatMap { ViewBatch.eventNodes(it, "accessibilityAction") })
+    }
 }
