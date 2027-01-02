@@ -818,10 +818,7 @@ class EditAttachmentsTest {
     private fun answerPick(files: Int = 1) {
         lateinit var answer: ByteArray
         Phoenix.connect(enqueue = { answer = it }, call = { })
-        val list = WireValue.Array(List(files) { WireValue.Record() })
-        // phoenix-runtime writes a number where Discord has the list.
-        val fields = Picked(id = PICK_ID, files = 0).record.fields.mapValues { (_, value) -> if (value == wire(0)) list else value }.toMutableMap()
-        Host.send(Picked(WireValue.Record(fields)))
+        Host.send(Picked(id = PICK_ID, files = List(files) { Picked.File(WireValue.Record()) }))
         FakeDiscord.deliver(answer)
     }
 

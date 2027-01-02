@@ -246,9 +246,7 @@ internal object EditedMessage {
     fun onPicked(picked: Picked) {
         val replacing = picking?.takeIf { it.id == picked.id } ?: return
         picking = null
-        // Discord answers with a list, which phoenix-runtime's own getter fails on. A cancelled pick has none.
-        val files = picked.record.fields.values.firstNotNullOfOrNull { it as? WireValue.Array }?.items
-        if (!files.isNullOrEmpty()) arm(Armed(replacing.edit, replacing.file))
+        if (picked.files.isNotEmpty()) arm(Armed(replacing.edit, replacing.file))
         if (replacing.openedPanel) schedule(PANEL_SETTLES_MS, ::closePanel)
     }
 
