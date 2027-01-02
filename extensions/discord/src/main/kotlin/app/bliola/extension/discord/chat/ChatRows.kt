@@ -42,7 +42,11 @@ internal object ChatRows {
     /** The message [row] names itself, or null for a row that shows media alone, which another message may show too. */
     fun carriedId(row: View): String? = MESSAGE_IDS.firstNotNullOfOrNull { ids -> row.find(ids.match)?.let(ids::keyOf) }
 
-    private fun media(message: JSONObject): List<String> {
+    // A forward shows the media of the messages in its snapshots.
+    private fun media(message: JSONObject): List<String> =
+        (listOf(message) + message.optJSONArray("message_snapshots").objects().mapNotNull { it.optJSONObject("message") }).flatMap(::ownMedia)
+
+    private fun ownMedia(message: JSONObject): List<String> {
         val embedded = message.optJSONArray("embeds").objects()
             .flatMap { embed -> listOf("image", "thumbnail", "video").mapNotNull(embed::optJSONObject) }
         val served = (message.optJSONArray("attachments").objects() + embedded)
