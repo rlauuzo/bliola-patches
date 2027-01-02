@@ -1,3 +1,9 @@
+## [1.2.0-dev.6](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.5...v1.2.0-dev.6) (2027-01-02)
+
+### ✨ New Features
+
+* **Discord:** Add wallpaper colors ([#103](https://github.com/rlauuzo/bliola-patches/issues/103)) ([674c1d3](https://github.com/rlauuzo/bliola-patches/commit/674c1d371974a6062e5a44c3885089fceb81bda8))
+
 ## [1.2.0-dev.5](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.4...v1.2.0-dev.5) (2027-01-02)
 
 ### 🐛 Bug Fixes
