@@ -5,7 +5,6 @@ package app.bliola.extension.discord.chat
 
 import app.bliola.extension.discord.phoenix.onSharePage
 import app.bliola.extension.discord.servers.GuildData
-import app.reseam.discord.phoenix.Messages
 import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.discord.BitwisePermissionFlags
 import app.reseam.discord.phoenix.gateway.Gateway
@@ -114,7 +113,7 @@ internal object Members {
         // A throw in a gateway handler would undo the other features' edits of the event, so every field is read as
         // optional.
         Phoenix.ungated {
-            Messages.edit { message -> read(message.json) }
+            readMessages { message -> read(message.json) }
             Host.on(WebSocket.SendText) { send ->
                 val opening = send.payload.decodeToString(endIndex = minOf(send.payload.size, GATEWAY_OPENINGS[0].length))
                 // The share page's connection closes with that page.
@@ -137,6 +136,8 @@ internal object Members {
                 session = Session()
                 GuildData.clear()
                 mergedMembers(ready.json)
+                // Views drawn before, of messages Phoenix saved, wait for what was just cleared.
+                Views.refresh()
                 true
             }
             Gateway.on(Resumed) {

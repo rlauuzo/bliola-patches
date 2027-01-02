@@ -7,7 +7,6 @@ package app.bliola.extension.discord.chat
 
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.application
-import app.reseam.discord.phoenix.Messages
 import app.reseam.discord.phoenix.discord.Message
 import app.reseam.discord.phoenix.discord.MessageFlags
 import app.reseam.discord.phoenix.gateway.Gateway
@@ -82,11 +81,11 @@ internal fun keepDeletedMessages(switch: Switch, archive: MessageArchive) = swit
         return true
     }
 
-    Messages.edit { message ->
+    readMessages { message ->
         val known = seen[message.id]
         if (message is MessageUpdate) {
             // An update may carry only what changed.
-            known ?: return@edit
+            known ?: return@readMessages
             message.json.keys().forEach { known.put(it, message.json.get(it)) }
         } else {
             seen[message.id] = message.json
@@ -159,11 +158,11 @@ internal fun JSONObject.isEphemeral() = MessageFlags.EPHEMERAL in MessageFlags(o
 internal fun localEditHistory(switch: Switch, archive: MessageArchive) = switch.gated {
     val mutedColor = followTimestampColor()
     val shown = latest<String, String>(MAX_MESSAGES)
-    Messages.edit { message ->
-        if (message.json.isEphemeral() || hides(message.json)) return@edit
-        val content = message.json.opt("content") as? String ?: return@edit
+    readMessages { message ->
+        if (message.json.isEphemeral() || hides(message.json)) return@readMessages
+        val content = message.json.opt("content") as? String ?: return@readMessages
         val before = shown.put(message.id, content)
-        if (before.isNullOrBlank() || before == content) return@edit
+        if (before.isNullOrBlank() || before == content) return@readMessages
         archive.addEdit(message.id, before)
         Views.refresh()
     }
