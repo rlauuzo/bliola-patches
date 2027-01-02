@@ -6,6 +6,7 @@
 package app.bliola.extension.discord.chat
 
 import android.content.Context
+import app.bliola.extension.discord.phoenix.Redraws
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.application
 import app.reseam.discord.phoenix.Phoenix
@@ -79,6 +80,7 @@ internal fun translateMessages(switch: Switch, translator: Translator, saved: Se
 
         Gateway.on(Ready) { ready ->
             account = ready.json.optJSONObject("user")?.opt("id") as? String
+            // An open message menu waits for the account too.
             Views.refresh()
             true
         }
@@ -88,7 +90,7 @@ internal fun translateMessages(switch: Switch, translator: Translator, saved: Se
             if (json.isEphemeral()) return@readMessages
             val channel = json.opt("channel_id") as? String ?: return@readMessages
             val text = json.opt("content") as? String ?: return@readMessages
-            if (messages.update(message.id) { Content(channel, text) }) Views.refresh()
+            if (messages.update(message.id) { Content(channel, text) }) Redraws.request(listOf(MessageContent))
         }
         // Turning the switch off stops sending messages at once, not after the restart.
         Phoenix.gated({ switch.saved }) {
