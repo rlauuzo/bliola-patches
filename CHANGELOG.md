@@ -1,3 +1,9 @@
+## [1.2.0-dev.8](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.7...v1.2.0-dev.8) (2027-01-02)
+
+### ✨ New Features
+
+* **Discord:** Add wallpaper gradient ([#106](https://github.com/rlauuzo/bliola-patches/issues/106)) ([77cac4b](https://github.com/rlauuzo/bliola-patches/commit/77cac4b9ef65f0f93e3956db1f35250acb1c1e52))
+
 ## [1.2.0-dev.7](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.6...v1.2.0-dev.7) (2027-01-02)
 
 ### 🐛 Bug Fixes
