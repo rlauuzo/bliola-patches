@@ -21,7 +21,7 @@ internal class Wallpaper(neutrals: List<Int>, accents: List<Int>, blurples: List
     fun recolor(argb: Long): Long {
         if (argb.toInt() in PLAIN_NUMBERS) return argb
         val rgb = argb.toInt() and 0xFFFFFF
-        val color = (if (rgb.isGrey) greysByLuma[luma(rgb)] else blurples[rgb]) ?: return argb
+        val color = if (rgb.isGrey) greysByLuma[luma(rgb)] else blurples[rgb] ?: return argb
         return argb - rgb + color
     }
 }
