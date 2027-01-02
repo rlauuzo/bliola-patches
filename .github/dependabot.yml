@@ -1,4 +1,13 @@
 version: 2
+# Dependabot reaches a server outside GitHub's own list only when it is declared here, even one without a login.
+registries:
+  reseam:
+    type: maven-repository
+    url: https://git.reseam.app/api/packages/reseam/maven
+  # Dependabot looks only on the servers it finds declared. It does not see that the Morphe plugin adds this one.
+  maven-central:
+    type: maven-repository
+    url: https://repo.maven.apache.org/maven2
 updates:
   - package-ecosystem: github-actions
     labels: []
@@ -30,5 +39,8 @@ updates:
     labels: []
     directory: /
     target-branch: dev
+    registries:
+      - reseam
+      - maven-central
     schedule:
       interval: monthly
