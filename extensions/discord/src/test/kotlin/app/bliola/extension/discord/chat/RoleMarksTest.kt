@@ -77,10 +77,10 @@ class RoleMarksTest {
         return ViewBatch.props(render(node("view", children = listOf(server, row))))
     }
 
-    /** Answers every request for the server sent so far with its roles, as Discord gets the answers. */
-    private fun answer() {
+    /** Answers every request sent so far, one for a channel as [channel] and one for a server with its roles, as Discord gets the answers. */
+    private fun answer(channel: String = "{}") {
         requests.forEach { request ->
-            Host.send(Http(id = request.id, status = 200, payload = GUILD.toByteArray()))
+            Host.send(Http(id = request.id, status = 200, payload = (if ("/channels/" in request.url) channel else GUILD).toByteArray()))
         }
         requests.clear()
         while (queued.isNotEmpty()) FakeDiscord.deliver(queued.removeFirst())
@@ -154,6 +154,58 @@ class RoleMarksTest {
         assertEquals(1, chat.badges().size)
         assertEquals(listOf(wire(StaffTag.ADMIN.name)), chat.badges().map { it["text"] })
         assertEquals(1, chat.withProp("accessibilityId") { it == wire("message.timestamp:60") }.size)
+    }
+
+    // User 7 is an administrator of the server the rail shows, and no one in the other, whose chat a notification opened.
+    @Test
+    fun `gives no badge for the server the rail shows to a message of another server`() {
+        message()
+        renderChat()
+        answer()
+        FakeDiscord.received(
+            "MESSAGE_CREATE",
+            """{"id":"61","channel_id":"10","guild_id":"51","author":{"id":"7"},"member":{"roles":[]}}"""
+        )
+        renderChat(id = "61")
+        answer()
+        assertTrue(renderChat(id = "61").badges().isEmpty())
+    }
+
+    // The history Discord answers with doesn't name the server of its messages.
+    @Test
+    fun `asks for the server of a channel once and marks the messages of its history`() {
+        message()
+        renderChat()
+        answer()
+        FakeDiscord.history("""[{"id":"62","channel_id":"11","author":{"id":"7"}}]""")
+        renderChat(id = "62")
+        renderChat(id = "62")
+        assertEquals(listOf("/channels/11"), requests.map { it.url.substringAfter("/v9") })
+        answer(channel = """{"id":"11","guild_id":"$SERVER"}""")
+        assertEquals(listOf(wire(StaffTag.ADMIN.name)), renderNothing().badges().map { it["text"] })
+    }
+
+    @Test
+    fun `asks for the channel of direct messages once`() {
+        FakeDiscord.history("""[{"id":"63","channel_id":"12","author":{"id":"7"}}]""")
+        renderChat(id = "63")
+        answer(channel = """{"id":"12","type":1}""")
+        assertTrue(renderChat(id = "63").badges().isEmpty())
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun `marks the messages already drawn once a new one names the server that Discord failed to tell`() {
+        message()
+        renderChat()
+        answer()
+        FakeDiscord.history("""[{"id":"65","channel_id":"13","author":{"id":"7"}}]""")
+        renderChat(id = "65")
+        requests.forEach { Host.send(Http(id = it.id, status = 500)) }
+        requests.clear()
+        while (queued.isNotEmpty()) FakeDiscord.deliver(queued.removeFirst())
+        FakeDiscord.received("MESSAGE_CREATE", """{"id":"66","channel_id":"13","guild_id":"$SERVER","author":{"id":"8"}}""")
+        assertEquals(listOf(wire(StaffTag.ADMIN.name)), renderNothing().badges().map { it["text"] })
     }
 
     // Role 5 trades administrator for managing the server, 32.

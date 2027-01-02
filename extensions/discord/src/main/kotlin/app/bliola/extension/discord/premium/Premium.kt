@@ -6,6 +6,8 @@
 package app.bliola.extension.discord.premium
 
 import app.bliola.extension.discord.chat.IMAGE
+import app.bliola.extension.discord.chat.chatOf
+import app.bliola.extension.discord.chat.viewsIn
 import app.bliola.extension.discord.layout.icon
 import app.bliola.extension.discord.media.BANNER_CANCEL
 import app.bliola.extension.discord.phoenix.BackPress
@@ -118,13 +120,13 @@ fun freemoji(switch: Switch) {
     LockedPress.follow()
     switch.gated {
         Views.on(CustomEmoji, "press") { cell, id, _ ->
-            LockedPress.emoji(cell.accessibilityLabel?.let { formatFreemoji(id, it) })
+            LockedPress.emoji(cell, cell.accessibilityLabel?.let { formatFreemoji(id, it) })
             true
         }
         Views.on(SUGGESTED_LOCKED_EMOJI, "press") { button, _ ->
             val id = button.find(IMAGE)?.uri?.let(EMOJI_IMAGE::find)?.groupValues?.get(1)
             val name = button.accessibilityLabel
-            LockedPress.suggestedEmoji(if (id != null && name != null) formatFreemoji(id, name) else null)
+            LockedPress.suggestedEmoji(button, if (id != null && name != null) formatFreemoji(id, name) else null)
             true
         }
         Views.hide(CustomEmoji.part(LOCK_COVER).match)
@@ -140,7 +142,7 @@ fun stickerLinks(switch: Switch) {
     LockedPress.follow()
     switch.gated {
         Views.on(Sticker, "press") { cell, id, _ ->
-            LockedPress.sticker(cell.accessibilityLabel?.takeIf { cell.find(STICKER_IMAGE) != null }?.let { formatStickerLink(id, it) })
+            LockedPress.sticker(cell, cell.accessibilityLabel?.takeIf { cell.find(STICKER_IMAGE) != null }?.let { formatStickerLink(id, it) })
             true
         }
         val cover = view { matching(LOCK_COVER); within(view { matching(Sticker.match); contains(STICKER_IMAGE) }) }
@@ -179,7 +181,8 @@ private fun hidePickerLocks(cells: String, bar: ViewMatch) {
 internal object LockedPress {
     private enum class Kind { EMOJI, SUGGESTED_EMOJI, STICKER }
 
-    private class Link(val text: String, val kind: Kind, val pressedAt: Long)
+    /** What to put into the message of [chat]. */
+    private class Link(val chat: Int?, val text: String, val kind: Kind, val pressedAt: Long)
 
     var now: () -> Long = System::nanoTime
 
@@ -187,7 +190,7 @@ internal object LockedPress {
     private var link: Link? = null
 
     /** A pasted sticker link to send once the message shows it. */
-    private var sending: String? = null
+    private var sending: Link? = null
 
     // The start and end of the selection in each composer, by view id.
     private val selections = HashMap<Int, WireValue>()
@@ -214,10 +217,10 @@ internal object LockedPress {
             val offer = ancestors.firstOrNull { it.kind == "sheet" } ?: return@edit
             link = null
             Views.send(offer, "dismiss")
-            if (pressed.kind == Kind.SUGGESTED_EMOJI) return@edit pasteAfterWord(pressed.text)
-            paste(pressed.text)
-            press(FULL_PICKER_BACKDROP)
-            if (pressed.kind == Kind.STICKER && !mayBeEditing()) sending = pressed.text
+            if (pressed.kind == Kind.SUGGESTED_EMOJI) return@edit pasteAfterWord(pressed)
+            paste(pressed)
+            press(null, FULL_PICKER_BACKDROP)
+            if (pressed.kind == Kind.STICKER && !mayBeEditing(pressed.chat)) sending = pressed
         }
         // The button to send appears with the first text of a message, in the same batch or a later one.
         Views.edit(COMPOSER) { sendSticker() }
@@ -227,14 +230,14 @@ internal object LockedPress {
     fun follow() = Unit
 
     // Discord shows only the first picture of links that touch.
-    fun emoji(text: String?) = remember(text?.let { "$it " }, Kind.EMOJI)
+    fun emoji(cell: View, text: String?) = remember(cell, text?.let { "$it " }, Kind.EMOJI)
 
-    fun suggestedEmoji(text: String?) = remember(text, Kind.SUGGESTED_EMOJI)
+    fun suggestedEmoji(button: View, text: String?) = remember(button, text, Kind.SUGGESTED_EMOJI)
 
-    fun sticker(text: String?) = remember(text, Kind.STICKER)
+    fun sticker(cell: View, text: String?) = remember(cell, text, Kind.STICKER)
 
-    private fun remember(text: String?, kind: Kind) {
-        link = text?.let { Link(it, kind, now()) }
+    private fun remember(pressed: View, text: String?, kind: Kind) {
+        link = text?.let { Link(chatOf(pressed), it, kind, now()) }
     }
 
     private fun forgetPress() {
@@ -243,32 +246,32 @@ internal object LockedPress {
     }
 
     // Edits and replies show the same banner, so a reply counts as one only with its own button.
-    private fun mayBeEditing() = Views.all(BANNER_CANCEL).isNotEmpty() && Views.all(REPLY_MENTION).isEmpty()
+    private fun mayBeEditing(chat: Int?) = viewsIn(chat, BANNER_CANCEL).isNotEmpty() && viewsIn(chat, REPLY_MENTION).isEmpty()
 
     private fun sendSticker() {
         val sticker = sending ?: return
-        if (Views.all(COMPOSER).none { sticker in it.message } || Views.all(SEND).isEmpty()) return
+        if (viewsIn(sticker.chat, COMPOSER).none { sticker.text in it.message } || viewsIn(sticker.chat, SEND).isEmpty()) return
         sending = null
-        press(SEND)
+        press(sticker.chat, SEND)
         // Without an open picker, Back would leave the chat. The button itself would open the keyboard.
-        if (Views.all(OPEN_PICKER_BUTTON).isNotEmpty()) BackPress.send()
+        if (viewsIn(sticker.chat, OPEN_PICKER_BUTTON).isNotEmpty()) BackPress.send()
     }
 
-    private fun press(match: ViewMatch) = Views.all(match).forEach { Views.send(it, "press") }
+    private fun press(chat: Int?, match: ViewMatch) = viewsIn(chat, match).forEach { Views.send(it, "press") }
 
     // Into the composer the way Discord takes pasted text. Without a start and end it pastes before the whole message.
-    private fun paste(text: String) = Views.all(COMPOSER).forEach { composer ->
-        Views.send(composer, "pasteText", (selections[composer.id] ?: record()).with("text", wire(text)))
+    private fun paste(link: Link) = viewsIn(link.chat, COMPOSER).forEach { composer ->
+        Views.send(composer, "pasteText", (selections[composer.id] ?: record()).with("text", wire(link.text)))
     }
 
     // Where Discord puts an unlocked emoji: after the word at the cursor, between spaces. Unlike Discord, this stays
     // behind punctuation that ends the word, since the word may be a link, which ends in ")".
-    private fun pasteAfterWord(text: String) = Views.all(COMPOSER).forEach { composer ->
+    private fun pasteAfterWord(link: Link) = viewsIn(link.chat, COMPOSER).forEach { composer ->
         val message = composer.message
         val cursor = selections[composer.id]?.field("end")?.int() ?: message.length
         val end = (message.take(cursor) + message.drop(cursor).takeWhile { !it.isWhitespace() }).trimEnd().length
         val spaceAfter = if (end < message.length) "" else " "
-        Views.send(composer, "pasteText", record("text" to wire(" $text$spaceAfter"), "start" to wire(end), "end" to wire(end)))
+        Views.send(composer, "pasteText", record("text" to wire(" ${link.text}$spaceAfter"), "start" to wire(end), "end" to wire(end)))
     }
 
     private val View.message get() = (value as? ViewProps.IntOrString.String)?.value.orEmpty()

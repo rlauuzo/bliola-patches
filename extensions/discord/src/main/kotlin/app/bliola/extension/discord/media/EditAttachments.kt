@@ -5,6 +5,8 @@
 package app.bliola.extension.discord.media
 
 import android.widget.Toast
+import app.bliola.extension.discord.chat.chatOf
+import app.bliola.extension.discord.chat.viewsIn
 import app.bliola.extension.discord.layout.icon
 import app.bliola.extension.discord.phoenix.SameFrame
 import app.bliola.extension.discord.privacy.SPOILER
@@ -115,8 +117,8 @@ internal fun followEdits() {
             true
         }
         listOf(SEND, GRID_SEND).forEach { button ->
-            Views.on(button, "press") { _, _ ->
-                EditedMessage.onSend()
+            Views.on(button, "press") { send, _ ->
+                EditedMessage.onSend(chatOf(send))
                 true
             }
         }
@@ -163,8 +165,8 @@ internal object EditedMessage {
         var id: Int? = null
     }
 
-    /** Files in the message box that [edit] gets once the patch sends them, in place of [replaced] or after those it has. */
-    private class Armed(val edit: Edited, val replaced: PressedFile? = null)
+    /** Files in the message box of [chat] that [edit] gets once the patch sends them, in place of [replaced] or after those it has. */
+    private class Armed(val edit: Edited, val chat: Int?, val replaced: PressedFile? = null)
 
     /** A send the patch pressed [at] this time. Its upload may take minutes, while the user sends and edits other messages. */
     private class Pressed(val files: Armed, val at: Long)
@@ -216,9 +218,9 @@ internal object EditedMessage {
     fun onReplace(file: PressedFile) {
         endEdit()
         // The new file goes out with Send, which would take along whatever else the message box holds.
-        if (bannerShown() || hasWaitingFiles() || Views.all(DRAFT).isNotEmpty()) return tell("Send or clear your draft first")
+        if (holdsMore(file.chat) || hasWaitingFiles(file.chat)) return tell("Send or clear your draft first")
         val copyLink = Views.all(COPY_LINK_ROW).firstOrNull()
-        if (copyLink == null || Views.all(PLUS).isEmpty()) return tell("Can't replace this attachment here")
+        if (copyLink == null || viewsIn(file.chat, PLUS).isEmpty()) return tell("Can't replace this attachment here")
         Views.send(copyLink, "press")
         copying = Copying(file, clock())
     }
@@ -246,8 +248,8 @@ internal object EditedMessage {
     fun onPicked(picked: Picked) {
         val replacing = picking?.takeIf { it.id == picked.id } ?: return
         picking = null
-        if (picked.files.isNotEmpty()) arm(Armed(replacing.edit, replacing.file))
-        if (replacing.openedPanel) schedule(PANEL_SETTLES_MS, ::closePanel)
+        if (picked.files.isNotEmpty()) arm(Armed(replacing.edit, replacing.file.chat, replacing.file))
+        if (replacing.openedPanel) schedule(PANEL_SETTLES_MS) { closePanel(replacing.file.chat) }
     }
 
     /** Takes the edited message from the link Discord copies, and returns false when the link stays off the clipboard. */
@@ -294,16 +296,18 @@ internal object EditedMessage {
     /** Arms the message that Discord's own [save] of an edit names when files wait in the message box. */
     fun onSave(save: EditMessage) {
         // Discord sends it while the box still shows the edit. Other changes, such as hiding embeds, carry no content.
-        if (bannerShown() && hasWaitingFiles() && save.body.json.has("content")) arm(Armed(Edited(save.channelId, save.messageId)))
+        if (!save.body.json.has("content")) return
+        val banner = Views.all(BANNER_CANCEL).firstOrNull { hasWaitingFiles(chatOf(it)) } ?: return
+        arm(Armed(Edited(save.channelId, save.messageId), chatOf(banner)))
     }
 
-    /** Arms the message of the Edit Message tap when Send saves it while files wait. [onSave] corrects it if need be. */
-    fun onSend() {
-        if (!bannerShown()) return endEdit()
+    /** Arms the message of the Edit Message tap when Send saves it in [chat] while files wait there. [onSave] corrects it if need be. */
+    fun onSend(chat: Int?) {
+        if (!bannerShown(chat)) return endEdit()
         val edit = editing?.edit
         editing = null
-        if (edit == null || !hasWaitingFiles()) return
-        arm(Armed(edit))
+        if (edit == null || !hasWaitingFiles(chat)) return
+        arm(Armed(edit, chat))
     }
 
     /** Takes over a send the patch pressed, and returns false when it does so the send never reaches Discord. */
@@ -380,16 +384,16 @@ internal object EditedMessage {
         val files = Views.all(FILES).firstOrNull()
         if (files != null) return onFilesShown(files)
         replacing.openedPanel = true
-        togglePanel()
+        togglePanel(file.chat)
     }
 
-    private fun togglePanel() {
-        Views.all(PLUS).firstOrNull()?.let { Views.send(it, "press") }
+    private fun togglePanel(chat: Int?) {
+        viewsIn(chat, PLUS).firstOrNull()?.let { Views.send(it, "press") }
     }
 
     // A press of + would open a panel that Discord has closed itself.
-    private fun closePanel() {
-        if (Views.all(FILES).isNotEmpty()) togglePanel()
+    private fun closePanel(chat: Int?) {
+        if (Views.all(FILES).isNotEmpty()) togglePanel(chat)
     }
 
     private fun arm(token: Armed) {
@@ -400,16 +404,16 @@ internal object EditedMessage {
     private fun sendFilesOnceReady(token: Armed, pollsLeft: Int) {
         schedule(READY_POLL_MS) {
             // An edit first has to end, and a replacement has to reach the message box.
-            val ready = if (token.replaced == null) !bannerShown() else hasWaitingFiles()
+            val ready = if (token.replaced == null) !bannerShown(token.chat) else hasWaitingFiles(token.chat)
             when {
                 // A cancel, a new edit, another Save or another replacement ended this one.
                 armed.get() !== token -> Unit
                 !ready -> if (pollsLeft > 0) sendFilesOnceReady(token, pollsLeft - 1) else disarm(token)
                 // Send would take along a draft or reply now in the box, so the files wait for the user instead.
-                !hasWaitingFiles() || bannerShown() || Views.all(DRAFT).isNotEmpty() -> disarm(token)
+                !hasWaitingFiles(token.chat) || holdsMore(token.chat) -> disarm(token)
                 else -> {
                     disarm(token)
-                    Views.all(SEND).firstOrNull()?.let { send ->
+                    viewsIn(token.chat, SEND).firstOrNull()?.let { send ->
                         sending += Pressed(token, clock())
                         Views.send(send, "press", WireValue.Record())
                     }
@@ -429,7 +433,10 @@ internal object EditedMessage {
     // The guest's thread, which takes the taps, has the looper a toast needs.
     private fun toast(text: String) = Toast.makeText(application, text, Toast.LENGTH_SHORT).show()
 
-    private fun bannerShown() = Views.all(BANNER_CANCEL).isNotEmpty()
+    private fun bannerShown(chat: Int?) = viewsIn(chat, BANNER_CANCEL).isNotEmpty()
 
-    private fun hasWaitingFiles() = Views.all(WAITING_FILE).isNotEmpty()
+    private fun hasWaitingFiles(chat: Int?) = viewsIn(chat, WAITING_FILE).isNotEmpty()
+
+    /** Whether the message box of [chat] holds a draft, an edit or a reply. */
+    private fun holdsMore(chat: Int?) = bannerShown(chat) || viewsIn(chat, DRAFT).isNotEmpty()
 }

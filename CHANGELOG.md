@@ -1,3 +1,20 @@
+## [1.2.0-dev.4](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.3...v1.2.0-dev.4) (2027-01-02)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Keep what features remember intact beside the share page ([#101](https://github.com/rlauuzo/bliola-patches/issues/101)) ([f289401](https://github.com/rlauuzo/bliola-patches/commit/f28940142c7e6c6ba1e25084b815aa77b7db1b2d))
+* **Discord:** Know the messages that Phoenix draws from its saved copies ([#96](https://github.com/rlauuzo/bliola-patches/issues/96)) ([e105809](https://github.com/rlauuzo/bliola-patches/commit/e10580994e1d6dcd1fc0cf74f7f1e08d3332c6b0))
+* **Discord:** Mark names by the roles of the message's own server ([#95](https://github.com/rlauuzo/bliola-patches/issues/95)) ([0f6ad91](https://github.com/rlauuzo/bliola-patches/commit/0f6ad91bb8118b8a1bf5239fc3c9fcbb83f03fb1))
+* **Discord:** Reveal the spoilers that an edit adds ([#100](https://github.com/rlauuzo/bliola-patches/issues/100)) ([4bca2af](https://github.com/rlauuzo/bliola-patches/commit/4bca2afa1ce3464ff2f6770224e18ea585721eaa))
+* **Discord:** Send Phoenix events on the gateway connection it uses now ([#97](https://github.com/rlauuzo/bliola-patches/issues/97)) ([703af3c](https://github.com/rlauuzo/bliola-patches/commit/703af3c2a7c0cb862a3838da094553140cba0eea))
+* **Discord:** Use the message box of the chat you are in ([#98](https://github.com/rlauuzo/bliola-patches/issues/98)) ([eabe890](https://github.com/rlauuzo/bliola-patches/commit/eabe89028d292e952a965258bdc433849b9d2540))
+
+## [1.2.0-dev.3](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.2...v1.2.0-dev.3) (2027-01-02)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Keep features working after switching channels ([#94](https://github.com/rlauuzo/bliola-patches/issues/94)) ([c7e106d](https://github.com/rlauuzo/bliola-patches/commit/c7e106d2799acf201855e16b88e2ebb826e72b4a))
+
 ## [1.2.0-dev.2](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.1...v1.2.0-dev.2) (2026-12-27)
 
 ### ✨ New Features
