@@ -7,7 +7,7 @@ gson = "2.15.0"
 animalsniffer = "2.0.1"
 gummy-bears = "0.16.0"
 phoenix-runtime = "0.1.5"
-kotlinx-coroutines = "1.10.2"
+kotlinx-coroutines = "1.11.0"
 
 [libraries]
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
