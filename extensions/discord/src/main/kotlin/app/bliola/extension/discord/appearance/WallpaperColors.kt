@@ -19,17 +19,20 @@ internal var wallpaper: Wallpaper? = null
 
 // An early feature, as the lock screen can show before Phoenix starts.
 fun wallpaperColors(switch: Switch) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-        switch.unavailableReason = { "Needs Android 12." }
-        switch.onWhileUnavailable = false
-        return
-    }
-    if (!switch.enabled) return
+    if (lacksWallpaperColors(switch) || !switch.enabled) return
     wallpaper = Wallpaper(
         neutrals = palette(android.R.color.system_neutral1_0),
         accents = palette(android.R.color.system_accent1_0),
         blurples = blurples().split(' ').map { it.toInt(16) }
     )
+}
+
+/** Whether this Android is too old to have the wallpaper's colors. If so, it marks [switch] as unavailable. */
+internal fun lacksWallpaperColors(switch: Switch): Boolean {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return false
+    switch.unavailableReason = { "Needs Android 12." }
+    switch.onWhileUnavailable = false
+    return true
 }
 
 /** The patch fills this in with Discord's blurples, as RGB in hex with a space between them. */

@@ -62,6 +62,16 @@ val appearancePatch = phoenixFeaturePatch(
             default = false,
             applies = Applies.AFTER_RESTART,
             early = true
+        ),
+        SwitchedFeature(
+            label = "Wallpaper gradient",
+            description = "Shows a gradient of your phone's Material You colors behind Discord, in place of your theme's own " +
+                    "background. Goes with Wallpaper colors, which changes the buttons and icons. Turn off Sync across " +
+                    "clients in Discord's Appearance settings, or the gradient does not show. Follows a new wallpaper when " +
+                    "Discord restarts. Needs Android 12.",
+            feature = "appearance/WallpaperGradient;->wallpaperGradient",
+            default = false,
+            applies = Applies.AFTER_RESTART
         )
     )
 ) {
