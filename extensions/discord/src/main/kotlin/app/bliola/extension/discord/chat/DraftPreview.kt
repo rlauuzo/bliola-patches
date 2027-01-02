@@ -6,6 +6,7 @@
 package app.bliola.extension.discord.chat
 
 import app.bliola.extension.discord.phoenix.onSharePage
+import app.bliola.extension.discord.phoenix.sendToPhoenix
 import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.discord.Message
@@ -99,13 +100,13 @@ private fun preview(send: View): Boolean {
         flags = MessageFlags.EPHEMERAL
     }
     shown = Preview(message.id, channel, server)
-    Gateway.dispatch(MessageCreate, MessageCreate(message.json.putOpt("guild_id", server)))
+    sendToPhoenix(MessageCreate, MessageCreate(message.json.putOpt("guild_id", server)))
     return true
 }
 
 private fun remove(preview: Preview) {
     shown = null
-    Gateway.dispatch(MessageDelete, MessageDelete(JSONObject().put("id", preview.id).put("channel_id", preview.channel).putOpt("guild_id", preview.server)))
+    sendToPhoenix(MessageDelete, MessageDelete(JSONObject().put("id", preview.id).put("channel_id", preview.channel).putOpt("guild_id", preview.server)))
 }
 
 // The id is ASCII digits, so a JSON or form body holds its bytes as they are, and an upload is never decoded.

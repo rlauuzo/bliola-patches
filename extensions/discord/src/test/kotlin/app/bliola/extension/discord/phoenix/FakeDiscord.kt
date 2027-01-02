@@ -54,11 +54,11 @@ internal object FakeDiscord {
         Host.onEvent(Http) { lastHttp = it }
     }
 
-    /** The gateway event as Discord queues it for Phoenix. */
-    fun gatewayFrame(payload: String, rawLength: Long? = 40): ByteArray {
+    /** The gateway event as Discord queues it for Phoenix, from the connection [socket]. */
+    fun gatewayFrame(payload: String, rawLength: Long? = 40, socket: Int = 1): ByteArray {
         lateinit var frame: ByteArray
         connect { frame = it }
-        Host.send(Ws(id = 1, event = "binary", rawLength = rawLength, payload = payload.toByteArray()))
+        Host.send(Ws(id = socket, event = "binary", rawLength = rawLength, payload = payload.toByteArray()))
         return frame
     }
 

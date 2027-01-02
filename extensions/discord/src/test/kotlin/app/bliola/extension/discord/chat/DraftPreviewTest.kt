@@ -16,6 +16,7 @@ import app.reseam.discord.phoenix.gateway.Gateway
 import app.reseam.discord.phoenix.gateway.Ready
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.Networking
+import app.reseam.discord.phoenix.host.event.Ws
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.view
 import app.reseam.discord.phoenix.wire
@@ -28,6 +29,9 @@ import org.json.JSONObject
 import org.junit.BeforeClass
 
 class DraftPreviewTest {
+    // What the last long press of Send queued for Phoenix.
+    private val queued = mutableListOf<ByteArray>()
+
     /**
      * Signs in and opens a chat of [server], or of direct messages when it is null, with [draft] in the message box. The
      * chat shows [messages], and the channel list still shows a server's channel 8. With [serverOpen] false, the rail
@@ -53,7 +57,7 @@ class DraftPreviewTest {
         lateinit var frame: ByteArray
         Views.connect { frame = it }
         Views.send(Views.all(view { accessibilityId("send") }).single(), "longPress", WireValue.Record())
-        val queued = mutableListOf<ByteArray>()
+        queued.clear()
         Phoenix.connect(enqueue = { queued += it }, call = { })
         return (Views.dispatch(frame) != null) to gatewayEvents(queued)
     }
@@ -117,6 +121,18 @@ class DraftPreviewTest {
         openChat("hello", server = "7")
         openChat("hello", server = "7", serverOpen = false)
         assertFalse(longPressSend().of("MESSAGE_CREATE").single().has("guild_id"))
+    }
+
+    // Phoenix takes events only from the connection it has open. The share page signs in on one of its own.
+    @Test
+    fun `shows the preview on the connection Discord resumed, not on the share page's`() = withSwitch {
+        openChat("hello")
+        FakeDiscord.deliver(FakeDiscord.gatewayFrame("""{"t":"RESUMED","s":1,"op":0,"d":{}}""", socket = 2))
+        onShareThread { FakeDiscord.deliver(FakeDiscord.gatewayFrame("""{"t":"READY","s":1,"op":0,"d":{}}""", socket = 3)) }
+        longPressSend()
+        sockets.clear()
+        queued.forEach(FakeDiscord::deliver)
+        assertEquals(listOf(2), sockets)
     }
 
     @Test
@@ -244,6 +260,9 @@ class DraftPreviewTest {
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private lateinit var previewSwitch: Switch
 
+        // The connection of each gateway event Phoenix gets.
+        private val sockets = mutableListOf<Int>()
+
         @Volatile
         private var renameInReady = false
 
@@ -251,6 +270,7 @@ class DraftPreviewTest {
         @JvmStatic
         fun install() {
             FakeDiscord.install()
+            Host.onEvent(Ws) { sockets += it.id }
             previewSwitch = board.add("draftPreview", "Chat", "Draft preview", "", default = false, Applies.AT_ONCE)
                 .also(::draftPreview)
             FakeDiscord.received("MESSAGE_CREATE", """{"id":"50","channel_id":"5"}""")
