@@ -144,7 +144,7 @@ internal object Members {
         // A throw in a gateway handler would undo the other features' edits of the event, so every field is read as
         // optional.
         Phoenix.ungated {
-            readMessages { message -> read(message.json) }
+            readMessages(null) { message -> read(message.json) }
             Host.on(WebSocket.SendText) { send ->
                 val opening = send.payload.decodeToString(endIndex = minOf(send.payload.size, GATEWAY_OPENINGS[0].length))
                 // The share page's connection closes with that page.

@@ -97,7 +97,7 @@ internal fun keepDeletedMessages(switch: Switch, archive: MessageArchive) = swit
 
     Messages.onReceived(::remember)
     Messages.onSaved { message -> if (message.id !in seen) remember(message) }
-    readMessages { message -> ChatRows.index(message.json) }
+    readMessages(switch) { message -> ChatRows.index(message.json) }
     Gateway.on(MessageDelete) { delete -> !keep(delete.json.opt("id"), delete.json.opt("guild_id")) }
     Gateway.on(MessageDeleteBulk) { delete ->
         val ids = delete.json.optJSONArray("ids") ?: return@on true
@@ -165,7 +165,7 @@ internal fun JSONObject.isEphemeral() = MessageFlags.EPHEMERAL in MessageFlags(o
 internal fun localEditHistory(switch: Switch, archive: MessageArchive) = switch.gated {
     val mutedColor = followTimestampColor()
     val shown = latest<String, String>(MAX_MESSAGES)
-    readMessages { message ->
+    readMessages(switch) { message ->
         if (message.json.isEphemeral() || hides(message.json)) return@readMessages
         val content = message.json.opt("content") as? String ?: return@readMessages
         val before = shown.put(message.id, content)

@@ -82,7 +82,7 @@ internal fun translateMessages(switch: Switch, translator: Translator, saved: Se
             Views.refresh()
             true
         }
-        readMessages { message ->
+        readMessages(switch) { message ->
             val json = message.json
             // Draft preview shows a draft, which you have yet to send to anyone, as an ephemeral message.
             if (json.isEphemeral()) return@readMessages
