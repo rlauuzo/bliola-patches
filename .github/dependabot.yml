@@ -44,3 +44,7 @@ updates:
       - maven-central
     schedule:
       interval: monthly
+    cooldown:
+      exclude:
+        # Reseam's server gives no release dates, and Dependabot skips a version whose age it cannot tell.
+        - app.reseam:phoenix-runtime
