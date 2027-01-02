@@ -1,8 +1,8 @@
 {
-  "created_at": "2027-01-02T08:09:46",
-  "description": "## [1.2.0-dev.7](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.6...v1.2.0-dev.7) (2027-01-02)\n\n### 🐛 Bug Fixes\n\n* **Discord:** Keep deleted messages as Discord sent them ([#104](https://github.com/rlauuzo/bliola-patches/issues/104)) ([f94d0e7](https://github.com/rlauuzo/bliola-patches/commit/f94d0e762fc3f04450b1e0154b2412afa76b922b))",
-  "download_url": "https://github.com/rlauuzo/bliola-patches/releases/download/v1.2.0-dev.7/patches-1.2.0-dev.7.mpp",
+  "created_at": "2027-01-02T09:44:38",
+  "description": "## [1.2.0-dev.8](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.7...v1.2.0-dev.8) (2027-01-02)\n\n### ✨ New Features\n\n* **Discord:** Add wallpaper gradient ([#106](https://github.com/rlauuzo/bliola-patches/issues/106)) ([77cac4b](https://github.com/rlauuzo/bliola-patches/commit/77cac4b9ef65f0f93e3956db1f35250acb1c1e52))",
+  "download_url": "https://github.com/rlauuzo/bliola-patches/releases/download/v1.2.0-dev.8/patches-1.2.0-dev.8.mpp",
   "signature_download_url": "",
-  "version": "1.2.0-dev.7",
+  "version": "1.2.0-dev.8",
   "public_key": "gXgwkePcwOVurhy/z987U+zBn+j6S40me1IBTbi9sOI="
 }
