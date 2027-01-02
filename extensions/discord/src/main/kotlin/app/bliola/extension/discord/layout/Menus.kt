@@ -15,7 +15,7 @@ import app.reseam.discord.phoenix.ui.view
 
 private val INFO = icon("ic_mana_circle_information")
 
-private fun hideSettingsRow(icon: ViewMatch, switch: Switch) = hideRow(switch) { it.isSettingsRow(icon) }
+private fun hideSettingsRow(icon: ViewMatch, switch: Switch) = hideRow(switch, inSettings = true) { it.find(icon) != null }
 
 fun hideFamilyCenterRow(switch: Switch) = hideSettingsRow(icon("ic_mana_group"), switch)
 
@@ -26,9 +26,9 @@ fun hideScanQrCodeRow(switch: Switch) = hideSettingsRow(icon("ic_mana_qr_code"),
 fun hideSupportRow(switch: Switch) = hideSettingsRow(icon("ic_mana_circle_question"), switch)
 
 // What's New, in a list of its own, shows the icon of Acknowledgements, which ends the Support list.
-fun hideAcknowledgementsRow(switch: Switch) = hideRow(switch) { it.isSettingsRow(INFO) && it.previous != null }
+fun hideAcknowledgementsRow(switch: Switch) = hideRow(switch, inSettings = true) { it.find(INFO) != null && it.previous != null }
 
-fun hideWhatsNewRow(switch: Switch) = hideRow(switch) { it.isSettingsRow(INFO) && it.previous == null }
+fun hideWhatsNewRow(switch: Switch) = hideRow(switch, inSettings = true) { it.find(INFO) != null && it.previous == null }
 
 // The App Theme preview, a sample DM list beside the theme swatches, opens with a row of activity cards.
 fun hideThemeActivityPreviews(switch: Switch) = switch.gated {

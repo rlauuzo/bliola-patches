@@ -139,11 +139,11 @@ fun hideShopButtons(switch: Switch) {
 
 /** Hides the setting that chooses between Phoenix and React Native. */
 fun hidePhoenixSwitches() {
-    hideRow { it.accessibilityId == "Phoenix" && it.isInSettings() }
+    hideRow(inSettings = true) { it.accessibilityId == "Phoenix" }
 }
 
-/** The view right around [part], for views that Discord gives no id. */
-private fun around(part: ViewMatch) = view { child(part) }
+/** The view right around [part], for views that Discord gives no id. A list is never one, and looking inside one costs the most. */
+private fun around(part: ViewMatch) = view { has({ it.kind == "list" }, false); child(part) }
 
 /** The view around [part] if it holds nothing else, so never the screen that [part] is in. */
 private fun paddingAround(part: ViewMatch) = view { childCount(1); child(part) }
@@ -154,7 +154,7 @@ private fun cardAround(part: ViewMatch) = view { kind("stack"); child(around(par
 /** Hides the row in settings and the tab on your profile that show [icon] while [switch] is on. */
 private fun hideEntry(icon: ViewMatch, switch: Switch) {
     // The Phoenix setting shows the Nitro icon in its badge.
-    hideRow(switch) { it.isSettingsRow(icon) && it.find(PHOENIX_ICON) == null }
+    hideRow(switch, inSettings = true) { it.find(icon) != null && it.find(PHOENIX_ICON) == null }
     switch.gated { Views.hide(view { has(View::role, "button"); within(view { accessibilityId("you-nav") }); contains(icon) }) }
 }
 

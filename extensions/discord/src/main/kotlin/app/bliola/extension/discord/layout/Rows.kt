@@ -37,18 +37,19 @@ internal fun iconUri(name: String) = "res://$name"
 
 internal fun icon(name: String) = view { has(View::uri, iconUri(name)) }
 
-/** Whether this row is in Discord's settings and shows [icon], since a row's id there is its translated label. */
-internal fun View.isSettingsRow(icon: ViewMatch) = isInSettings() && find(icon) != null
+private fun View.isInSettings() = ancestors.any { it.accessibilityId == "settings-phone" }
 
-internal fun View.isInSettings() = ancestors.any { it.accessibilityId == "settings-phone" }
-
-private class HiddenRow(private val switch: Switch?, val matches: (View) -> Boolean) {
+private class HiddenRow(private val switch: Switch?, val inSettings: Boolean, val matches: (View) -> Boolean) {
     val on get() = switch?.enabled != false
 }
 
 private val hiddenRows = mutableListOf<HiddenRow>()
 
-private fun View.isHiddenRow() = role == "button" && hiddenRows.any { it.on && it.matches(this) }
+private fun View.isHiddenRow(): Boolean {
+    if (role != "button") return false
+    val isInSettings by lazy(LazyThreadSafetyMode.NONE) { isInSettings() }
+    return hiddenRows.any { it.on && (!it.inSettings || isInSettings) && it.matches(this) }
+}
 
 /** Whether every row from [first] on is hidden. */
 private fun hidesRowsFrom(first: View?) = generateSequence(first) { it.next }.filter { it.role == "button" || it.role == "switch" }.all { it.isHiddenRow() }
@@ -56,11 +57,12 @@ private fun hidesRowsFrom(first: View?) = generateSequence(first) { it.next }.fi
 /**
  * Hides the row that [isRow] knows among Discord's buttons, while [switch] is on when given, with the separator after
  * it. The separator before it goes once every row after it is hidden, and a list left without rows goes with its header.
+ * Know a row [inSettings] by its icon, as its id there is its translated label.
  */
-internal fun hideRow(switch: Switch? = null, isRow: (View) -> Boolean) {
+internal fun hideRow(switch: Switch? = null, inSettings: Boolean = false, isRow: (View) -> Boolean) {
     // One set of rules serves every hidden row, since phoenix-runtime tests each rule on every changed view and its ancestors.
     if (hiddenRows.isEmpty()) Phoenix.gated({ hiddenRows.any { it.on } }, ::hideRows)
-    hiddenRows += HiddenRow(switch, isRow)
+    hiddenRows += HiddenRow(switch, inSettings, isRow)
 }
 
 private fun hideRows() {
