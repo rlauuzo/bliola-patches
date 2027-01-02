@@ -13,6 +13,7 @@ import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.snowflakeTime
 import app.reseam.discord.phoenix.ui.View
 import app.reseam.discord.phoenix.ui.Views
+import app.reseam.discord.phoenix.ui.accessibilityActions
 import app.reseam.discord.phoenix.ui.accessibilityId
 import app.reseam.discord.phoenix.ui.accessibilityLabel
 import app.reseam.discord.phoenix.ui.field
@@ -54,11 +55,12 @@ fun instantChatJumps(switch: Switch) = switch.gated {
     }
 }
 
-// Performs Discord's own Reveal spoilers, which a screen reader gets as an action of each row with spoilers.
+// Performs Discord's own Reveal spoilers, which a screen reader gets as an action of each row with covered spoilers.
 fun revealSpoilers(switch: Switch) = switch.gated {
     val revealed = viewIdSet()
-    Views.edit(view { offers(REVEAL_SPOILERS) }) {
-        if (revealed.add(id)) Views.perform(this, REVEAL_SPOILERS)
+    Views.edit(MESSAGE_ROW) {
+        if (accessibilityActions.orEmpty().none { it.name == REVEAL_SPOILERS }) revealed -= id
+        else if (revealed.add(id)) Views.perform(this, REVEAL_SPOILERS)
     }
 }
 
