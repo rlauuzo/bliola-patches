@@ -1,8 +1,8 @@
 {
-  "created_at": "2027-01-02T07:12:23",
-  "description": "## [1.2.0-dev.6](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.5...v1.2.0-dev.6) (2027-01-02)\n\n### ✨ New Features\n\n* **Discord:** Add wallpaper colors ([#103](https://github.com/rlauuzo/bliola-patches/issues/103)) ([674c1d3](https://github.com/rlauuzo/bliola-patches/commit/674c1d371974a6062e5a44c3885089fceb81bda8))",
-  "download_url": "https://github.com/rlauuzo/bliola-patches/releases/download/v1.2.0-dev.6/patches-1.2.0-dev.6.mpp",
+  "created_at": "2027-01-02T08:09:46",
+  "description": "## [1.2.0-dev.7](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.6...v1.2.0-dev.7) (2027-01-02)\n\n### 🐛 Bug Fixes\n\n* **Discord:** Keep deleted messages as Discord sent them ([#104](https://github.com/rlauuzo/bliola-patches/issues/104)) ([f94d0e7](https://github.com/rlauuzo/bliola-patches/commit/f94d0e762fc3f04450b1e0154b2412afa76b922b))",
+  "download_url": "https://github.com/rlauuzo/bliola-patches/releases/download/v1.2.0-dev.7/patches-1.2.0-dev.7.mpp",
   "signature_download_url": "",
-  "version": "1.2.0-dev.6",
+  "version": "1.2.0-dev.7",
   "public_key": "gXgwkePcwOVurhy/z987U+zBn+j6S40me1IBTbi9sOI="
 }
