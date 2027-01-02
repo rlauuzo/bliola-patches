@@ -315,6 +315,17 @@ class MessageHistoryTest {
         assertEquals(listOf(true), red(chat))
     }
 
+    // Each post of a bot may show the same logo beside a picture of its own.
+    @Test
+    fun `marks a deleted message by the picture that only it shows`() {
+        val files = { name: String -> """{"url":"https://cdn.discordapp.com/attachments/9/75/$name.png"}""" }
+        val image = { name: String -> node("image", "uri" to wire("https://cdn.discordapp.com/attachments/9/75/$name.png")) }
+        create(5, content = "", extra = ""","attachments":[${files("logo")},${files("one")}]""")
+        create(6, content = "", extra = ""","attachments":[${files("logo")},${files("two")}]""")
+        delete(5)
+        assertEquals(listOf(true, false), red(row(image("logo"), image("one")), row(image("logo"), image("two"))))
+    }
+
     @Test
     fun `marks a deleted forward by the picture it shows`() {
         val picture = "https://cdn.discordapp.com/attachments/9/73/dog.png"

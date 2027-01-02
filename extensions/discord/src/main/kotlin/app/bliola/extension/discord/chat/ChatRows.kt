@@ -34,9 +34,11 @@ internal object ChatRows {
      * The id of [row]'s message. A row that continues its author's messages with media alone carries no message id, so
      * it is known by its media, or null when several messages of its channel show the same.
      */
-    fun messageOf(row: View): String? = carriedId(row) ?: row.findAll(view { })
-        .firstNotNullOfOrNull { shown -> (shown.src ?: shown.uri)?.let { byMedia[path(it)] } }
-        ?.let { messages -> messages.keys.singleOrNull() ?: ChatChannel.of(row)?.let { messages.filterValues(it::equals).keys.singleOrNull() } }
+    fun messageOf(row: View): String? = carriedId(row) ?: row.findAll(view { }).firstNotNullOfOrNull { shown ->
+        (shown.src ?: shown.uri)?.let { byMedia[path(it)] }?.let { messages ->
+            messages.keys.singleOrNull() ?: ChatChannel.of(row)?.let { messages.filterValues(it::equals).keys.singleOrNull() }
+        }
+    }
 
     /** The message named by the row that [list]'s row event [row] is about, or null as in [carriedId]. */
     fun messageAt(list: View, row: WireValue): String? = row.field("index")?.int()?.let(list::row)?.let(::carriedId)
