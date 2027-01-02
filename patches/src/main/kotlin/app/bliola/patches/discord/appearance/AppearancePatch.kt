@@ -29,9 +29,9 @@ private object LoadImageFingerprint : Fingerprint(
 
 val appearancePatch = phoenixFeaturePatch(
     name = "Appearance",
-    description = "Adds switches in the Bliola menu to show your phone's own emoji and to put the Bliola dog on seven of " +
-            "Discord's app icons. Before you patch again without this patch, turn the dog icons off, or Discord loses " +
-            "its launcher icon.",
+    description = "Adds switches in the Bliola menu to show your phone's own emoji, to give Discord the colors of your " +
+            "wallpaper and to put the Bliola dog on seven of Discord's app icons. Before you patch again without this " +
+            "patch, turn the dog icons off, or Discord loses its launcher icon.",
     group = "Appearance",
     features = listOf(
         SwitchedFeature(
@@ -52,11 +52,22 @@ val appearancePatch = phoenixFeaturePatch(
             default = false,
             applies = Applies.AFTER_RESTART,
             early = true
+        ),
+        SwitchedFeature(
+            label = "Wallpaper colors",
+            description = "Shows Discord's blurple and greys in your phone's Material You colors. Other colors stay the " +
+                    "same. Made for the Light, Ash, Dark and Onyx themes. Follows a new wallpaper when Discord restarts. " +
+                    "Needs Android 12.",
+            feature = "appearance/WallpaperColors;->wallpaperColors",
+            default = false,
+            applies = Applies.AFTER_RESTART,
+            early = true
         )
     )
 ) {
     addDogIcons()
     addNotificationIcons()
+    addBlurples()
 
     LoadImageFingerprint.method.redirectCall(
         LoadImageFingerprint.instructionMatches.last().index,
