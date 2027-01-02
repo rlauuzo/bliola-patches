@@ -7,6 +7,7 @@ package app.bliola.extension.discord.premium
 
 import android.content.Context
 import android.util.Log
+import app.bliola.extension.discord.phoenix.sendToChats
 import app.bliola.extension.discord.settings.application
 import app.reseam.discord.phoenix.gateway.Gateway
 import app.reseam.discord.phoenix.gateway.GatewayEvent
@@ -64,7 +65,7 @@ internal fun localFavorites(now: () -> Long = System::nanoTime, open: (user: Str
             }
             response.body.json.edit("settings") { discord ->
                 // Phoenix may lack the phone's favorites, as after a time without this patch. Its next save would then remove them.
-                account.received(discord).also { if (it != discord) Gateway.dispatch(UserSettingsProtoUpdate, settingsUpdate(it)) }
+                account.received(discord).also { if (it != discord) sendToChats(UserSettingsProtoUpdate, settingsUpdate(it)) }
             }
         }
     }
