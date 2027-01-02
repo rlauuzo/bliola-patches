@@ -1,3 +1,13 @@
+## [1.2.0-dev.12](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.11...v1.2.0-dev.12) (2027-01-02)
+
+### ✨ New Features
+
+* **Discord:** Add Forward without source ([#109](https://github.com/rlauuzo/bliola-patches/issues/109)) ([7324390](https://github.com/rlauuzo/bliola-patches/commit/7324390a23586197b0b834a3cb7efade5f5320e9))
+
+### 🐛 Bug Fixes
+
+* **Discord:** Answer a forward that reuses a request id ([#110](https://github.com/rlauuzo/bliola-patches/issues/110)) ([0c34574](https://github.com/rlauuzo/bliola-patches/commit/0c34574f9c7214915cbb490f58abfebe74be789f))
+
 ## [1.2.0-dev.11](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.10...v1.2.0-dev.11) (2027-01-02)
 
 ### 🐛 Bug Fixes

@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v1.2.0-dev.11** (`dev`) · **24 patches** across **1 app** · back to [README](README.md)
+> Generated from `patches-list.json` — **v1.2.0-dev.12** (`dev`) · **24 patches** across **1 app** · back to [README](README.md)
 
 ---
 
@@ -27,7 +27,7 @@
 | **Local favorites** | Lets you add up to 200 favorite channels without Nitro. New ones stay on this phone and aren't sent to Discord. |
 | **Log Phoenix bridge** | Logs Phoenix's requests, gateway events and views to logcat, for finding what a patch can match after a Discord update. The log holds links, messages and other account data. |
 | **Media** | Adds switches in the Bliola menu to upload images and videos as they are or in higher quality, to convert VP9 videos for iPhones, to add files attached while editing a message to that message, and to replace a photo or video you sent. Upload limits stay the same. |
-| **Privacy** | Blocks analytics, crash reports and tracking in links you send or copy, and adds switches in the Bliola menu to lock the app, give files you send random names, keep your status from going idle, hide your typing indicator and keep read state local. |
+| **Privacy** | Blocks analytics, crash reports and tracking in links you send or copy, and adds switches in the Bliola menu to lock the app, give files you send random names, forward messages without their source, keep your status from going idle, hide your typing indicator and keep read state local. |
 | **Servers** | Adds switches in the Bliola menu to mark every server as read from a server's menu and to show a server's creation date, members, roles and boosts in its options. |
 | **Share media as file** | Sends the picture or video itself, not its link, when you share from the full-screen viewer. Discord is still testing this feature. |
 | **Translate messages** | Adds a switch in the Bliola menu for rows in the message menu that translate a message or a whole chat. This sends the text of messages you translate, and of every message in a chat you turn it on for, to Google. |
