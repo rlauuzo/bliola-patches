@@ -24,6 +24,12 @@ private val SPOILER_MARK = Regex("\\|\\|")
 // Markdown's own characters, and what Phoenix draws in place of a custom emoji or around a name.
 private const val UNCOMPARED = "*_~|`\\\uFFFC\u2060\u2068\u2069\uFE0F"
 
+// What Phoenix may draw as something else: an address, a :name: emoji, and all but plain text, such as the < of a
+// timestamp or mention. The characters listed last count as plain text but can be part of an emoji.
+private val REDRAWN = Regex(
+    "://|:[\\w+\\-]+:|[^\\p{L}\\p{M}\\p{N}\\p{P}\\p{Sc}\\p{Zs}\\s+=>^`|~]|[\\uFE0F\\u20E3\\u2139\\u203C\\u2049\\u3030\\u303D]"
+)
+
 /** A masked link's [site], or null for an emoji or sticker, and the message's text from the link before it to its label. */
 internal class MaskedLink(val before: String, val site: String?, val inSpoiler: Boolean)
 
@@ -60,17 +66,26 @@ fun showLinkDestinations(switch: Switch) = switch.gated {
     }
 }
 
-/** The masked links in a message's [content], and those in its code, which Discord does not draw as links. */
+/**
+ * The masked links in a message's [content], and those in its code, which Discord does not draw as links. There are none
+ * if one of them may be drawn with another label than it is written with, since that can be the label of another link.
+ */
 internal fun maskedLinks(content: String): List<MaskedLink> {
     val spoilerMarks = SPOILER_MARK.findAll(content).map { it.range.first }.toList()
+    val addresses = ADDRESS.findAll(content).toList()
+    // Phoenix may read an address that ADDRESS doesn't.
+    if (addresses.size != content.split("](").size - 1) return emptyList()
     var last = 0
-    return ADDRESS.findAll(content).map { link ->
+    return addresses.map { link ->
+        val before = content.substring(last, link.range.first)
+        // The label starts at this bracket or a later one.
+        if (REDRAWN.containsMatchIn(before.substringAfter('[').replace(CUSTOM_EMOJI, ""))) return emptyList()
         val address = link.groups[1]!!.range
         val site = if (EMOJI_OR_STICKER.containsMatchIn(content.substring(address.first))) null else site(link.groupValues[2])
         val opened = spoilerMarks.count { it < link.range.first }
         val inSpoiler = opened % 2 == 1 && opened < spoilerMarks.size
-        MaskedLink(comparable(content.substring(last, link.range.first)), site, inSpoiler).also { last = address.last + 1 }
-    }.toList()
+        MaskedLink(comparable(before), site, inSpoiler).also { last = address.last + 1 }
+    }
 }
 
 // Lookalike letters show in the coded form browsers use. A bracket or backslash can hide the site from this but not
