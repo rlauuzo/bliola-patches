@@ -2,6 +2,7 @@
 
 package app.bliola.extension.discord.chat
 
+import app.bliola.extension.discord.layout.hideReplyPreviews
 import app.bliola.extension.discord.phoenix.FakeDiscord
 import app.bliola.extension.discord.phoenix.Node
 import app.bliola.extension.discord.phoenix.ViewBatch
@@ -17,6 +18,7 @@ import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.Networking
 import app.reseam.discord.phoenix.host.event.Http
 import app.reseam.discord.phoenix.ui.ViewProps
+import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.wire
 import java.io.File
 import kotlin.test.AfterTest
@@ -47,7 +49,7 @@ class MessageHistoryTest {
 
     @AfterTest
     fun stop() {
-        listOf(deletes, edits, hide).forEach { board.set(it, false) }
+        listOf(deletes, edits, hide, replies).forEach { board.set(it, false) }
         archive.clear()
     }
 
@@ -301,9 +303,9 @@ class MessageHistoryTest {
         assertEquals(listOf(false), red(row))
     }
 
-    @Test
-    fun `marks a deleted picture that was forwarded to another channel`() {
-        val picture = "https://cdn.discordapp.com/attachments/9/74/fox.png"
+    /** The row of a deleted picture that was also forwarded to channel 8. */
+    private fun forwardedElsewhere(): Node {
+        val picture = "https://cdn.discordapp.com/attachments/9/$first/fox.png"
         create(4)
         create(5, content = "", extra = ""","attachments":[{"url":"$picture"}]""")
         event(
@@ -311,8 +313,26 @@ class MessageHistoryTest {
             """{"id":"${first + 6}","channel_id":"8","author":{"id":"3"},"message_snapshots":[{"message":{"attachments":[{"url":"$picture"}]}}]}"""
         )
         delete(5)
-        val chat = chatBody(listOf("${first + 4}"), row(node("image", "uri" to wire(picture))))
-        assertEquals(listOf(true), red(chat))
+        return row(node("image", "uri" to wire(picture)))
+    }
+
+    @Test
+    fun `marks a deleted picture that was forwarded to another channel`() {
+        assertEquals(listOf(true), red(chatBody(listOf("${first + 4}"), forwardedElsewhere())))
+    }
+
+    @Test
+    fun `marks a deleted picture once a row drawn later tells its channel`() {
+        val picture = forwardedElsewhere()
+        render(node("stack", "accessibilityId" to wire("chat-body"), children = listOf(node("list", children = listOf(picture)))))
+        val (list, row, body) = listOf(2, 3, 5)
+        val later = ViewBatch()
+            .create(7, "view", mapOf("accessibilityId" to wire("message-row")))
+            .create(8, "view", content(4).props)
+            .children(7, listOf(8))
+            .children(list, listOf(row, 7))
+            .bytes()
+        assertNotNull(ViewBatch.props(Views.render(later, later.size))[body]?.get("background"))
     }
 
     // Each post of a bot may show the same logo beside a picture of its own.
@@ -341,6 +361,15 @@ class MessageHistoryTest {
         edited.clear()
         assertEquals(listOf(6, 5, 4), ids("limit=50", 6, 4))
         assertEquals(setOf(6, 5, 4), edited.map { it.toInt() - first }.toSet())
+    }
+
+    @Test
+    fun `puts a kept message back with what another feature hid in it until its switch turned off`() {
+        board.set(replies, true)
+        create(5, extra = ""","type":19,"referenced_message":${json(4)}""")
+        delete(5)
+        board.set(replies, false)
+        assertEquals("m4", page("limit=50").single().getJSONObject("referenced_message").getString("content"))
     }
 
     @Test
@@ -421,6 +450,7 @@ class MessageHistoryTest {
         private lateinit var deletes: Switch
         private lateinit var edits: Switch
         private lateinit var hide: Switch
+        private lateinit var replies: Switch
         private var received: Http? = null
 
         @BeforeClass
@@ -430,6 +460,8 @@ class MessageHistoryTest {
             Messages.edit { edited += it.id }
             hide = board.add("hideBlockedMessages", "Chat", "Hide blocked messages", "", default = false, Applies.AT_ONCE)
                 .also { hideBlockedMessages(it, emptySet()) { } }
+            replies = board.add("hideReplyPreviews", "Chat", "Hide reply previews", "", default = false, Applies.AT_ONCE)
+                .also(::hideReplyPreviews)
             deletes = board.add("keepDeletedMessages", "Chat", "Keep deleted messages", "", default = false, Applies.AT_ONCE)
                 .also { keepDeletedMessages(it, archive) }
             edits = board.add("localEditHistory", "Chat", "Local edit history", "", default = false, Applies.AT_ONCE)
