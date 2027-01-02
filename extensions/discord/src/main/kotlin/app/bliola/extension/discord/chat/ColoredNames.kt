@@ -15,17 +15,17 @@ import app.reseam.discord.phoenix.ui.spans
 // Phoenix may wrap a mention, or the name after its @, in bidi isolates.
 private val ISOLATES = charArrayOf('\u2068', '\u2069')
 
-// Mentions take the member's role color in the open server, as Discord gives authors and member lists. The members
+// Mentions take the member's role color in the message's server, as Discord gives authors and member lists. The members
 // are followed in a session this or Moderator badges launched on.
 fun coloredNames(switch: Switch) = switch.gated {
     Members.follow()
     Views.edit(MESSAGE_TEXT) { message ->
-        val server = OpenServer.id ?: return@edit
-        val mentions = Members.usersOf(message)?.mentions?.takeIf { it.isNotEmpty() } ?: return@edit
+        val users = Members.usersOf(message)?.takeIf { it.mentions.isNotEmpty() } ?: return@edit
         val spans = spans ?: return@edit
+        val server = Members.serverOf(users.channel) ?: return@edit
         var colored = false
         for (span in spans) {
-            val (roles, member) = span.mentioned(server, mentions) ?: continue
+            val (roles, member) = span.mentioned(server, users.mentions) ?: continue
             val color = roles.color(member.roles) ?: continue
             span.color = opaque(color).toDouble()
             colored = true
