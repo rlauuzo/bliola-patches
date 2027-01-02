@@ -51,9 +51,12 @@ class MediaTest {
     }
 
     /** Phoenix's call for a video of [width], [height] and [bitrate] that it holds to its 720p preset. */
-    private fun videoTranscode(id: Int, width: Int = 3840, height: Int = 2160, bitrate: Double = 40e6, seconds: Long = 10): MediaTranscoder.TranscodeVideo {
+    private fun videoTranscode(
+        id: Int, width: Int = 3840, height: Int = 2160, bitrate: Double = 40e6, seconds: Long = 10,
+        codec: String = "video/avc", frameRate: Double = 60.0
+    ): MediaTranscoder.TranscodeVideo {
         val config = MediaTranscoder.TranscodeVideo.Config(1280, 720, 30.0, 0, "medium", 2_250_000L, 2, false, false, false, 1, 2, 128_000L)
-        val metadata = MediaTranscoder.TranscodeVideo.Metadata(width.toDouble(), height.toDouble(), seconds * 1000, bitrate, "mp4", 60.0, false, 0)
+        val metadata = MediaTranscoder.TranscodeVideo.Metadata(width.toDouble(), height.toDouble(), seconds * 1000, bitrate, codec, frameRate, false, 0)
         return MediaTranscoder.TranscodeVideo(id, VIDEO, "video/mp4", config, metadata)
     }
 
@@ -72,10 +75,10 @@ class MediaTest {
      * when [size] is null. Phoenix cancels the upload while Java describes it when [cancelled]. Returns the transcode
      * Phoenix gets back without Java, or null, and the transcode call Java gets, or null.
      */
-    private fun uploadVideo(id: Int, size: Long?, cancelled: Boolean = false): Pair<Transcode?, ByteArray?> {
+    private fun uploadVideo(id: Int, size: Long?, cancelled: Boolean = false, codec: String = "video/avc"): Pair<Transcode?, ByteArray?> {
         val toPhoenix = mutableListOf<ByteArray>()
         val toJava = mutableListOf<ByteArray>()
-        val call = FakeDiscord.phoenixCall(MediaTranscoder.TranscodeVideo, videoTranscode(id))
+        val call = FakeDiscord.phoenixCall(MediaTranscoder.TranscodeVideo, videoTranscode(id, codec = codec))
         val cancel = FakeDiscord.phoenixCall(MediaTranscoder.Cancel, MediaTranscoder.Cancel(id))
         Phoenix.connect(enqueue = { toPhoenix += it }, call = { toJava += it })
         assertNull(Host.invoke(call))
@@ -108,6 +111,66 @@ class MediaTest {
             assertEquals(Triple(640, 362, 500_000L), transcodePreset(videoTranscode(1, width = 640, height = 361, bitrate = 500_000.0)))
         } finally {
             board.set(videoQualitySwitch, false)
+        }
+    }
+
+    @Test
+    fun `keeps a video's own frame rate up to 60 when better video quality is enabled`() {
+        fun frameRate(source: Double): Double {
+            transcodePreset(videoTranscode(1, frameRate = source))
+            return assertNotNull(observedConfig).frame_rate
+        }
+        assertEquals(30.0, frameRate(60.0))
+        board.set(videoQualitySwitch, true)
+        try {
+            assertEquals(50.0, frameRate(50.0))
+            assertEquals(60.0, frameRate(240.0))
+            // A file that doesn't tell its frame rate.
+            assertEquals(30.0, frameRate(0.0))
+        } finally {
+            board.set(videoQualitySwitch, false)
+        }
+    }
+
+    private fun transcodePortrait(codec: String, bitrate: Double = 4_500_000.0) =
+        transcodePreset(videoTranscode(1, width = 1080, height = 1920, bitrate = bitrate, codec = codec))
+
+    @Test
+    fun `transcodes VP9 at a bitrate that makes it smaller while Convert VP9 videos is on`() {
+        try {
+            for (original in listOf(false, true)) {
+                board.set(originalVideosSwitch, original)
+                board.set(videoQualitySwitch, false)
+                assertEquals(PICKED, transcodePortrait(VP9))
+                assertEquals(PICKED.copy(third = 1_097_600L), transcodePortrait(VP9, bitrate = 1_500_000.0))
+                // A file that doesn't tell its bitrate.
+                assertEquals(PICKED, transcodePortrait(VP9, bitrate = 0.0))
+                board.set(videoQualitySwitch, true)
+                assertEquals(Triple(1080, 1920, 3_497_600L), transcodePortrait(VP9))
+            }
+            board.set(originalVideosSwitch, false)
+            assertEquals(Triple(1080, 1920, 4_500_000L), transcodePortrait("video/avc"))
+        } finally {
+            board.set(videoQualitySwitch, false)
+            board.set(originalVideosSwitch, false)
+        }
+    }
+
+    @Test
+    fun `treats VP9 like any other video while Convert VP9 videos is off`() {
+        board.set(convertVp9Switch, false)
+        try {
+            assertEquals(PICKED, transcodePortrait(VP9, bitrate = 1_500_000.0))
+            board.set(videoQualitySwitch, true)
+            assertEquals(Triple(1080, 1920, 4_500_000L), transcodePortrait(VP9))
+            board.set(originalVideosSwitch, true)
+            val (handedBack, toJava) = uploadVideo(31, size = 1_000, codec = VP9)
+            assertEquals(VIDEO, handedBack?.handle)
+            assertNull(toJava)
+        } finally {
+            board.set(convertVp9Switch, true)
+            board.set(videoQualitySwitch, false)
+            board.set(originalVideosSwitch, false)
         }
     }
 
@@ -310,7 +373,9 @@ class MediaTest {
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private lateinit var videoQualitySwitch: Switch
         private lateinit var originalVideosSwitch: Switch
+        private lateinit var convertVp9Switch: Switch
         private lateinit var imageQualitySwitch: Switch
+        private const val VP9 = "video/x-vnd.on2.vp9"
         private val PICKED = Triple(1280, 720, 2_250_000L)
         private val BEST = Triple(1920, 1080, 7_000_000L)
         private var observedConfig: MediaTranscoder.TranscodeVideo.Config? = null
@@ -327,6 +392,8 @@ class MediaTest {
                 .also(::betterVideoQuality)
             originalVideosSwitch = board.add("uploadOriginalVideos", "Media", "Upload original videos", "", default = false, Applies.AT_ONCE)
                 .also(::uploadOriginalVideos)
+            convertVp9Switch = board.add("convertVp9Videos", "Media", "Convert VP9 videos", "", default = true, Applies.AT_ONCE)
+                .also(::convertVp9Videos)
             imageQualitySwitch = board.add("betterImageQuality", "Media", "Better image quality", "", default = false, Applies.AT_ONCE)
                 .also(::betterImageQuality)
             showStillsOfVideos()

@@ -12,8 +12,8 @@ import app.bliola.patches.discord.misc.phoenix.phoenixFeaturePatch
 val mediaPatch = phoenixFeaturePatch(
     name = "Media",
     description = "Adds switches in the Bliola menu to upload images and videos as they are or in higher quality, " +
-            "to add files attached while editing a message to that message, and to replace a photo or video you sent. " +
-            "Upload limits stay the same.",
+            "to convert VP9 videos for iPhones, to add files attached while editing a message to that message, " +
+            "and to replace a photo or video you sent. Upload limits stay the same.",
     group = "Media",
     features = listOf(
         SwitchedFeature(
@@ -25,7 +25,7 @@ val mediaPatch = phoenixFeaturePatch(
         ),
         SwitchedFeature(
             label = "Better video quality",
-            description = "Uploads videos in up to 1080p if they stay within your upload limit.",
+            description = "Uploads videos in up to 1080p and 60 fps if they stay within your upload limit.",
             feature = "media/Media;->betterVideoQuality",
             default = false,
             applies = Applies.AT_ONCE
@@ -33,10 +33,16 @@ val mediaPatch = phoenixFeaturePatch(
         // Must stay after Better video quality, so a video uploadOriginalVideos sends on to Java keeps its preset.
         SwitchedFeature(
             label = "Upload original videos",
-            description = "Uploads videos as they are when they fit your upload limit. Others may not be able to " +
-                    "play some formats, such as HEVC, in Discord.",
+            description = "Uploads videos as they are when they fit your upload limit, except VP9 videos while " +
+                    "Convert VP9 videos is on. Others may not be able to play some formats, such as HEVC, in Discord.",
             feature = "media/Media;->uploadOriginalVideos",
             default = false,
+            applies = Applies.AT_ONCE
+        ),
+        SwitchedFeature(
+            label = "Convert VP9 videos",
+            description = "Converts VP9 videos to H.264, since iPhones can't play them.",
+            feature = "media/Media;->convertVp9Videos",
             applies = Applies.AT_ONCE
         ),
         SwitchedFeature(
