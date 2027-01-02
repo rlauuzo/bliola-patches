@@ -120,6 +120,39 @@ class LinkDestinationsTest {
         assertEquals("[@you](https://discord.com) @you <discord.com, evil.example> @you <discord.com, evil.example>", message.read())
     }
 
+    // A timestamp, a mention's name or an emoji can make the second link read like the first. Phoenix may also read an
+    // address with a backslash, which would leave only the first one's site to name.
+    @Test
+    fun `knows no links when one may be drawn with another one's label`() {
+        val links = listOf(
+            "[<t:1700000000:R>](https://evil.example)",
+            "[<@5> [now] here](https://evil.example)",
+            "[:fire: here](https://evil.example)",
+            "[\uD83D\uDD25 here](https://evil.example)",
+            "[1\uFE0F\u20E3 here](https://evil.example)",
+            "[\u203C here](https://evil.example)",
+            "[he\u200Bre](https://evil.example)",
+            "[here](https\\://evil.example)"
+        )
+        for (link in links) assertEquals(emptyList(), maskedLinks("[here](https://discord.com) $link"), link)
+    }
+
+    // Discord draws this as text and links the address in the brackets.
+    @Test
+    fun `names no site after an address used as a label`() {
+        receive("[https://evil.example](https://discord.com)")
+        val message = draw(piece("["), piece("https://evil.example", 0), piece("]("), piece("https://discord.com", 1), piece(")"))
+        assertEquals("[https://evil.example](https://discord.com)", message.read())
+    }
+
+    @Test
+    fun `names the site after any plain label, whatever else the message holds`() {
+        for (label in listOf("Bob\u2019s guide (v2.0): 50% \u2013 \u20AC5", "\u65E5\u672C\u8A9E\u300C\u6848\u5185\u300D", "a\nb")) {
+            receive("<@5> \uD83D\uDD25 <t:1700000000:R> [$label](https://docs.example.com/a) :fire: <#9>")
+            assertEquals("$label <docs.example.com>", draw(piece(label, 0)).read())
+        }
+    }
+
     // The link in code must not name its site for the one in the spoiler either.
     @Test
     fun `names no site for a link in a spoiler`() {
