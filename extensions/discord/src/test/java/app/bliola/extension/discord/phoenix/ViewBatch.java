@@ -53,6 +53,12 @@ public final class ViewBatch {
         return this;
     }
 
+    /** Adds the bytes of an op that the runtime cannot encode. */
+    public ViewBatch raw(byte[] op) {
+        ops.raw(op);
+        return this;
+    }
+
     public byte[] bytes() {
         byte[] header = ViewOpsKt.emptyViewBatch();
         byte[] body = ops.bytes();
@@ -113,7 +119,7 @@ public final class ViewBatch {
         props.forEach((index, value) -> named.put(FakeDiscord.INSTANCE.getVIEW_PROPS().get(index), value));
     }
 
-    private static int index(String name) {
+    public static int index(String name) {
         int index = FakeDiscord.INSTANCE.getVIEW_PROPS().indexOf(name);
         if (index < 0) throw new IllegalArgumentException("FakeDiscord.VIEW_PROPS lacks " + name);
         return index;

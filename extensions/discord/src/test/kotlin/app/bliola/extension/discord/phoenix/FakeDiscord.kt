@@ -35,7 +35,8 @@ internal object FakeDiscord {
         "radiusBottomRight", "borderWidth", "borderSides", "borderColor", "accessibilityAction", "dismiss", "spans", "color", "forceValue", "seq",
         "background", "padding", "fontWeight", "paragraphs", "kind", "start", "end", "width", "gap",
         "src", "index", "rowDoubleTap", "rowPress", "rowLongPress", "first", "scale", "pasteText", "selectionChange", "accessibilityExpanded",
-        "link", "bg", "bgRadius", "bgInsetY", "exitRevive"
+        "link", "bg", "bgRadius", "bgInsetY", "exitRevive", "colors", "gradient", "worklet", "track", "sweepFill",
+        "overlayBackdrop", "rowPlaceholder", "draw", "drawEdits", "bgShadow", "bgBand", "roleDot"
     )
 
     /** The requests features sent on their own. A test class that reads them clears them before each test. */
@@ -48,7 +49,8 @@ internal object FakeDiscord {
         if (Phoenix.installed) return
         // The runtime lists the calls and events it uses, but not their modules.
         val names = Phoenix::class.java.getResource("/META-INF/phoenix/host-names.txt")!!.readText().lines() +
-                listOf("Networking", "AppIcon", "MediaTranscoder", "MediaPicker", "Clipboard", "WebSocket", "Timing", "Voice", "Database")
+                listOf("Networking", "AppIcon", "MediaTranscoder", "MediaPicker", "Clipboard", "WebSocket", "Timing", "Voice", "Database", "AppState",
+                    "DatePickerDialog", "Scanner")
         Phoenix.install(names.toTypedArray(), VIEW_PROPS.toTypedArray())
         handleGatewayFrames()
         Host.onEvent(Http) { lastHttp = it }
