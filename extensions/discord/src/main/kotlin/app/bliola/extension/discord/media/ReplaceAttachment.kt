@@ -7,6 +7,7 @@ package app.bliola.extension.discord.media
 import app.bliola.extension.discord.chat.IMAGE
 import app.bliola.extension.discord.chat.OpenedMenu
 import app.bliola.extension.discord.chat.TEXT
+import app.bliola.extension.discord.chat.chatOf
 import app.bliola.extension.discord.chat.messageRow
 import app.bliola.extension.discord.layout.ROW
 import app.bliola.extension.discord.layout.icon
@@ -52,7 +53,7 @@ fun replaceAttachment(switch: Switch) {
     // A message with several files leaves open which one is meant when the press hits none of them.
     fun pressed(view: View?, row: View?) {
         val shown = row?.media().orEmpty()
-        opened.longPressed((view?.media()?.singleOrNull() ?: shown.singleOrNull())?.let { PressedFile(it, shown) })
+        opened.longPressed((view?.media()?.singleOrNull() ?: shown.singleOrNull())?.let { PressedFile(it, shown, row?.let(::chatOf)) })
     }
 
     switch.gated {
@@ -95,8 +96,8 @@ fun replaceAttachment(switch: Switch) {
 /** The photos and videos in this view, each once. */
 private fun View.media() = (listOf(this) + findAll(MEDIA)).mapNotNull { it.mediaUri }.distinct()
 
-/** The file that shows as [uri] in a message whose photos and videos show as [shown]. */
-internal class PressedFile(private val uri: String, private val shown: List<String>) {
+/** The file that shows as [uri] in a message of [chat] whose photos and videos show as [shown]. */
+internal class PressedFile(private val uri: String, private val shown: List<String>, val chat: Int?) {
     /** This file among its message's [files], or null when that is not certain. */
     fun among(files: List<Attachment>): Attachment? {
         val link = ATTACHMENT_LINK.find(uri)

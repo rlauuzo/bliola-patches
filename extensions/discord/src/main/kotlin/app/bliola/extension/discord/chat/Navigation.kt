@@ -8,6 +8,7 @@ import app.reseam.discord.phoenix.rest.ListMessages
 import app.reseam.discord.phoenix.rest.Rest
 import app.reseam.discord.phoenix.ui.KeyedIds
 import app.reseam.discord.phoenix.ui.View
+import app.reseam.discord.phoenix.ui.ViewMatch
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.accessibilityId
 import app.reseam.discord.phoenix.ui.accessibilitySelected
@@ -36,6 +37,13 @@ internal object OpenServer {
         }
     }
 }
+
+/** The id of the chat that [view] is in, or null outside one. */
+internal fun chatOf(view: View): Int? = view.ancestors.firstOrNull { it.accessibilityId == "chat-body" }?.id
+
+/** What [match] finds in [chat], or anywhere when it is null. Discord keeps a chat alive under the one opened over it. */
+internal fun viewsIn(chat: Int?, match: ViewMatch): List<View> =
+    Views.all(if (chat == null) match else view { matching(match); has(::chatOf, chat) })
 
 /**
  * The channel of a chat, told by the messages it shows, since Discord's lists don't have a row for every chat. Call
