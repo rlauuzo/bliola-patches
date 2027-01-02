@@ -1,3 +1,9 @@
+## [1.2.0-dev.13](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.12...v1.2.0-dev.13) (2027-01-02)
+
+### 🔧 Improvements
+
+* **Discord:** Test fewer views and parse saved messages once ([#111](https://github.com/rlauuzo/bliola-patches/issues/111)) ([209fc78](https://github.com/rlauuzo/bliola-patches/commit/209fc78e288eec65b2a2c1269a4b997d622d3cef))
+
 ## [1.2.0-dev.12](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.11...v1.2.0-dev.12) (2027-01-02)
 
 ### ✨ New Features
