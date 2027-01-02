@@ -3,6 +3,7 @@
 package app.bliola.extension.discord.chat
 
 import app.bliola.extension.discord.phoenix.FakeDiscord
+import app.bliola.extension.discord.phoenix.RedrawQueue
 import app.bliola.extension.discord.phoenix.ViewBatch
 import app.bliola.extension.discord.phoenix.node
 import app.bliola.extension.discord.phoenix.render
@@ -11,7 +12,6 @@ import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
 import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.ui.ViewProps
-import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.wire
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -23,6 +23,7 @@ import org.junit.BeforeClass
 /** Messages that Discord draws in pieces, those of a link with the link's number. Each test has a message of its own. */
 class LinkDestinationsTest {
     private val id = (nextId++).toString()
+    private val redraws = RedrawQueue()
 
     @BeforeTest
     fun start() = board.set(switch, true)
@@ -207,8 +208,7 @@ class LinkDestinationsTest {
         receive("[a](https://old.example)")
         draw(piece("a", 0))
         receive("[a](https://new.example)", event = "MESSAGE_UPDATE")
-        val batch = ViewBatch().bytes()
-        assertEquals("a <new.example>", textView(Views.render(batch, batch.size)).read())
+        assertEquals("a <new.example>", textView(redraws.draw().single()).read())
         receive("a", event = "MESSAGE_UPDATE")
         assertEquals("a", draw(piece("a", 0)).read())
     }

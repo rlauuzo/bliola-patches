@@ -4,6 +4,7 @@ package app.bliola.extension.discord.chat
 
 import app.bliola.extension.discord.phoenix.FakeDiscord
 import app.bliola.extension.discord.phoenix.OwnCalls
+import app.bliola.extension.discord.phoenix.RedrawQueue
 import app.bliola.extension.discord.phoenix.ViewBatch
 import app.bliola.extension.discord.phoenix.node
 import app.bliola.extension.discord.phoenix.render
@@ -19,7 +20,6 @@ import app.reseam.discord.phoenix.host.WebSocket
 import app.reseam.discord.phoenix.host.event.Http
 import app.reseam.discord.phoenix.opaque
 import app.reseam.discord.phoenix.ui.ViewProps
-import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.wire
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -36,6 +36,7 @@ import org.junit.BeforeClass
 class RoleMarksTest {
     private val requests = mutableListOf<Networking.Request>()
     private val queued = ArrayDeque<ByteArray>()
+    private val redraws = RedrawQueue()
 
     @BeforeTest
     fun start() {
@@ -67,6 +68,7 @@ class RoleMarksTest {
      */
     private fun renderChat(vararg texts: String, id: String = "60"): Map<Int, Map<String, WireValue>> {
         Phoenix.connect(enqueue = { queued += it }, call = { requests += OwnCalls.request(it) })
+        redraws.draw()
         val spans = WireValue.Array(texts.map { text -> ViewProps.Span().also { it.text = text }.record })
         val author = node("view", "accessibilityId" to wire("message.author:$id"), children = listOf(node("text", "text" to wire("Seven"))))
         val header = node("view", children = listOf(author))
@@ -86,11 +88,7 @@ class RoleMarksTest {
         while (queued.isNotEmpty()) FakeDiscord.deliver(queued.removeFirst())
     }
 
-    /** Renders a batch that changes no view, as Discord does after [Views.refresh], and returns what Discord gets back. */
-    private fun renderNothing(): Map<Int, Map<String, WireValue>> {
-        val batch = ViewBatch().bytes()
-        return ViewBatch.props(Views.render(batch, batch.size))
-    }
+    private fun redraw() = ViewBatch.props(redraws.draw().single())
 
     private fun Map<Int, Map<String, WireValue>>.withProp(name: String, value: (WireValue) -> Boolean = { true }) =
         values.filter { props -> props[name]?.let(value) == true }
@@ -142,7 +140,7 @@ class RoleMarksTest {
         answer()
         renderChat("@Ocho")
         FakeDiscord.received("GUILD_MEMBER_UPDATE", """{"guild_id":"$SERVER","user":{"id":"8"},"roles":["3"]}""")
-        assertEquals(listOf(opaque(65280).toDouble()), renderNothing().spanColors())
+        assertEquals(listOf(opaque(65280).toDouble()), redraw().spanColors())
     }
 
     @Test
@@ -182,7 +180,7 @@ class RoleMarksTest {
         renderChat(id = "62")
         assertEquals(listOf("/channels/11"), requests.map { it.url.substringAfter("/v9") })
         answer(channel = """{"id":"11","guild_id":"$SERVER"}""")
-        assertEquals(listOf(wire(StaffTag.ADMIN.name)), renderNothing().badges().map { it["text"] })
+        assertEquals(listOf(wire(StaffTag.ADMIN.name)), redraw().badges().map { it["text"] })
     }
 
     @Test
@@ -205,7 +203,7 @@ class RoleMarksTest {
         requests.clear()
         while (queued.isNotEmpty()) FakeDiscord.deliver(queued.removeFirst())
         FakeDiscord.received("MESSAGE_CREATE", """{"id":"66","channel_id":"13","guild_id":"$SERVER","author":{"id":"8"}}""")
-        assertEquals(listOf(wire(StaffTag.ADMIN.name)), renderNothing().badges().map { it["text"] })
+        assertEquals(listOf(wire(StaffTag.ADMIN.name)), redraw().badges().map { it["text"] })
     }
 
     // Role 5 trades administrator for managing the server, 32.
@@ -216,7 +214,7 @@ class RoleMarksTest {
         answer()
         renderChat()
         FakeDiscord.received("GUILD_ROLE_UPDATE", """{"guild_id":"$SERVER","role":{"id":"5","position":3,"permissions":"32"}}""")
-        assertEquals(listOf(wire(StaffTag.MANAGER.name)), renderNothing().badges().map { it["text"] })
+        assertEquals(listOf(wire(StaffTag.MANAGER.name)), redraw().badges().map { it["text"] })
     }
 
     @Test
@@ -227,7 +225,7 @@ class RoleMarksTest {
         renderChat()
         FakeDiscord.received("GUILD_ROLE_CREATE", """{"guild_id":"$SERVER","role":{"id":"6","position":4,"permissions":"32"}}""")
         FakeDiscord.received("GUILD_MEMBER_UPDATE", """{"guild_id":"$SERVER","user":{"id":"7"},"roles":["6"]}""")
-        assertEquals(listOf(wire(StaffTag.MANAGER.name)), renderNothing().badges().map { it["text"] })
+        assertEquals(listOf(wire(StaffTag.MANAGER.name)), redraw().badges().map { it["text"] })
     }
 
     // Server details fetched the server before its roles changed.
@@ -259,7 +257,7 @@ class RoleMarksTest {
         answer()
         renderChat()
         FakeDiscord.received("GUILD_UPDATE", """{"id":"$SERVER","owner_id":"7"}""")
-        assertEquals(listOf(wire(StaffTag.OWNER.name)), renderNothing().badges().map { it["text"] })
+        assertEquals(listOf(wire(StaffTag.OWNER.name)), redraw().badges().map { it["text"] })
     }
 
     @Test
@@ -297,7 +295,7 @@ class RoleMarksTest {
         FakeDiscord.received("READY", "{}")
         Phoenix.connect(enqueue = { queued += it }, call = { requests += OwnCalls.request(it) })
         requests.clear()
-        renderNothing()
+        redraw()
         assertTrue(requests.isNotEmpty())
     }
 

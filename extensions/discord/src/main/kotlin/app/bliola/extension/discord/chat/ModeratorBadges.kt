@@ -48,7 +48,7 @@ internal enum class StaffTag(val color: Int, val permissions: List<BitwisePermis
 // After an author's name in chat, the staff tag their permissions in the message's server earn. The members are
 // followed in a session this or Colored names launched on.
 fun moderatorBadges(switch: Switch) = switch.gated {
-    Members.follow()
+    Members.follow(MESSAGE_HEADER)
     Views.append(MESSAGE_HEADER) { header, message ->
         val users = Members.usersOf(message) ?: return@append null
         val author = users.author ?: return@append null

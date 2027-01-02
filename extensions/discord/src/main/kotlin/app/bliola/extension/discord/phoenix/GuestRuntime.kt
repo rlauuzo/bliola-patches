@@ -139,6 +139,7 @@ internal class GuestPosters {
         Views.connect(poster::dispatch)
         BackPress.connect(poster::dispatch)
         Views.connectRenderer(poster::render)
+        Redraws.connect(poster::render)
     }
 
     fun register(handle: Long, poster: GuestPoster) {
@@ -167,7 +168,9 @@ internal class GuestPoster(
 
     fun call(frame: ByteArray) = enqueue { invoke(frame) }
 
-    fun render(ops: ByteArray) = enqueue { applyOps(ops) }
+    fun render(ops: ByteArray) = render { ops }
+
+    fun render(batch: () -> ByteArray?) = enqueue { batch()?.let(applyOps) }
 
     private fun enqueue(task: (Long) -> Unit) {
         post {

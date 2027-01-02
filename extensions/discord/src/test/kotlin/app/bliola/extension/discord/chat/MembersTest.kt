@@ -194,7 +194,7 @@ class MembersTest {
         @BeforeClass
         fun install() {
             FakeDiscord.install()
-            Members.follow()
+            Members.follow(MESSAGE_TEXT)
         }
     }
 }

@@ -5,6 +5,7 @@ package app.bliola.extension.discord.phoenix
 import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.MediaTranscoder
+import app.reseam.discord.phoenix.ui.KeyedIds
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.accessibilityId
 import app.reseam.discord.phoenix.ui.view
@@ -98,6 +99,18 @@ class GuestPostersTest {
         assertEquals(listOf<String?>("composer"), shown())
         act()
         assertEquals(1 to 1, chats.reached())
+    }
+
+    @Test
+    fun `draws waiting views again in the chats, and nothing while none shows`() {
+        val chats = FakeHost()
+        FakeDiscord.install()
+        posters.start(chats.poster)
+        posters.register(1L, chats.poster)
+        onShareThread { posters.start(FakeHost().poster) }
+        draw("composer").let { Views.render(it, it.size) }
+        listOf("message", "composer").forEach { Redraws.request(listOf(KeyedIds(it))); chats.drain() }
+        assertEquals(listOf(listOf(1)), chats.rendered.map { ViewBatch.props(it).keys.toList() })
     }
 
     @Test

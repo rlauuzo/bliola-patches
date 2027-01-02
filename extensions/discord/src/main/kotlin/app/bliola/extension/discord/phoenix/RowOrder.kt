@@ -33,6 +33,6 @@ internal object RowOrder {
         val at = others.indexOf(wanted.after) + 1
         if (at == 0) return ops
         // The later of two child lists for one view wins, as it does for phoenix-runtime's own.
-        return ops + ViewOrder.children(list.id, others.take(at) + moved + others.drop(at))
+        return ops + OwnViewOps.children(list.id, others.take(at) + moved + others.drop(at))
     }
 }

@@ -3,6 +3,7 @@
 
 package app.bliola.extension.discord.chat
 
+import app.bliola.extension.discord.phoenix.Redraws
 import app.bliola.extension.discord.phoenix.onSharePage
 import app.bliola.extension.discord.servers.GuildData
 import app.reseam.discord.phoenix.Phoenix
@@ -25,10 +26,11 @@ import app.reseam.discord.phoenix.host.WebSocket
 import app.reseam.discord.phoenix.json.RawObject
 import app.reseam.discord.phoenix.rest.GetChannel
 import app.reseam.discord.phoenix.rest.Rest
-import app.reseam.discord.phoenix.ui.Views
+import app.reseam.discord.phoenix.ui.Component
 import java.util.Optional
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -85,7 +87,7 @@ internal object Members {
                 // Before Discord's first request Rest throws without sending one, so the next draw may try again.
                 runCatching { fetch(id) }.onFailure { fetchedAt.remove(id) }.getOrNull()?.thenAccept {
                     values[id] = it
-                    Views.refresh()
+                    Redraws.request(drawn)
                 }
             }
             return null
@@ -104,6 +106,7 @@ internal object Members {
 
     private val members = Recent<Pair<String, String>, Member>(MAX_MEMBERS)
     private val messages = Recent<String, MessageUsers>(MAX_MESSAGES)
+    private val drawn = CopyOnWriteArraySet<Component>()
     private val following = AtomicBoolean()
     private val worker = Executors.newSingleThreadScheduledExecutor { task -> Thread(task, "bliola-members").apply { isDaemon = true } }
 
@@ -136,10 +139,12 @@ internal object Members {
     fun serverOf(channel: String): String? = session.servers[channel]?.orElse(null)
 
     /**
-     * Follows members until Discord restarts. Call it inside a feature's `switch.gated` of a switch that applies
-     * after a restart, so Discord's gateway events are parsed for members only in a session such a switch launched on.
+     * Follows members until Discord restarts, for a feature that marks them in the views of [component]. Call it inside
+     * the feature's `switch.gated` of a switch that applies after a restart, so Discord's gateway events are parsed for
+     * members only in a session such a switch launched on.
      */
-    fun follow() {
+    fun follow(component: Component) {
+        drawn += component
         if (!following.compareAndSet(false, true)) return
         // A throw in a gateway handler would undo the other features' edits of the event, so every field is read as
         // optional.
@@ -168,7 +173,7 @@ internal object Members {
                 GuildData.clear()
                 mergedMembers(ready.json)
                 // Views drawn before, of messages Phoenix saved, wait for what was just cleared.
-                Views.refresh()
+                Redraws.request(drawn)
                 true
             }
             Gateway.on(Resumed) {
@@ -215,7 +220,7 @@ internal object Members {
         if (server !is String) return
         var changed = false
         val roles = session.roles.values.computeIfPresent(server) { _, roles -> change(roles).also { changed = it !== roles } }
-        if (roles == null) GuildData.forgetGuild(server) else if (changed) Views.refresh()
+        if (roles == null) GuildData.forgetGuild(server) else if (changed) Redraws.request(drawn)
     }
 
     // Discord asks the gateway for the authors of messages it loads, but a restarted Discord takes the members of the
@@ -322,7 +327,7 @@ internal object Members {
     }
 
     private fun refreshIf(awaited: Boolean) {
-        if (awaited) Views.refresh()
+        if (awaited) Redraws.request(drawn)
     }
 }
 
