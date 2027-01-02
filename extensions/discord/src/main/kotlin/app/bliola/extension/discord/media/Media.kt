@@ -41,21 +41,24 @@ private class Decoded(val original: ByteArray?, val size: Dimensions? = null)
 
 private val MediaTranscoder.TranscodeVideo.isVp9 get() = metadata.format == MediaFormat.MIMETYPE_VIDEO_VP9
 
+// Phoenix seems to upload the original when the transcoded video is not smaller. The original's bitrate includes audio,
+// and an encoder can overshoot, so a fifth stays free. At LEAST_BITRATE the result can still be larger.
+private val MediaTranscoder.TranscodeVideo.smallerBitrate
+    get() = ((metadata.bit_rate.toLong() - MOST_AUDIO_BITRATE) / 5 * 4).coerceAtLeast(LEAST_BITRATE)
+
 // Phoenix holds a video's shorter side and bitrate to one of five presets and its frame rate to 30, and passes Java the
 // result. This puts in its best preset by Phoenix's own math, at up to 60 frames a second: no more than the video has,
 // in its proportions, with even sides. A video that could then pass the upload limit keeps the preset Phoenix picked.
-// Java falls back to a size the phone can encode.
+// Java tries every H.264 encoder of the phone, starting with those that support the size and frame rate.
 fun betterVideoQuality(switch: Switch) {
     LocalNitro.ensureTracking()
     switch.gated {
         Host.edit(MediaTranscoder.TranscodeVideo) { video ->
             val source = video.metadata
-            val sourceBitrate = source.bit_rate.toLong()
-            // Phoenix uploads the original when the transcoded video is not smaller, so VP9 gets less than its own bitrate,
-            // which includes audio. An encoder can overshoot, so a fifth stays free, here and of the upload limit.
-            val mostBitrate = if (video.isVp9) (sourceBitrate - MOST_AUDIO_BITRATE) / 5 * 4 else sourceBitrate
-            val bitrate = mostBitrate.coerceIn(LEAST_BITRATE, BEST_BITRATE)
+            val bitrate = (if (video.isVp9) video.smallerBitrate else source.bit_rate.toLong())
+                .coerceIn(LEAST_BITRATE, BEST_BITRATE)
             val size = (bitrate + MOST_AUDIO_BITRATE) * source.duration_ms / 8000
+            // An encoder can overshoot its bitrate, so a fifth of the limit stays free.
             if (size !in 1..uploadLimit() / 5 * 4) return@edit
             val scale = minOf(1.0, BEST_SIDE / minOf(source.width, source.height))
             video.config.width = evenSide(source.width * scale)
@@ -68,10 +71,9 @@ fun betterVideoQuality(switch: Switch) {
 
 private fun evenSide(side: Double) = side.roundToInt().let { it + it % 2 }
 
-// Phoenix uploads what Java's transcode hands back, or the original when that is not smaller. A video within the
-// account's upload limit is handed back as it is. A larger one goes on to Java, and so does VP9, which iPhones don't play
-// in Discord. The patch registers this after betterVideoQuality, so a video that goes on keeps the best preset when that
-// switch is on.
+// Phoenix uploads what Java's transcode hands back. A video within the account's upload limit is handed back as it is.
+// A larger one goes on to Java, and so does VP9, which iPhones don't play in Discord. The patch registers this after
+// betterVideoQuality, so a video that goes on keeps the best preset when that switch is on.
 fun uploadOriginalVideos(switch: Switch) {
     LocalNitro.ensureTracking()
     val describing = ConcurrentHashMap.newKeySet<Int>()
@@ -79,7 +81,13 @@ fun uploadOriginalVideos(switch: Switch) {
     Phoenix.ungated { Host.edit(MediaTranscoder.Cancel) { describing -= it.id } }
     switch.gated {
         Host.take(MediaTranscoder.TranscodeVideo) { video ->
-            if (video.isVp9) return@take false
+            if (video.isVp9) {
+                // 0 when the file doesn't tell its bitrate.
+                if (video.metadata.bit_rate > 0) {
+                    video.config.bitrate = minOf(video.config.bitrate, video.smallerBitrate)
+                }
+                return@take false
+            }
             describing += video.id
             val describe = { id: Int -> MediaPicker.Describe(id, listOf(video.file)) }
             Host.request(MediaPicker.Describe, Described, Described::id, describe) { described ->

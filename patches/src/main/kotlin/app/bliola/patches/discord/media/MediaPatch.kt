@@ -34,7 +34,7 @@ val mediaPatch = phoenixFeaturePatch(
         SwitchedFeature(
             label = "Upload original videos",
             description = "Uploads videos as they are when they fit your upload limit. VP9 videos are converted, " +
-                    "since iPhones can't play them. Others may not be able to play some formats, such as HEVC, in Discord.",
+                    "since iPhones can't play them. Some people may not be able to play other formats, such as HEVC.",
             feature = "media/Media;->uploadOriginalVideos",
             default = false,
             applies = Applies.AT_ONCE
