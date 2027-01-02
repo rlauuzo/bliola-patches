@@ -24,7 +24,11 @@ import app.reseam.discord.phoenix.gateway.VoiceStateUpdate
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.WebSocket
 import app.reseam.discord.phoenix.json.RawObject
+import app.reseam.discord.phoenix.rest.GetChannel
+import app.reseam.discord.phoenix.rest.Rest
 import app.reseam.discord.phoenix.ui.Views
+import java.util.Optional
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -58,8 +62,8 @@ internal data class Member(val roles: List<String>, val nick: String?)
 /** A user a message mentions. */
 internal data class Mention(val id: String, val globalName: String?, val username: String?)
 
-/** The author of a message, null for a bot or webhook, and the users it mentions. */
-internal data class MessageUsers(val author: String?, val mentions: List<Mention>)
+/** The channel of a message, its author, null for a bot or webhook, and the users it mentions. */
+internal data class MessageUsers(val channel: String, val author: String?, val mentions: List<Mention>)
 
 /**
  * Server members as Discord's gateway sends them, the users of messages, and each server's roles, for the features
@@ -67,11 +71,36 @@ internal data class MessageUsers(val author: String?, val mentions: List<Mention
  * in, and views are drawn again once it comes or changes.
  */
 internal object Members {
-    // A session's server roles and when each was last fetched. A new session replaces them, so a fetch the last one
-    // started keeps its roles to itself.
+    /** What [fetch] gives by id. A failed fetch is tried again after a while, not at every draw. */
+    private class Fetched<T : Any>(private val fetch: (String) -> CompletableFuture<T>) {
+        val values = ConcurrentHashMap<String, T>()
+        private val fetchedAt = ConcurrentHashMap<String, Long>()
+
+        /** Null until the value is in, which draws the views again. */
+        operator fun get(id: String): T? {
+            values[id]?.let { return it }
+            val now = System.nanoTime()
+            var due = false
+            fetchedAt.compute(id) { _, at -> if (at == null || now - at > REFETCH_NS) now.also { due = true } else at }
+            if (due) {
+                // Before Discord's first request Rest throws without sending one, so the next draw may try again.
+                runCatching { fetch(id) }.onFailure { fetchedAt.remove(id) }.getOrNull()?.thenAccept {
+                    values[id] = it
+                    Views.refresh()
+                }
+            }
+            return null
+        }
+    }
+
+    // A new session replaces these, so a fetch the last one started keeps its value to itself.
     private class Session {
-        val roles = ConcurrentHashMap<String, ServerRoles>()
-        val fetchedAt = ConcurrentHashMap<String, Long>()
+        val roles = Fetched { server -> GuildData.guild(server).thenApply { ServerRoles(it.json) } }
+
+        // The server of each channel, empty for direct messages.
+        val servers = Fetched { channel ->
+            Rest.get(GetChannel, channel).thenApply { Optional.ofNullable(it.body.json.opt("guild_id") as? String) }
+        }
     }
 
     private val members = Recent<Pair<String, String>, Member>(MAX_MEMBERS)
@@ -95,7 +124,7 @@ internal object Members {
 
     /** [server]'s roles and [user]'s membership of it. */
     fun inServer(server: String, user: String): Pair<ServerRoles, Member>? {
-        val roles = rolesOf(server)
+        val roles = session.roles[server]
         val member = memberOf(server, user) ?: return null.also { want(server, user) }
         return roles?.let { it to member }
     }
@@ -104,13 +133,15 @@ internal object Members {
 
     fun usersOf(message: String): MessageUsers? = messages[message]
 
+    /** The server [channel] is in, null for direct messages too. The server rail may show another one than the chat's. */
+    fun serverOf(channel: String): String? = session.servers[channel]?.orElse(null)
+
     /**
      * Follows members until Discord restarts. Call it inside a feature's `switch.gated` of a switch that applies
      * after a restart, so Discord's gateway events are parsed for members only in a session such a switch launched on.
      */
     fun follow() {
         if (!following.compareAndSet(false, true)) return
-        OpenServer.follow()
         // A throw in a gateway handler would undo the other features' edits of the event, so every field is read as
         // optional.
         Phoenix.ungated {
@@ -176,31 +207,14 @@ internal object Members {
         }
     }
 
-    // Null until the server's roles are in, which draws the views again. A failed fetch is tried again after a while,
-    // not at every draw.
-    private fun rolesOf(server: String): ServerRoles? {
-        val session = session
-        session.roles[server]?.let { return it }
-        val now = System.nanoTime()
-        var due = false
-        session.fetchedAt.compute(server) { _, at -> if (at == null || now - at > REFETCH_NS) now.also { due = true } else at }
-        if (due) {
-            GuildData.guild(server).thenAccept { guild ->
-                session.roles[server] = ServerRoles(guild.json)
-                Views.refresh()
-            }
-        }
-        return null
-    }
-
-    // A server's roles fetched this session follow the changes Discord's gateway sends, and the open server's views are
-    // drawn again when they change. A server whose roles are not in yet loses its cached fetch, since server details may
-    // have fetched it before the change.
+    // A server's roles fetched this session follow the changes Discord's gateway sends, and the views are drawn again when
+    // they change. A server whose roles are not in yet loses its cached fetch, since server details may have fetched it
+    // before the change.
     private fun changed(server: Any?, change: (ServerRoles) -> ServerRoles) {
         if (server !is String) return
         var changed = false
-        val roles = session.roles.computeIfPresent(server) { _, roles -> change(roles).also { changed = it !== roles } }
-        if (roles == null) GuildData.forgetGuild(server) else if (changed && server == OpenServer.id) Views.refresh()
+        val roles = session.roles.values.computeIfPresent(server) { _, roles -> change(roles).also { changed = it !== roles } }
+        if (roles == null) GuildData.forgetGuild(server) else if (changed) Views.refresh()
     }
 
     // Discord asks the gateway for the authors of messages it loads, but a restarted Discord takes the members of the
@@ -253,18 +267,22 @@ internal object Members {
     // An edit may carry only what changed, so a message without its author changes nothing.
     private fun read(message: JSONObject) {
         val id = message.opt("id") as? String ?: return
+        val channel = message.opt("channel_id") as? String ?: return
         val user = message.optJSONObject("author") ?: return
         val author = user.opt("id") as? String ?: return
         val person = user.opt("bot") != true && message.opt("webhook_id") !is String
         val mentions = message.optJSONArray("mentions").objects()
         val users = MessageUsers(
+            channel,
             author.takeIf { person },
             mentions.mapNotNull { user ->
                 (user.opt("id") as? String)?.let { Mention(it, user.opt("global_name") as? String, user.opt("username") as? String) }
             }
         )
         var awaited = messages.update(id) { users }
+        // Discord names the server in gateway events, but not in the history it answers with.
         val server = message.opt("guild_id")
+        if (server is String) session.servers.values.putIfAbsent(channel, Optional.of(server))
         if (person) awaited = store(server, message.optJSONObject("member"), author) || awaited
         mentions.forEach { user -> awaited = store(server, user.optJSONObject("member"), user.opt("id")) || awaited }
         refreshIf(awaited)
