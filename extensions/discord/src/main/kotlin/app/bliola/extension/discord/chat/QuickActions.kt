@@ -56,7 +56,7 @@ internal fun quickReplyAndDelete(switch: Switch, after: (delayMs: Long, task: ()
     var replying: DoubleTap? = null
 
     Gateway.edit(Ready) { ready -> me = ready.json.optJSONObject("user")?.opt("id") as? String }
-    readMessages { message ->
+    readMessages(switch) { message ->
         val json = message.json
         val author = json.optJSONObject("author")?.opt("id") as? String ?: return@readMessages
         val channel = json.opt("channel_id") as? String ?: return@readMessages

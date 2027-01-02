@@ -36,7 +36,7 @@ private const val SEPARATOR_ID = "$REPLACE_ID.separator"
 
 // Only your own messages have Edit Message. Modify Attachment comes after it with the same pencil, under an id that is
 // its translated label.
-private val GROUP = view { child(EDIT_MESSAGE_ROW) }
+private val GROUP = view { within(view { kind("sheet") }); child(EDIT_MESSAGE_ROW) }
 private val PENCIL_ROW = view { matching(ROW); contains(icon("ic_mana_pencil")) }
 
 // A photo or video of a message shows by its link, or by its picked copy when it was sent in this session.

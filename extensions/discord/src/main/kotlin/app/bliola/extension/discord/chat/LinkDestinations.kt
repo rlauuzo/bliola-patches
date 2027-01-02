@@ -39,7 +39,7 @@ internal class MaskedLink(val before: String, val site: String?, val inSpoiler: 
  */
 fun showLinkDestinations(switch: Switch) = switch.gated {
     val messages = Recent<String, List<MaskedLink>>(MAX_MESSAGES)
-    readMessages { message ->
+    readMessages(switch) { message ->
         // An update may carry only what changed.
         val content = message.json.opt("content") as? String ?: return@readMessages
         if (messages.update(message.id) { old -> maskedLinks(content).takeIf { it.isNotEmpty() || old != null } }) Views.refresh()

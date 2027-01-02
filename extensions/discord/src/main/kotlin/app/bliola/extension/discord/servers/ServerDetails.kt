@@ -36,7 +36,7 @@ private val ROW_TRAILING = view { last(); follows(view { child(TEXT) }) }
 private val SWITCH_GROUP = view { child(SWITCH_ROW) }
 private val SUBTITLED_SWITCH = view { matching(SWITCH_ROW); contains(ROW_SUBTITLE) }
 private val SERVER_SHEET = view { kind("sheet"); contains(view { accessibilityId("tab-notifications") }) }
-private val SHEET_GROUPS = view { child(SWITCH_GROUP); within(SERVER_SHEET) }
+private val SHEET_GROUPS = view { within(SERVER_SHEET); child(SWITCH_GROUP) }
 private val VERIFICATION_LEVELS = listOf("None", "Low", "Medium", "High", "Highest")
 
 // More Options opens its server's sheet at once, so a sheet that opens later was opened from elsewhere.
