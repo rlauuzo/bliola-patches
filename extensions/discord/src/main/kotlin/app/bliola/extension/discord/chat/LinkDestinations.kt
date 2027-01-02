@@ -6,6 +6,7 @@ package app.bliola.extension.discord.chat
 
 import android.icu.text.IDNA
 import app.bliola.extension.discord.layout.EMOJI_OR_STICKER
+import app.bliola.extension.discord.phoenix.Redraws
 import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.ui.ViewProps
 import app.reseam.discord.phoenix.ui.Views
@@ -42,7 +43,9 @@ fun showLinkDestinations(switch: Switch) = switch.gated {
     readMessages { message ->
         // An update may carry only what changed.
         val content = message.json.opt("content") as? String ?: return@readMessages
-        if (messages.update(message.id) { old -> maskedLinks(content).takeIf { it.isNotEmpty() || old != null } }) Views.refresh()
+        if (messages.update(message.id) { old -> maskedLinks(content).takeIf { it.isNotEmpty() || old != null } }) {
+            Redraws.request(listOf(MESSAGE_TEXT))
+        }
     }
     Views.edit(MESSAGE_TEXT) { message ->
         val links = messages[message]?.takeIf { it.isNotEmpty() } ?: return@edit

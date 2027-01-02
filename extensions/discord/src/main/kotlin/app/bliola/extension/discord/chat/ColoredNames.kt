@@ -18,7 +18,7 @@ private val ISOLATES = charArrayOf('\u2068', '\u2069')
 // Mentions take the member's role color in the message's server, as Discord gives authors and member lists. The members
 // are followed in a session this or Moderator badges launched on.
 fun coloredNames(switch: Switch) = switch.gated {
-    Members.follow()
+    Members.follow(MESSAGE_TEXT)
     Views.edit(MESSAGE_TEXT) { message ->
         val users = Members.usersOf(message)?.takeIf { it.mentions.isNotEmpty() } ?: return@edit
         val spans = spans ?: return@edit
