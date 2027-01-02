@@ -1,3 +1,9 @@
+## [1.2.0-dev.14](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.13...v1.2.0-dev.14) (2027-01-02)
+
+### 🔧 Improvements
+
+* **Discord:** Redraw only the messages that wait for data ([#112](https://github.com/rlauuzo/bliola-patches/issues/112)) ([8c17dfd](https://github.com/rlauuzo/bliola-patches/commit/8c17dfd84efce1114cc295431c39c491e1b53d3a))
+
 ## [1.2.0-dev.13](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.12...v1.2.0-dev.13) (2027-01-02)
 
 ### 🔧 Improvements

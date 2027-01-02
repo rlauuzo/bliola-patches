@@ -33,7 +33,7 @@ button.
 ## Patches list
 
 <!-- PATCHES_START -->
-> **[v1.2.0-dev.13](https://github.com/rlauuzo/bliola-patches/releases/tag/v1.2.0-dev.13)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`dev`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**24 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
+> **[v1.2.0-dev.14](https://github.com/rlauuzo/bliola-patches/releases/tag/v1.2.0-dev.14)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`dev`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**24 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
 
 | # | App | Patches | Version | Package |
 |---|---|---|---|---|
