@@ -189,7 +189,7 @@ internal class EditedBridge(
             return null
         }
         val call = Host.invoke(frame) ?: return Host.taken(frame)
-        return Host.reply(call, discord.invoke(call))
+        return Host.reply(call, discord.invoke(call))?.let(::withNewPayload)
     }
 
     override fun applyOps(ops: ByteArray, length: Int) {

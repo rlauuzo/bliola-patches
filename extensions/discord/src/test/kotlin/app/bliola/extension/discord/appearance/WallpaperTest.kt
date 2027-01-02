@@ -56,6 +56,15 @@ class WallpaperTest {
         }
     }
 
+    // The three dark greys are 3 to 5 steps of blue from a tint of 0x777296, so a looser match would leave them too.
+    @Test
+    fun `leaves the gradient's tints but still takes Discord's greys`() {
+        green.keepTints(listOf(0xA66736, 0x777296))
+
+        for (tint in listOf(0xFF140C06, 0xFF1F1E27, 0xFF24232E, 0xFFEFEEF2)) assertEquals(tint, green.recolor(tint))
+        for (grey in listOf(0xFF121214, 0xFF1A1A1E, 0xFF242429, 0xFF97979F)) assertNotEquals(grey, green.recolor(grey))
+    }
+
     @Test
     fun `keeps white and black`() {
         assertEquals(0xFFFFFFFF, green.recolor(0xFFFFFFFF))
