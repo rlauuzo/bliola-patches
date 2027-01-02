@@ -18,9 +18,13 @@ updates:
       # https://github.com/conventional-changelog/conventional-changelog/issues/1495
       - dependency-name: "conventional-changelog-conventionalcommits"
       # gradle-semantic-release-plugin 1.10.3 only supports semantic-release 24 and 25.
-      # Remove this once a plugin release accepts semantic-release 26.
+      # Remove these once a plugin release accepts semantic-release 26, which the two below it are made for.
       - dependency-name: "semantic-release"
         versions: [">=26"]
+      - dependency-name: "@semantic-release/git"
+        versions: [">=12"]
+      - dependency-name: "@semantic-release/exec"
+        versions: [">=8"]
 
   - package-ecosystem: gradle
     labels: []
