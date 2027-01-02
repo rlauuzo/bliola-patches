@@ -1,8 +1,8 @@
 {
-  "created_at": "2027-01-02T13:37:13",
-  "description": "## [1.2.0-dev.12](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.11...v1.2.0-dev.12) (2027-01-02)\n\n### ✨ New Features\n\n* **Discord:** Add Forward without source ([#109](https://github.com/rlauuzo/bliola-patches/issues/109)) ([7324390](https://github.com/rlauuzo/bliola-patches/commit/7324390a23586197b0b834a3cb7efade5f5320e9))\n\n### 🐛 Bug Fixes\n\n* **Discord:** Answer a forward that reuses a request id ([#110](https://github.com/rlauuzo/bliola-patches/issues/110)) ([0c34574](https://github.com/rlauuzo/bliola-patches/commit/0c34574f9c7214915cbb490f58abfebe74be789f))",
-  "download_url": "https://github.com/rlauuzo/bliola-patches/releases/download/v1.2.0-dev.12/patches-1.2.0-dev.12.mpp",
+  "created_at": "2027-01-02T14:25:41",
+  "description": "## [1.2.0-dev.13](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.12...v1.2.0-dev.13) (2027-01-02)\n\n### 🔧 Improvements\n\n* **Discord:** Test fewer views and parse saved messages once ([#111](https://github.com/rlauuzo/bliola-patches/issues/111)) ([209fc78](https://github.com/rlauuzo/bliola-patches/commit/209fc78e288eec65b2a2c1269a4b997d622d3cef))",
+  "download_url": "https://github.com/rlauuzo/bliola-patches/releases/download/v1.2.0-dev.13/patches-1.2.0-dev.13.mpp",
   "signature_download_url": "",
-  "version": "1.2.0-dev.12",
+  "version": "1.2.0-dev.13",
   "public_key": "gXgwkePcwOVurhy/z987U+zBn+j6S40me1IBTbi9sOI="
 }
