@@ -10,6 +10,7 @@ import app.bliola.extension.discord.phoenix.render
 import app.bliola.extension.discord.settings.Applies
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
+import app.reseam.discord.phoenix.Messages
 import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.Networking
@@ -290,6 +291,33 @@ class MessageHistoryTest {
     }
 
     @Test
+    fun `tells a picture from its forward in the same chat`() {
+        val picture = "https://cdn.discordapp.com/attachments/9/72/cat.png"
+        val row = row(node("image", "uri" to wire(picture)))
+        create(5, content = "", extra = ""","attachments":[{"url":"$picture"}]""")
+        create(6, content = "", extra = ""","message_snapshots":[{"message":{"attachments":[{"url":"$picture"}]}}]""")
+        delete(5)
+        assertEquals(listOf(false), red(row))
+    }
+
+    @Test
+    fun `marks a deleted forward by the picture it shows`() {
+        val picture = "https://cdn.discordapp.com/attachments/9/73/dog.png"
+        create(5, content = "", extra = ""","message_snapshots":[{"message":{"attachments":[{"url":"$picture"}]}}]""")
+        delete(5)
+        assertEquals(listOf(true), red(row(node("image", "uri" to wire(picture)))))
+    }
+
+    // After a restart, the archive is all that knows an old message.
+    @Test
+    fun `passes a message it puts back to the other features`() {
+        archive.keep(JSONObject(json(5)))
+        edited.clear()
+        assertEquals(listOf(6, 5, 4), ids("limit=50", 6, 4))
+        assertEquals(setOf(6, 5, 4), edited.map { it.toInt() - first }.toSet())
+    }
+
+    @Test
     fun `marks no reply to a kept message`() {
         deleted(5)
         val author = node("view", "accessibilityId" to wire("message.author:${first + 6}"))
@@ -349,6 +377,9 @@ class MessageHistoryTest {
 
     companion object {
         private var nextFirst = 1_000
+
+        // The messages another feature gets to change.
+        private val edited = mutableListOf<String>()
         private const val API = "https://discord.com/api/v9"
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private val archive = MessageArchive(File.createTempFile("bliola", null).apply { delete(); deleteOnExit() })
@@ -361,6 +392,7 @@ class MessageHistoryTest {
         @JvmStatic
         fun install() {
             FakeDiscord.install()
+            Messages.edit { edited += it.id }
             // Registered first, so its messages are gone before history is filled.
             hide = board.add("hideBlockedMessages", "Chat", "Hide blocked messages", "", default = false, Applies.AT_ONCE)
                 .also { hideBlockedMessages(it, emptySet()) { } }
