@@ -45,13 +45,14 @@ internal enum class StaffTag(val color: Int, val permissions: List<BitwisePermis
     MOD(0x5865F2, listOf(MANAGE_MESSAGES, KICK_MEMBERS, BAN_MEMBERS, MODERATE_MEMBERS))
 }
 
-// After an author's name in chat, the staff tag their permissions in the open server earn. The members are
+// After an author's name in chat, the staff tag their permissions in the message's server earn. The members are
 // followed in a session this or Colored names launched on.
 fun moderatorBadges(switch: Switch) = switch.gated {
-    Members.follow()
+    Members.follow(MESSAGE_HEADER)
     Views.append(MESSAGE_HEADER) { header, message ->
-        val server = OpenServer.id ?: return@append null
-        val author = Members.usersOf(message)?.author ?: return@append null
+        val users = Members.usersOf(message) ?: return@append null
+        val author = users.author ?: return@append null
+        val server = Members.serverOf(users.channel) ?: return@append null
         val (roles, member) = Members.inServer(server, author) ?: return@append null
         staffTag(roles, author, member)?.let { header.badge(it) }
     }

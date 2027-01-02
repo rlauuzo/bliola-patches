@@ -16,6 +16,7 @@ import app.reseam.discord.phoenix.gateway.Gateway
 import app.reseam.discord.phoenix.gateway.Ready
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.Networking
+import app.reseam.discord.phoenix.host.event.Ws
 import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.ui.view
 import app.reseam.discord.phoenix.wire
@@ -28,11 +29,15 @@ import org.json.JSONObject
 import org.junit.BeforeClass
 
 class DraftPreviewTest {
+    // What the last long press of Send queued for Phoenix.
+    private val queued = mutableListOf<ByteArray>()
+
     /**
      * Signs in and opens a chat of [server], or of direct messages when it is null, with [draft] in the message box. The
-     * chat shows [messages], and the channel list still shows a server's channel 8.
+     * chat shows [messages], and the channel list still shows a server's channel 8. With [serverOpen] false, the rail
+     * shows the server without its selection.
      */
-    private fun openChat(draft: String, server: String? = null, messages: List<String> = listOf("50")) {
+    private fun openChat(draft: String, server: String? = null, messages: List<String> = listOf("50"), serverOpen: Boolean = true) {
         FakeDiscord.received("READY", """{"user":{"id":"$USER","username":"me","discriminator":"0"}}""")
         val open = server?.let { "navigation.server:$it" } ?: "navigation.messages"
         val composer = node("input", "accessibilityId" to wire("composer"), "value" to wire(draft))
@@ -40,7 +45,8 @@ class DraftPreviewTest {
         render(
             node(
                 "view",
-                children = listOf(open, "navigation.channel:8").map { node("view", "accessibilityId" to wire(it), "accessibilitySelected" to wire(true)) } +
+                children = listOf(open to serverOpen, "navigation.channel:8" to true)
+                    .map { (id, selected) -> node("view", "accessibilityId" to wire(id), "accessibilitySelected" to wire(selected)) } +
                         chatBody(messages, node("view", children = listOf(composer, send)))
             )
         )
@@ -51,7 +57,7 @@ class DraftPreviewTest {
         lateinit var frame: ByteArray
         Views.connect { frame = it }
         Views.send(Views.all(view { accessibilityId("send") }).single(), "longPress", WireValue.Record())
-        val queued = mutableListOf<ByteArray>()
+        queued.clear()
         Phoenix.connect(enqueue = { queued += it }, call = { })
         return (Views.dispatch(frame) != null) to gatewayEvents(queued)
     }
@@ -112,6 +118,21 @@ class DraftPreviewTest {
         assertEquals(listOf("7"), sendMessage().of("MESSAGE_DELETE").map { it.getString("guild_id") })
         openChat("hello")
         assertFalse(longPressSend().of("MESSAGE_CREATE").single().has("guild_id"))
+        openChat("hello", server = "7")
+        openChat("hello", server = "7", serverOpen = false)
+        assertFalse(longPressSend().of("MESSAGE_CREATE").single().has("guild_id"))
+    }
+
+    // Phoenix takes events only from the connection it has open. The share page signs in on one of its own.
+    @Test
+    fun `shows the preview on the connection Discord resumed, not on the share page's`() = withSwitch {
+        openChat("hello")
+        FakeDiscord.deliver(FakeDiscord.gatewayFrame("""{"t":"RESUMED","s":1,"op":0,"d":{}}""", socket = 2))
+        onShareThread { FakeDiscord.deliver(FakeDiscord.gatewayFrame("""{"t":"READY","s":1,"op":0,"d":{}}""", socket = 3)) }
+        longPressSend()
+        sockets.clear()
+        queued.forEach(FakeDiscord::deliver)
+        assertEquals(listOf(2), sockets)
     }
 
     @Test
@@ -191,6 +212,38 @@ class DraftPreviewTest {
         assertTrue(longPressSend().isEmpty())
     }
 
+    // A thread has the id of the message it was started from.
+    @Test
+    fun `shows the preview in a thread that opens with a message of its parent channel`() = withSwitch {
+        openChat("hello", messages = listOf("50", "51"))
+        assertEquals("50", longPressSend().of("MESSAGE_CREATE").single().getString("channel_id"))
+    }
+
+    @Test
+    fun `shows the preview in a chat of saved messages once Phoenix asks for the ones around them`() = withSwitch {
+        for ((query, message) in listOf("after" to "80", "before" to "81")) {
+            FakeDiscord.response("$API/channels/8/messages?limit=50&$query=$message", """[{"id":"82","channel_id":"8"}]""")
+            openChat("hello", messages = listOf(message))
+            assertEquals("8", longPressSend().of("MESSAGE_CREATE").single().getString("channel_id"))
+        }
+    }
+
+    @Test
+    fun `shows the preview in a chat of saved messages before Phoenix asks for more`() = withSwitch {
+        FakeDiscord.saved("""{"id":"90","channel_id":"8"}""")
+        openChat("hello", messages = listOf("90"))
+        assertEquals("8", longPressSend().of("MESSAGE_CREATE").single().getString("channel_id"))
+    }
+
+    @Test
+    fun `keeps to the parent channel after Phoenix asked for the messages around the one its thread was started from`() = withSwitch {
+        for (query in listOf("before", "after")) {
+            FakeDiscord.response("$API/channels/70/messages?$query=70", """[{"id":"71","channel_id":"70"}]""")
+            openChat("hello", messages = listOf("70", "50"))
+            assertEquals("5", longPressSend().of("MESSAGE_CREATE").single().getString("channel_id"))
+        }
+    }
+
     @Test
     fun `leaves the long press to Discord while the switch is off`() {
         openChat("hello")
@@ -207,6 +260,9 @@ class DraftPreviewTest {
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private lateinit var previewSwitch: Switch
 
+        // The connection of each gateway event Phoenix gets.
+        private val sockets = mutableListOf<Int>()
+
         @Volatile
         private var renameInReady = false
 
@@ -214,10 +270,12 @@ class DraftPreviewTest {
         @JvmStatic
         fun install() {
             FakeDiscord.install()
+            Host.onEvent(Ws) { sockets += it.id }
             previewSwitch = board.add("draftPreview", "Chat", "Draft preview", "", default = false, Applies.AT_ONCE)
                 .also(::draftPreview)
             FakeDiscord.received("MESSAGE_CREATE", """{"id":"50","channel_id":"5"}""")
             FakeDiscord.received("MESSAGE_CREATE", """{"id":"60","channel_id":"6"}""")
+            FakeDiscord.received("MESSAGE_CREATE", """{"id":"51","channel_id":"50"}""")
             Gateway.edit(Ready) { if (renameInReady) it.json.optJSONObject("user")?.put("username", "renamed") }
         }
     }

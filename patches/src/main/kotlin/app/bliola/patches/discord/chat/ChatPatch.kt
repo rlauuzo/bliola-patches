@@ -11,9 +11,9 @@ import app.bliola.patches.discord.misc.phoenix.phoenixFeaturePatch
 val tweakChatPatch = phoenixFeaturePatch(
     name = "Tweak chat",
     description = "Adds switches in the Bliola menu for what chats show: role colors on mentions, staff badges, draft " +
-            "previews, seconds, full search dates, spoilers and blocked messages. Others jump without scrolling or to " +
+            "previews, link destinations, seconds, full search dates, spoilers and blocked messages. Others jump without scrolling or to " +
             "the first message, reply or delete with taps, turn off message swipes, copy profile text, and skip the " +
-            "prompts for deleting messages and opening masked links.",
+            "prompts for deleting and pinning messages and opening masked links.",
     group = "Chat",
     features = listOf(
         SwitchedFeature(
@@ -83,6 +83,13 @@ val tweakChatPatch = phoenixFeaturePatch(
             applies = Applies.AFTER_RESTART
         ),
         SwitchedFeature(
+            label = "Pin without confirmation",
+            description = "Pins and unpins messages from the long-press menu without asking.",
+            feature = "chat/Chat;->pinWithoutConfirmation",
+            default = false,
+            applies = Applies.AT_ONCE
+        ),
+        SwitchedFeature(
             label = "Precise timestamps",
             description = "Shows seconds in chat timestamps.",
             feature = "chat/Chat;->preciseTimestamps",
@@ -110,6 +117,12 @@ val tweakChatPatch = phoenixFeaturePatch(
             feature = "chat/BlockedMessages;->showBlockedMessages",
             default = false,
             applies = Applies.AT_ONCE
+        ),
+        SwitchedFeature(
+            label = "Show link destinations",
+            description = "Shows which site a masked link opens, next to the link.",
+            feature = "chat/LinkDestinations;->showLinkDestinations",
+            applies = Applies.AFTER_RESTART
         ),
         SwitchedFeature(
             label = "Skip masked link warnings",

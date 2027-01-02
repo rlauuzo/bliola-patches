@@ -315,7 +315,7 @@ class PremiumTest {
     }
 
     @Test
-    fun `puts the link of a locked emoji at the cursor and shrinks the picker when Discord offers Nitro`() {
+    fun `puts the link of a locked emoji and a space at the cursor and shrinks the picker when Discord offers Nitro`() {
         val picker = Picker()
         picker.send("composer", "selectionChange", record("start" to wire(5), "end" to wire(2)))
         picker.press("expression.emoji:custom:12")
@@ -323,7 +323,7 @@ class PremiumTest {
 
         picker.offerNitro()
         val link = "[blob](https://cdn.discordapp.com/emojis/12.webp?size=48&name=blob&animated=true)"
-        assertEquals(listOf<WireValue>(record("text" to wire(link), "start" to wire(5), "end" to wire(2))), picker.pasted())
+        assertEquals(listOf<WireValue>(record("text" to wire("$link "), "start" to wire(5), "end" to wire(2))), picker.pasted())
         assertEquals(1, picker.offersClosed())
 
         picker.showMessage(link)
@@ -400,6 +400,28 @@ class PremiumTest {
         assertEquals(1, picker.backs)
     }
 
+    // Discord keeps the message box of a chat alive under the one opened over it.
+    @Test
+    fun `puts a link only into the message of the chat whose picker was pressed`() {
+        listOf("expression.emoji:custom:12", "expression.sticker:34", "emoji-suggestion-locked").forEach { cell ->
+            val picker = Picker(underneath = "draft")
+            picker.press(cell)
+            picker.offerNitro()
+            assertEquals(listOf(picker.composer), picker.nodes("pasteText"))
+        }
+    }
+
+    @Test
+    fun `sends a sticker only from the chat whose picker was pressed`() {
+        val picker = Picker(underneath = "draft")
+        picker.press("expression.sticker:34")
+        picker.offerNitro()
+        assertFalse("send" in picker.pressed())
+        picker.showMessage("[wave](https://media.discordapp.net/stickers/34.webp?size=256&animated=true)")
+        assertEquals(1, picker.pressed().count { it == "send" })
+        assertEquals(Views.all(view { accessibilityId("send") }).maxOf { it.id }, picker.nodes("press").last())
+    }
+
     @Test
     fun `stays in the chat when the picker is already closed as the sticker is sent`() {
         val picker = Picker()
@@ -420,7 +442,7 @@ class PremiumTest {
         picker.press("expression.emoji:custom:12")
         picker.offerNitro()
         val link = "[blob](https://cdn.discordapp.com/emojis/12.webp?size=48&name=blob&animated=true)"
-        assertEquals(listOf<WireValue>(record("text" to wire(link))), picker.pasted())
+        assertEquals(listOf<WireValue>(record("text" to wire("$link "))), picker.pasted())
     }
 
     @Test
@@ -485,9 +507,9 @@ class PremiumTest {
 
     /**
      * The composer below a suggested emoji, a button that opens the Nitro offer, the expression picker over the whole
-     * chat, and the picker for reactions. Cells below the Nitro line look the same whether or not the account can use them.
+     * chat, and the picker for reactions. It is open over a chat with the draft [underneath], if any. Cells below the Nitro line look the same whether or not the account can use them.
      */
-    private class Picker {
+    private class Picker(private val underneath: String? = null) {
         private val frames = mutableListOf<ByteArray>()
         private var message = ""
         var open = true
@@ -527,6 +549,12 @@ class PremiumTest {
 
         fun pasted() = frames.flatMap { ViewBatch.eventValues(it, "pasteText") }
 
+        /** The message box of the open chat, which is drawn after the one underneath. */
+        val composer get() = Views.all(view { accessibilityId("composer") }).maxOf { it.id }
+
+        /** The views the patch sent [event] on, in order. */
+        fun nodes(event: String) = frames.flatMap { ViewBatch.eventNodes(it, event) }
+
         fun offersClosed() = frames.sumOf { ViewBatch.eventNodes(it, "dismiss").size }
 
         /** The views the patch pressed, in order. */
@@ -538,9 +566,13 @@ class PremiumTest {
         // What comes and goes is last, so the other views keep their numbers from one drawing to the next.
         private fun draw(vararg offer: Node) {
             val sendButton = listOf(button("send")).filter { message.isNotEmpty() }
-            render(
+            val chatBody = "accessibilityId" to wire("chat-body")
+            val other = underneath?.let { draft ->
+                node("stack", chatBody, children = listOf(node("input", "accessibilityId" to wire("composer"), "value" to wire(draft)), button("send")))
+            }
+            val chat =
                 node(
-                    "view",
+                    "stack", chatBody,
                     children = listOf(
                         node("input", "accessibilityId" to wire("composer"), "value" to wire(message), "on" to events("selectionChange", "pasteText")),
                         node("view", "accessibilityId" to wire("composer.expressions"), "accessibilityExpanded" to wire(open), "on" to events("press")),
@@ -565,7 +597,7 @@ class PremiumTest {
                         node("sheet", children = listOf(cell("expression.emoji:custom:78", "react", image("https://cdn.discordapp.com/emojis/78.webp?size=100"))))
                     ) + sendButton + banner.map(::button) + offer
                 )
-            )
+            render(node("view", children = listOfNotNull(other, chat)))
         }
 
         private fun button(id: String) = node("view", "accessibilityId" to wire(id), "on" to events("press"))

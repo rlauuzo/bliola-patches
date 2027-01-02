@@ -4,6 +4,7 @@ package app.bliola.extension.discord.chat
 
 import app.bliola.extension.discord.phoenix.FakeDiscord
 import app.bliola.extension.discord.phoenix.OwnCalls
+import app.bliola.extension.discord.phoenix.RedrawQueue
 import app.bliola.extension.discord.phoenix.ViewBatch
 import app.bliola.extension.discord.phoenix.node
 import app.bliola.extension.discord.phoenix.render
@@ -19,7 +20,6 @@ import app.reseam.discord.phoenix.host.WebSocket
 import app.reseam.discord.phoenix.host.event.Http
 import app.reseam.discord.phoenix.opaque
 import app.reseam.discord.phoenix.ui.ViewProps
-import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.wire
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -36,6 +36,7 @@ import org.junit.BeforeClass
 class RoleMarksTest {
     private val requests = mutableListOf<Networking.Request>()
     private val queued = ArrayDeque<ByteArray>()
+    private val redraws = RedrawQueue()
 
     @BeforeTest
     fun start() {
@@ -65,32 +66,29 @@ class RoleMarksTest {
      * Renders the open server's chat with message 60, whose text shows [texts] as its spans, collects the requests
      * sent meanwhile, and returns the props of each view Discord gets back, by node.
      */
-    private fun renderChat(vararg texts: String): Map<Int, Map<String, WireValue>> {
+    private fun renderChat(vararg texts: String, id: String = "60"): Map<Int, Map<String, WireValue>> {
         Phoenix.connect(enqueue = { queued += it }, call = { requests += OwnCalls.request(it) })
+        redraws.draw()
         val spans = WireValue.Array(texts.map { text -> ViewProps.Span().also { it.text = text }.record })
-        val author = node("view", "accessibilityId" to wire("message.author:60"), children = listOf(node("text", "text" to wire("Seven"))))
+        val author = node("view", "accessibilityId" to wire("message.author:$id"), children = listOf(node("text", "text" to wire("Seven"))))
         val header = node("view", children = listOf(author))
-        val timestamp = node("text", "accessibilityId" to wire("message.timestamp:60"), "text" to wire("1:05 PM"))
-        val content = node("view", "accessibilityId" to wire("message.content:60"), children = listOf(node("text", "spans" to spans)))
+        val timestamp = node("text", "accessibilityId" to wire("message.timestamp:$id"), "text" to wire("1:05 PM"))
+        val content = node("view", "accessibilityId" to wire("message.content:$id"), children = listOf(node("text", "spans" to spans)))
         val row = node("view", "accessibilityId" to wire("message-row"), children = listOf(node("view", children = listOf(header, timestamp)), content))
         val server = node("view", "accessibilityId" to wire("navigation.server:$SERVER"), "accessibilitySelected" to wire(true))
         return ViewBatch.props(render(node("view", children = listOf(server, row))))
     }
 
-    /** Answers every request for the server sent so far with its roles, as Discord gets the answers. */
-    private fun answer() {
+    /** Answers every request sent so far, one for a channel as [channel] and one for a server with its roles, as Discord gets the answers. */
+    private fun answer(channel: String = "{}") {
         requests.forEach { request ->
-            Host.send(Http(id = request.id, status = 200, payload = GUILD.toByteArray()))
+            Host.send(Http(id = request.id, status = 200, payload = (if ("/channels/" in request.url) channel else GUILD).toByteArray()))
         }
         requests.clear()
         while (queued.isNotEmpty()) FakeDiscord.deliver(queued.removeFirst())
     }
 
-    /** Renders a batch that changes no view, as Discord does after [Views.refresh], and returns what Discord gets back. */
-    private fun renderNothing(): Map<Int, Map<String, WireValue>> {
-        val batch = ViewBatch().bytes()
-        return ViewBatch.props(Views.render(batch, batch.size))
-    }
+    private fun redraw() = ViewBatch.props(redraws.draw().single())
 
     private fun Map<Int, Map<String, WireValue>>.withProp(name: String, value: (WireValue) -> Boolean = { true }) =
         values.filter { props -> props[name]?.let(value) == true }
@@ -114,7 +112,8 @@ class RoleMarksTest {
     // are made before the calls are collected, since making one connects the fake's own collector.
     @Test
     fun `asks for a mentioned member not seen yet and colors their nickname`() {
-        val opening = FakeDiscord.phoenixCall(WebSocket.SendText, WebSocket.SendText(3, """{"op":2,"d":{}}""".toByteArray()))
+        val opening = FakeDiscord.phoenixCall(WebSocket.SendText, WebSocket.SendText(3, """{"op":6,"d":{}}""".toByteArray()))
+        val login = FakeDiscord.gatewayFrame("""{"t":"RESUMED","s":1,"op":0,"d":{}}""")
         val closing = FakeDiscord.phoenixCall(WebSocket.Close, WebSocket.Close(3, 1000))
         FakeDiscord.received(
             "MESSAGE_CREATE",
@@ -126,6 +125,7 @@ class RoleMarksTest {
         val calls = LinkedBlockingQueue<ByteArray>()
         Phoenix.connect(enqueue = { }, call = { calls += it })
         Host.invoke(opening)
+        FakeDiscord.deliver(login)
         val asked = calls.poll(3, TimeUnit.SECONDS)?.let(OwnCalls::sendText)
         Host.invoke(closing)
         assertEquals("""["8"]""", asked?.let { JSONObject(it.payload.decodeToString()).getJSONObject("d").getJSONArray("user_ids").toString() })
@@ -140,7 +140,7 @@ class RoleMarksTest {
         answer()
         renderChat("@Ocho")
         FakeDiscord.received("GUILD_MEMBER_UPDATE", """{"guild_id":"$SERVER","user":{"id":"8"},"roles":["3"]}""")
-        assertEquals(listOf(opaque(65280).toDouble()), renderNothing().spanColors())
+        assertEquals(listOf(opaque(65280).toDouble()), redraw().spanColors())
     }
 
     @Test
@@ -154,6 +154,58 @@ class RoleMarksTest {
         assertEquals(1, chat.withProp("accessibilityId") { it == wire("message.timestamp:60") }.size)
     }
 
+    // User 7 is an administrator of the server the rail shows, and no one in the other, whose chat a notification opened.
+    @Test
+    fun `gives no badge for the server the rail shows to a message of another server`() {
+        message()
+        renderChat()
+        answer()
+        FakeDiscord.received(
+            "MESSAGE_CREATE",
+            """{"id":"61","channel_id":"10","guild_id":"51","author":{"id":"7"},"member":{"roles":[]}}"""
+        )
+        renderChat(id = "61")
+        answer()
+        assertTrue(renderChat(id = "61").badges().isEmpty())
+    }
+
+    // The history Discord answers with doesn't name the server of its messages.
+    @Test
+    fun `asks for the server of a channel once and marks the messages of its history`() {
+        message()
+        renderChat()
+        answer()
+        FakeDiscord.history("""[{"id":"62","channel_id":"11","author":{"id":"7"}}]""")
+        renderChat(id = "62")
+        renderChat(id = "62")
+        assertEquals(listOf("/channels/11"), requests.map { it.url.substringAfter("/v9") })
+        answer(channel = """{"id":"11","guild_id":"$SERVER"}""")
+        assertEquals(listOf(wire(StaffTag.ADMIN.name)), redraw().badges().map { it["text"] })
+    }
+
+    @Test
+    fun `asks for the channel of direct messages once`() {
+        FakeDiscord.history("""[{"id":"63","channel_id":"12","author":{"id":"7"}}]""")
+        renderChat(id = "63")
+        answer(channel = """{"id":"12","type":1}""")
+        assertTrue(renderChat(id = "63").badges().isEmpty())
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun `marks the messages already drawn once a new one names the server that Discord failed to tell`() {
+        message()
+        renderChat()
+        answer()
+        FakeDiscord.history("""[{"id":"65","channel_id":"13","author":{"id":"7"}}]""")
+        renderChat(id = "65")
+        requests.forEach { Host.send(Http(id = it.id, status = 500)) }
+        requests.clear()
+        while (queued.isNotEmpty()) FakeDiscord.deliver(queued.removeFirst())
+        FakeDiscord.received("MESSAGE_CREATE", """{"id":"66","channel_id":"13","guild_id":"$SERVER","author":{"id":"8"}}""")
+        assertEquals(listOf(wire(StaffTag.ADMIN.name)), redraw().badges().map { it["text"] })
+    }
+
     // Role 5 trades administrator for managing the server, 32.
     @Test
     fun `relabels a badge when its role's permissions change`() {
@@ -162,7 +214,7 @@ class RoleMarksTest {
         answer()
         renderChat()
         FakeDiscord.received("GUILD_ROLE_UPDATE", """{"guild_id":"$SERVER","role":{"id":"5","position":3,"permissions":"32"}}""")
-        assertEquals(listOf(wire(StaffTag.MANAGER.name)), renderNothing().badges().map { it["text"] })
+        assertEquals(listOf(wire(StaffTag.MANAGER.name)), redraw().badges().map { it["text"] })
     }
 
     @Test
@@ -173,7 +225,7 @@ class RoleMarksTest {
         renderChat()
         FakeDiscord.received("GUILD_ROLE_CREATE", """{"guild_id":"$SERVER","role":{"id":"6","position":4,"permissions":"32"}}""")
         FakeDiscord.received("GUILD_MEMBER_UPDATE", """{"guild_id":"$SERVER","user":{"id":"7"},"roles":["6"]}""")
-        assertEquals(listOf(wire(StaffTag.MANAGER.name)), renderNothing().badges().map { it["text"] })
+        assertEquals(listOf(wire(StaffTag.MANAGER.name)), redraw().badges().map { it["text"] })
     }
 
     // Server details fetched the server before its roles changed.
@@ -205,7 +257,7 @@ class RoleMarksTest {
         answer()
         renderChat()
         FakeDiscord.received("GUILD_UPDATE", """{"id":"$SERVER","owner_id":"7"}""")
-        assertEquals(listOf(wire(StaffTag.OWNER.name)), renderNothing().badges().map { it["text"] })
+        assertEquals(listOf(wire(StaffTag.OWNER.name)), redraw().badges().map { it["text"] })
     }
 
     @Test
@@ -232,6 +284,19 @@ class RoleMarksTest {
         val chat = renderChat("@Ocho")
         assertTrue(chat.badges().isEmpty())
         assertEquals(listOf(null), chat.spanColors())
+    }
+
+    // Discord draws the messages it saved before it signs in, which starts the members and roles over.
+    @Test
+    fun `asks for the roles of a saved message again once Discord signs in`() {
+        FakeDiscord.saved("""{"id":"64","channel_id":"9","author":{"id":"7"}}""")
+        renderChat(id = "64")
+        assertTrue(requests.isNotEmpty())
+        FakeDiscord.received("READY", "{}")
+        Phoenix.connect(enqueue = { queued += it }, call = { requests += OwnCalls.request(it) })
+        requests.clear()
+        redraw()
+        assertTrue(requests.isNotEmpty())
     }
 
     companion object {

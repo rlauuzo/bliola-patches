@@ -7,6 +7,7 @@ import app.bliola.extension.discord.phoenix.OwnCalls
 import app.bliola.extension.discord.phoenix.RowOrder
 import app.bliola.extension.discord.phoenix.SameFrame
 import app.bliola.extension.discord.phoenix.ViewBatch
+import app.bliola.extension.discord.privacy.anonymousFileNames
 import app.bliola.extension.discord.settings.Applies
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
@@ -104,6 +105,40 @@ class EditAttachmentsTest {
         val answered = JSONObject(reply.payload.decodeToString())
         assertEquals("2001", answered.getString("id"))
         assertEquals(nonce(now), answered.getString("nonce"))
+    }
+
+    // Discord keeps the message box of a chat alive under the one opened over it.
+    @Test
+    fun `adds the files to an edit while the chat underneath holds a draft`() {
+        startEditing("2001")
+        messageBox(editing = true, waitingFiles = 1)
+        openOverOtherChat(text = "draft")
+        fire(Views.all(view { accessibilityId("send") }).single { it.id == SEND_NODE }, "press")
+        messageBox(editing = false, waitingFiles = 1)
+        openOverOtherChat(text = "draft")
+        val presses = pressesSent()
+        runNextTask()
+        assertEquals(listOf(SEND_NODE), presses())
+    }
+
+    @Test
+    fun `leaves the file that waits in the chat underneath alone when an edit is saved`() {
+        startEditing("2001")
+        messageBox(editing = true, waitingFiles = 0)
+        openOverOtherChat(waitingFile = true)
+        fire(Views.all(view { accessibilityId("send") }).single { it.id == SEND_NODE }, "press")
+        savesEdit("2001")
+        assertTrue(tasks.isEmpty())
+    }
+
+    @Test
+    fun `replaces a file while the chat underneath holds a draft and a file`() {
+        longPressFile(files = 1, pressed = 0, beforePress = { openOverOtherChat(text = "draft", waitingFile = true) })
+        assertEquals(listOf(COPY_LINK_NODE), pressReplace())
+        val presses = pressesSent()
+        copyLink(link("2001"))
+        assertEquals(listOf(PLUS_NODE), presses())
+        assertEquals(emptyList(), told)
     }
 
     @Test
@@ -505,6 +540,23 @@ class EditAttachmentsTest {
         assertEquals("SPOILER_new.jpg", patchedFiles().getJSONObject(0).getString("filename"))
     }
 
+    // These requests are the patch's own, which other features' hooks never see.
+    @Test
+    fun `gives the files it adds or puts in a random name while Anonymous file names is on`() {
+        board.set(anonymousSwitch, true)
+        try {
+            messageOnServer = """{"id":"2001","attachments":[{"id":"81","filename":"SPOILER_old.jpg"}]}"""
+            longPressFile(files = 1, pressed = 0)
+            replaceAndPick()
+            stageAndLetPatchSend()
+            sendFiles(content = "")
+            val name = patchedFiles().getJSONObject(0).getString("filename")
+            assertTrue(Regex("SPOILER_[a-z0-9]{8}\\.jpg").matches(name), name)
+        } finally {
+            board.set(anonymousSwitch, false)
+        }
+    }
+
     @Test
     fun `leaves a later pick alone when Discord's picker never opened`() {
         longPressFile(files = 1, pressed = 0)
@@ -699,7 +751,8 @@ class EditAttachmentsTest {
         modify: Boolean = true,
         separated: Boolean = false,
         pencil: String = "ic_mana_pencil",
-        box: () -> Unit = { messageBox(editing = false, waitingFiles = 0) }
+        box: () -> Unit = { messageBox(editing = false, waitingFiles = 0) },
+        beforePress: () -> Unit = { }
     ) {
         box()
         val longPress = WireValue.Array(listOf(wire("longPress")))
@@ -718,6 +771,7 @@ class EditAttachmentsTest {
         }
         val bytes = batch.children(203, photos).children(201, listOf(202, 203)).children(200, listOf(201)).bytes()
         Views.render(bytes, bytes.size)
+        beforePress()
         if (pressed != null) {
             fire(Views.all(view { kind("stack"); on("longPress") })[pressed], "longPress")
         } else {
@@ -800,10 +854,7 @@ class EditAttachmentsTest {
     private fun answerPick(files: Int = 1) {
         lateinit var answer: ByteArray
         Phoenix.connect(enqueue = { answer = it }, call = { })
-        val list = WireValue.Array(List(files) { WireValue.Record() })
-        // phoenix-runtime writes a number where Discord has the list.
-        val fields = Picked(id = PICK_ID, files = 0).record.fields.mapValues { (_, value) -> if (value == wire(0)) list else value }.toMutableMap()
-        Host.send(Picked(WireValue.Record(fields)))
+        Host.send(Picked(id = PICK_ID, files = List(files) { Picked.File(WireValue.Record()) }))
         FakeDiscord.deliver(answer)
     }
 
@@ -915,6 +966,24 @@ class EditAttachmentsTest {
         Views.render(bytes, bytes.size)
     }
 
+    /** Puts the message box and the list of messages in a chat that is open over another, whose box holds [text] and maybe a file. */
+    private fun openOverOtherChat(text: String = "", waitingFile: Boolean = false) {
+        val chat = mapOf("accessibilityId" to wire("chat-body"))
+        val remove = WireValue.Array(listOf(record("name" to wire("remove"), "label" to wire("Remove Attachment"))))
+        val batch = ViewBatch()
+            .create(400, "stack", chat)
+            .create(401, "view", mapOf("accessibilityId" to wire("chat-input-container")))
+            .create(402, "input", mapOf("accessibilityId" to wire("composer"), "value" to wire(text)))
+            .create(403, "view", mapOf("accessibilityId" to wire("send"), "on" to presses))
+            .create(404, "stack", mapOf("accessibilityId" to wire("composer.attachments"), "on" to presses))
+        if (waitingFile) batch.create(405, "image", mapOf("uri" to wire("picked://p9"), "accessibilityActions" to remove))
+        val list = Views.all(view { kind("list") }).map { it.id }
+        val bytes = batch.children(401, listOfNotNull(402, 403, 404, 405.takeIf { waitingFile })).children(400, listOf(401))
+            .create(500, "stack", chat).children(500, list + 1)
+            .bytes()
+        Views.render(bytes, bytes.size)
+    }
+
     /**
      * Discord's send of the waiting files, with the server answering each request the patch makes. Returns whether
      * the send went on to Discord's server, and the answer Discord got back. The send's nonce holds when its Send was
@@ -975,6 +1044,7 @@ class EditAttachmentsTest {
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private var current: EditAttachmentsTest? = null
         private lateinit var attachSwitch: Switch
+        private lateinit var anonymousSwitch: Switch
 
         @BeforeClass
         @JvmStatic
@@ -984,6 +1054,8 @@ class EditAttachmentsTest {
                 .also(::addAttachmentsWhenEditing)
             board.add("replaceAttachment", "Media", "Replace attachments", "", default = true, Applies.AT_ONCE)
                 .also(::replaceAttachment)
+            anonymousSwitch = board.add("anonymousFileNames", "Privacy", "Anonymous file names", "", default = false, Applies.AT_ONCE)
+                .also(::anonymousFileNames)
             Phoenix.ungated { Host.onEvent(Http) { http -> current?.answers?.add(http) } }
         }
     }

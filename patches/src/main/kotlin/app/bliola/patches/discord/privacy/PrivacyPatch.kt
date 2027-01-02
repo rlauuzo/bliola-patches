@@ -81,10 +81,18 @@ internal fun filterCrashDsnCall(register: Int): String {
 
 val privacyPatch = phoenixFeaturePatch(
     name = "Privacy",
-    description = "Blocks analytics, crash reports and tracking in links you send, and adds switches in the Bliola " +
-            "menu to lock the app, keep your status from going idle, hide your typing indicator and keep read state local.",
+    description = "Blocks analytics, crash reports and tracking in links you send or copy, and adds switches in the " +
+            "Bliola menu to lock the app, give files you send random names, forward messages without their source, keep " +
+            "your status from going idle, hide your typing indicator and keep read state local.",
     group = "Privacy",
     features = listOf(
+        SwitchedFeature(
+            label = "Anonymous file names",
+            description = "Gives files a random name when you send them. A common file type stays.",
+            feature = "privacy/FileNames;->anonymousFileNames",
+            default = false,
+            applies = Applies.AT_ONCE
+        ),
         SwitchedFeature(
             label = "App lock",
             description = "Asks for your phone's screen lock when you open Discord or return after 30 seconds. On " +
@@ -108,6 +116,12 @@ val privacyPatch = phoenixFeaturePatch(
             early = true
         ),
         SwitchedFeature(
+            label = "Clean copied links",
+            description = "Removes tracking from links when you copy them or a message.",
+            feature = "privacy/Privacy;->cleanCopiedLinks",
+            applies = Applies.AT_ONCE
+        ),
+        SwitchedFeature(
             label = "Clean sent links",
             description = "Removes tracking from links when you send them.",
             feature = "privacy/Privacy;->cleanOutgoingLinks",
@@ -117,6 +131,14 @@ val privacyPatch = phoenixFeaturePatch(
             label = "Disable idle status",
             description = "Keeps your status from turning idle while Discord is in the background.",
             feature = "privacy/Privacy;->disableIdleStatus",
+            default = false,
+            applies = Applies.AT_ONCE
+        ),
+        SwitchedFeature(
+            label = "Forward without source",
+            description = "Sends what you forward as a copy from you, without the server and channel it comes from. " +
+                    "Embeds and stickers are left out.",
+            feature = "privacy/ForwardWithoutSource;->forwardWithoutSource",
             default = false,
             applies = Applies.AT_ONCE
         ),

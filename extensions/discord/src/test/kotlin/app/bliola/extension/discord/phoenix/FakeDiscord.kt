@@ -3,6 +3,7 @@
 package app.bliola.extension.discord.phoenix
 
 import app.reseam.discord.phoenix.Phoenix
+import app.reseam.discord.phoenix.host.Database
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.HostCall
 import app.reseam.discord.phoenix.host.HostMethod
@@ -13,6 +14,7 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertNotNull
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Result of sending a Phoenix [Networking.Request] through the bridge. */
@@ -32,7 +34,9 @@ internal object FakeDiscord {
         "margin", "direction", "justify", "radius", "radiusTopLeft", "radiusTopRight", "radiusBottomLeft",
         "radiusBottomRight", "borderWidth", "borderSides", "borderColor", "accessibilityAction", "dismiss", "spans", "color", "forceValue", "seq",
         "background", "padding", "fontWeight", "paragraphs", "kind", "start", "end", "width", "gap",
-        "src", "index", "rowDoubleTap", "rowPress", "rowLongPress", "first", "scale", "pasteText", "selectionChange", "accessibilityExpanded"
+        "src", "index", "rowDoubleTap", "rowPress", "rowLongPress", "first", "scale", "pasteText", "selectionChange", "accessibilityExpanded",
+        "link", "bg", "bgRadius", "bgInsetY", "exitRevive", "colors", "gradient", "worklet", "track", "sweepFill",
+        "overlayBackdrop", "rowPlaceholder", "draw", "drawEdits", "bgShadow", "bgBand", "roleDot"
     )
 
     /** The requests features sent on their own. A test class that reads them clears them before each test. */
@@ -45,17 +49,18 @@ internal object FakeDiscord {
         if (Phoenix.installed) return
         // The runtime lists the calls and events it uses, but not their modules.
         val names = Phoenix::class.java.getResource("/META-INF/phoenix/host-names.txt")!!.readText().lines() +
-                listOf("Networking", "AppIcon", "MediaTranscoder", "MediaPicker", "Clipboard", "WebSocket", "Timing", "Voice")
+                listOf("Networking", "AppIcon", "MediaTranscoder", "MediaPicker", "Clipboard", "WebSocket", "Timing", "Voice", "Database", "AppState",
+                    "DatePickerDialog", "Scanner", "Storage")
         Phoenix.install(names.toTypedArray(), VIEW_PROPS.toTypedArray())
         handleGatewayFrames()
         Host.onEvent(Http) { lastHttp = it }
     }
 
-    /** The gateway event as Discord queues it for Phoenix. */
-    fun gatewayFrame(payload: String, rawLength: Long? = 40): ByteArray {
+    /** The gateway event as Discord queues it for Phoenix, from the connection [socket]. */
+    fun gatewayFrame(payload: String, rawLength: Long? = 40, socket: Int = 1): ByteArray {
         lateinit var frame: ByteArray
         connect { frame = it }
-        Host.send(Ws(id = 1, event = "binary", rawLength = rawLength, payload = payload.toByteArray()))
+        Host.send(Ws(id = socket, event = "binary", rawLength = rawLength, payload = payload.toByteArray()))
         return frame
     }
 
@@ -99,6 +104,22 @@ internal object FakeDiscord {
         Host.invoke(phoenixCall(Networking.Request, request) { response = it })
         Host.send(Http(id = 7, status = 200, payload = body.toByteArray()))
         return json(deliver(response))
+    }
+
+    /** The messages Phoenix gets when the server answers its request for a channel's history with [messages]. */
+    fun history(messages: String): JSONArray {
+        lateinit var response: ByteArray
+        val request = Networking.Request(7, "GET", "https://discord.com/api/v9/channels/9/messages?limit=25", emptyList(), payload = byteArrayOf())
+        Host.invoke(phoenixCall(Networking.Request, request) { response = it })
+        Host.send(Http(id = 7, status = 200, payload = messages.toByteArray()))
+        deliver(response)
+        return JSONArray(lastHttp!!.payload.decodeToString())
+    }
+
+    /** Has Phoenix read [message] from the copy of it that it saved. */
+    fun saved(message: String) {
+        val read = phoenixCall(Database.Get, Database.Get(1, "messages", "key", byteArrayOf()))
+        Host.reply(read, SavedReply.to(read, message.toByteArray()))
     }
 
     private fun connect(enqueue: (ByteArray) -> Unit) =

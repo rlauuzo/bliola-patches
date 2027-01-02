@@ -8,6 +8,7 @@ package app.bliola.extension.discord.layout
 import app.bliola.extension.discord.settings.Switch
 import app.reseam.discord.phoenix.Messages
 import app.reseam.discord.phoenix.Phoenix
+import app.reseam.discord.phoenix.discord.Embed
 import app.reseam.discord.phoenix.discord.EmbedType
 import app.reseam.discord.phoenix.discord.MessageType
 import app.reseam.discord.phoenix.gateway.Gateway
@@ -30,12 +31,13 @@ private val NITRO_ICON = icon("ic_mana_nitro_wheel")
 private val SHOP_ICON = icon("ic_mana_shop")
 private val QUESTS_ICON = icon("ic_mana_quests")
 private val PHOENIX_ICON = icon("ic_mana_fire")
-private val PICKER_OFFERS = setOf("emoji-offer-get", "sticker-offer-get")
+private val PICKER_OFFERS = setOf("emoji-offer-get", "sticker-offer-get", "soundboard-offer-get")
 private val GIFT_ART = Regex("^res://rn_gift(_premium|ing_standard_|ing_seasonal_)")
-private val EMOJI_OR_STICKER = Regex("^https://(cdn|media)\\.discordapp\\.(com|net)/(emojis|stickers)/")
+internal val EMOJI_OR_STICKER = Regex("^https://(cdn|media)\\.discordapp\\.(com|net)/(emojis|stickers)/")
 
-// The embed types Discord generates from a URL in a message.
-private val LINK_CARDS = setOf(EmbedType.LINK, EmbedType.ARTICLE, EmbedType.IMAGE, EmbedType.VIDEO, EmbedType.GIFV)
+// The embed types Discord generates from a URL in a message. The runtime has no names for the last three.
+private val LINK_CARDS = setOf(EmbedType.LINK, EmbedType.ARTICLE, EmbedType.IMAGE, EmbedType.VIDEO, EmbedType.GIFV, EmbedType.POST_PREVIEW) +
+        listOf("audio", "components", "tweet").map(::EmbedType)
 
 fun hideReactions(switch: Switch) = switch.gated {
     Messages.edit { it.reactions = null }
@@ -45,12 +47,20 @@ fun hideReactions(switch: Switch) = switch.gated {
 
 fun hideLinkCards(switch: Switch) = switch.gated {
     Messages.edit { message ->
-        // Links to some sites, such as X, get a rich embed. Only bots and webhooks can add a rich embed of their own.
         val author = message.json.optJSONObject("author")
         val fromPerson = author != null && !author.optBoolean("bot") && message.webhookId == null
-        val cards = if (fromPerson) LINK_CARDS + EmbedType.RICH else LINK_CARDS
-        message.embeds.removeAll { it.type in cards && !EMOJI_OR_STICKER.containsMatchIn(it.url.orEmpty()) }
+        message.embeds.removeAll { it.isLinkCard(fromPerson) }
+        // A forwarded message does not say who wrote it.
+        message.messageSnapshots?.forEach { forwarded -> forwarded.message.embeds.removeAll { it.isLinkCard(fromPerson = false) } }
     }
+}
+
+// Links to some sites, such as X, get a rich embed. Only bots and webhooks can add a rich embed of their own, and Discord
+// lets them set neither its provider nor its video.
+private fun Embed.isLinkCard(fromPerson: Boolean) = when {
+    EMOJI_OR_STICKER.containsMatchIn(url.orEmpty()) -> false
+    type == EmbedType.RICH -> fromPerson || provider != null || video != null
+    else -> type in LINK_CARDS
 }
 
 // Phoenix rebuilds a reply's preview from its reference, so replies become plain messages.
@@ -98,7 +108,7 @@ fun hidePickerPromotions(switch: Switch) = switch.gated {
     val expressions = view { kind("list"); contains(view { accessibilityIdStartingWith("expression.") }) }
     // The promotion is an item of the list. Testing that first passes over the list itself and every view outside one.
     Views.hide(view { has({ it.parent?.kind }, "list"); child(view { on("press"); contains(NITRO_ICON) }); within(expressions) })
-    // The bars that float over the emoji and the stickers.
+    // The bars that float over the emoji, the stickers and the sounds.
     Views.hide(around(around(view { has({ it.accessibilityId in PICKER_OFFERS }, true) })))
 }
 
@@ -129,11 +139,11 @@ fun hideShopButtons(switch: Switch) {
 
 /** Hides the setting that chooses between Phoenix and React Native. */
 fun hidePhoenixSwitches() {
-    hideRow { it.accessibilityId == "Phoenix" && it.isInSettings() }
+    hideRow(inSettings = true) { it.accessibilityId == "Phoenix" }
 }
 
-/** The view right around [part], for views that Discord gives no id. */
-private fun around(part: ViewMatch) = view { child(part) }
+/** The view right around [part], for views that Discord gives no id. A list is never one, and looking inside one costs the most. */
+private fun around(part: ViewMatch) = view { has({ it.kind == "list" }, false); child(part) }
 
 /** The view around [part] if it holds nothing else, so never the screen that [part] is in. */
 private fun paddingAround(part: ViewMatch) = view { childCount(1); child(part) }
@@ -144,7 +154,7 @@ private fun cardAround(part: ViewMatch) = view { kind("stack"); child(around(par
 /** Hides the row in settings and the tab on your profile that show [icon] while [switch] is on. */
 private fun hideEntry(icon: ViewMatch, switch: Switch) {
     // The Phoenix setting shows the Nitro icon in its badge.
-    hideRow(switch) { it.isSettingsRow(icon) && it.find(PHOENIX_ICON) == null }
+    hideRow(switch, inSettings = true) { it.find(icon) != null && it.find(PHOENIX_ICON) == null }
     switch.gated { Views.hide(view { has(View::role, "button"); within(view { accessibilityId("you-nav") }); contains(icon) }) }
 }
 

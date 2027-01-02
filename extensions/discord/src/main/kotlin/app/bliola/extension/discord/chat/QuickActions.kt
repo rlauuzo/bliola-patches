@@ -9,7 +9,6 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import app.bliola.extension.discord.settings.Switch
-import app.reseam.discord.phoenix.Messages
 import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.discord.MessageType
 import app.reseam.discord.phoenix.gateway.Gateway
@@ -57,10 +56,10 @@ internal fun quickReplyAndDelete(switch: Switch, after: (delayMs: Long, task: ()
     var replying: DoubleTap? = null
 
     Gateway.edit(Ready) { ready -> me = ready.json.optJSONObject("user")?.opt("id") as? String }
-    Messages.edit { message ->
+    readMessages(switch) { message ->
         val json = message.json
-        val author = json.optJSONObject("author")?.opt("id") as? String ?: return@edit
-        val channel = json.opt("channel_id") as? String ?: return@edit
+        val author = json.optJSONObject("author")?.opt("id") as? String ?: return@readMessages
+        val channel = json.opt("channel_id") as? String ?: return@readMessages
         sent[message.id] = Sent(channel, author, MessageType(json.optLong("type", -1)) in WRITTEN && !json.isEphemeral())
     }
 

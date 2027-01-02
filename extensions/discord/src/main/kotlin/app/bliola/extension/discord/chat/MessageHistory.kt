@@ -5,6 +5,7 @@
 
 package app.bliola.extension.discord.chat
 
+import app.bliola.extension.discord.phoenix.sendToPhoenix
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.application
 import app.reseam.discord.phoenix.Messages
@@ -69,6 +70,7 @@ internal fun clearOnLogout(archive: MessageArchive) = Rest.edit(Logout1) { archi
  * background, and puts it back into the history Discord answers with. One deleted on this phone goes as usual.
  */
 internal fun keepDeletedMessages(switch: Switch, archive: MessageArchive) = switch.gated {
+    ChatChannel.follow()
     val seen = latest<String, JSONObject>(MAX_MESSAGES)
     val deletedHere = HashSet<String>()
 
@@ -82,17 +84,20 @@ internal fun keepDeletedMessages(switch: Switch, archive: MessageArchive) = swit
         return true
     }
 
-    Messages.edit { message ->
-        val known = seen[message.id]
+    // Copies what Discord sent, since other features then change the same message.
+    fun remember(message: Message) {
+        val sent = JSONObject(message.json.toString())
         if (message is MessageUpdate) {
             // An update may carry only what changed.
-            known ?: return@edit
-            message.json.keys().forEach { known.put(it, message.json.get(it)) }
+            seen[message.id]?.let { known -> sent.keys().forEach { known.put(it, sent.get(it)) } }
         } else {
-            seen[message.id] = message.json
+            seen[message.id] = sent
         }
-        ChatRows.index(message.json)
     }
+
+    Messages.onReceived(::remember)
+    Messages.onSaved { message -> if (message.id !in seen) remember(message) }
+    readMessages(switch) { message -> ChatRows.index(message.json) }
     Gateway.on(MessageDelete) { delete -> !keep(delete.json.opt("id"), delete.json.opt("guild_id")) }
     Gateway.on(MessageDeleteBulk) { delete ->
         val ids = delete.json.optJSONArray("ids") ?: return@on true
@@ -107,7 +112,7 @@ internal fun keepDeletedMessages(switch: Switch, archive: MessageArchive) = swit
         // Discord no longer has a kept message, so this delete is for Phoenix alone.
         if (kept != null) {
             val delete = JSONObject().put("id", message).put("channel_id", channel).putOpt("guild_id", kept.opt("guild_id"))
-            Gateway.dispatch(MessageDelete, MessageDelete(delete))
+            sendToPhoenix(MessageDelete, MessageDelete(delete))
         }
         kept == null
     }
@@ -115,18 +120,19 @@ internal fun keepDeletedMessages(switch: Switch, archive: MessageArchive) = swit
         deletingHere(request.channelId, request.messageId).also { send -> if (!send) request.respond(204) }
     }
 
-    Rest.onResponse(ListMessages) { request, history ->
+    // This runs before any feature changes the messages, so each gets to change the kept ones too.
+    Messages.onHistory { request, history ->
         // A kept message's author may be blocked since.
-        val kept = archive.kept(request.channelId).filterNot(::hides).ifEmpty { return@onResponse }
-        kept.forEach(ChatRows::index)
+        val kept = archive.kept(request.channelId).filterNot(::hides).ifEmpty { return@onHistory }
         val limit = runCatching { request.limit }.getOrDefault(DEFAULT_LIMIT).toInt()
-        // Hide blocked messages may have left messages without an id here, which only count for the page's length.
-        val (shown, hidden) = history.body.partition { it.json.has("id") }
-        val page = pageWith(kept.map(::Message), shown, request, limit, full = history.body.size >= limit)
-        history.body.clear()
-        history.body.addAll(page + hidden)
+        val page = pageWith(kept.map(::Message), history, request, limit, full = history.size >= limit)
+        history.clear()
+        history.addAll(page)
     }
-    Views.edit(ROW_BODY) { if (parent?.let(ChatRows::messageOf)?.let(archive::isKept) == true) background = DELETED_BACKGROUND }
+    // A row drawn later may tell the channel. Checking all rows again at each change in the list takes long, so that
+    // starts only once a row has missed its channel.
+    val list = view { has({ ChatRows.hasMissedChannel }, true); matching(MESSAGE_LIST) }
+    Views.edit(ROW_BODY, around = list) { if (parent?.let(ChatRows::messageOf)?.let(archive::isKept) == true) background = DELETED_BACKGROUND }
 }
 
 /**
@@ -159,11 +165,11 @@ internal fun JSONObject.isEphemeral() = MessageFlags.EPHEMERAL in MessageFlags(o
 internal fun localEditHistory(switch: Switch, archive: MessageArchive) = switch.gated {
     val mutedColor = followTimestampColor()
     val shown = latest<String, String>(MAX_MESSAGES)
-    Messages.edit { message ->
-        if (message.json.isEphemeral() || hides(message.json)) return@edit
-        val content = message.json.opt("content") as? String ?: return@edit
+    readMessages(switch) { message ->
+        if (message.json.isEphemeral() || hides(message.json)) return@readMessages
+        val content = message.json.opt("content") as? String ?: return@readMessages
         val before = shown.put(message.id, content)
-        if (before.isNullOrBlank() || before == content) return@edit
+        if (before.isNullOrBlank() || before == content) return@readMessages
         archive.addEdit(message.id, before)
         Views.refresh()
     }

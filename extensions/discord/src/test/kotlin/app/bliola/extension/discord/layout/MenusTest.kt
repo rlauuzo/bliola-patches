@@ -79,6 +79,11 @@ class MenusTest {
     }
 
     @Test
+    fun `keeps a button outside settings with the icon of a hidden settings row`() = withSwitches(support) {
+        assertEquals(listOf<String?>("Help"), visible(node("view", children = listOf(settingsRow("Help", "ic_mana_circle_question")))))
+    }
+
+    @Test
     fun `hides a list with its header once switches of their own hide each of its rows`() {
         val row = settingsRow("Support", "ic_mana_circle_question")
         val list = node("view", children = listOf(row, node("view", "height" to wire(1.0)), settingsRow("Acknowledgements", "ic_mana_circle_information")))

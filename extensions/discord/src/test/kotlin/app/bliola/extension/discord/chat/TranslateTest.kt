@@ -4,6 +4,7 @@ package app.bliola.extension.discord.chat
 
 import app.bliola.extension.discord.phoenix.FakeDiscord
 import app.bliola.extension.discord.phoenix.Node
+import app.bliola.extension.discord.phoenix.RedrawQueue
 import app.bliola.extension.discord.phoenix.node
 import app.bliola.extension.discord.phoenix.render
 import app.bliola.extension.discord.settings.Applies
@@ -38,6 +39,7 @@ import org.junit.BeforeClass
 class TranslateTest {
     private val first = nextFirst.also { nextFirst += 100 }
     private val locale = Locale.getDefault()
+    private val redraws = RedrawQueue()
 
     @BeforeTest
     fun start() {
@@ -116,10 +118,12 @@ class TranslateTest {
     /** What Phoenix shows under Discord's own text of each of the messages [ids]. */
     private fun shown(vararg ids: Int): List<List<String>> {
         render(list(*ids.map(::textRow).toTypedArray()))
-        return Views.all(view { kind("list") }).single().children.map { row ->
-            row.children.single().children.drop(1).map { text ->
-                (text.props["spans"] as WireValue.Array).items.joinToString("") { ViewProps.Span(it as WireValue.Record).text.orEmpty() }
-            }
+        return onScreen()
+    }
+
+    private fun onScreen() = Views.all(view { kind("list") }).single().children.map { row ->
+        row.children.single().children.drop(1).map { text ->
+            (text.props["spans"] as WireValue.Array).items.joinToString("") { ViewProps.Span(it as WireValue.Record).text.orEmpty() }
         }
     }
 
@@ -130,6 +134,16 @@ class TranslateTest {
         val until = System.nanoTime() + 5_000_000_000L
         while (shown(*ids) != expected && System.nanoTime() < until) Thread.sleep(5)
         assertEquals(expected, shown(*ids))
+    }
+
+    /** Waits until the messages on screen show [expected], drawing again only what Phoenix is asked to. */
+    private fun awaitRedrawn(vararg expected: List<String>) {
+        val until = System.nanoTime() + 5_000_000_000L
+        while (onScreen() != expected.asList() && System.nanoTime() < until) {
+            Thread.sleep(5)
+            redraws.draw()
+        }
+        assertEquals(expected.asList(), onScreen())
     }
 
     @Test
@@ -143,6 +157,13 @@ class TranslateTest {
         choose(2, "Hide translation")
         assertEquals(listOf(emptyList(), emptyList()), shown(1, 2))
         assertEquals(listOf(listOf("hallo ${first + 2}")), sent)
+    }
+
+    @Test
+    fun `offers to translate a message that Phoenix had only from its saved copy`() {
+        FakeDiscord.saved("""{"id":"${first + 1}","channel_id":"9","author":{"id":"3"},"content":"hallo"}""")
+        longPressRow(list(textRow(1)))
+        assertEquals(listOf("Translate message", "Translate chat"), labels())
     }
 
     @Test
@@ -203,6 +224,21 @@ class TranslateTest {
         failing = false
         awaitShown(1, 2, expected = listOf(listOf(translated(1)), listOf(translated(2))))
         assertEquals(2, sent.size)
+    }
+
+    @Test
+    fun `draws the messages on screen again after a failure and a translation, below their edit history`() {
+        board.set(edits, true)
+        failing = true
+        create(1, content = "dag")
+        create(1)
+        create(2)
+        choose(1, "Translate chat")
+        shown(1, 2)
+        val failed = "Couldn't translate, trying again soon"
+        awaitRedrawn(listOf("dag", failed), listOf(failed))
+        failing = false
+        awaitRedrawn(listOf("dag", translated(1)), listOf(translated(2)))
     }
 
     @Test
@@ -299,13 +335,12 @@ class TranslateTest {
     @Test
     fun `draws again for a message whose text changed, not for one that Discord sends again`() {
         create(1)
-        var draws = 0
-        Views.connectRenderer { draws++ }
+        shown(1)
+        redraws.draw()
         create(1)
-        assertEquals(0, draws)
+        assertEquals(0, redraws.draw().size)
         create(1, content = "dag")
-        assertEquals(1, draws)
-        Views.connectRenderer { }
+        assertEquals(1, redraws.draw().size)
     }
 
     @Test

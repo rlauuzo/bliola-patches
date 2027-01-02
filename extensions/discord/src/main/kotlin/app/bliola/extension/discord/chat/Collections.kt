@@ -3,6 +3,7 @@
 
 package app.bliola.extension.discord.chat
 
+import java.util.Collections
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -34,9 +35,9 @@ internal class Recent<K : Any, V : Any>(max: Int) {
     }
 }
 
-/** A map of the [max] entries read or written last. */
-internal fun <K, V> latest(max: Int): MutableMap<K, V> = object : LinkedHashMap<K, V>(16, 0.75f, true) {
+/** A map of the [max] entries read or written last. Discord's share page reaches the features on a thread of its own. */
+internal fun <K, V> latest(max: Int): MutableMap<K, V> = Collections.synchronizedMap(object : LinkedHashMap<K, V>(16, 0.75f, true) {
     override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, V>) = size > max
-}
+})
 
 internal fun JSONArray?.objects(): List<JSONObject> = this?.let { array -> (0 until array.length()).mapNotNull(array::optJSONObject) }.orEmpty()

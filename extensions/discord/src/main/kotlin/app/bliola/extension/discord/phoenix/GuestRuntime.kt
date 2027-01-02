@@ -4,6 +4,9 @@ package app.bliola.extension.discord.phoenix
 
 import android.os.Handler
 import android.os.Looper
+import app.bliola.extension.discord.appearance.ViewColors
+import app.bliola.extension.discord.appearance.recolorNativeParts
+import app.bliola.extension.discord.appearance.wallpaper
 import app.bliola.extension.discord.sharing.deleteLoginCopy
 import app.reseam.discord.phoenix.Phoenix
 import app.reseam.discord.phoenix.host.Host
@@ -18,6 +21,9 @@ import java.util.concurrent.CopyOnWriteArrayList
  */
 object GuestRuntime {
     private val posters = GuestPosters()
+
+    // The share page's guest can start on its own thread at the same time.
+    private val colors by lazy { wallpaper?.let { ViewColors(viewProps(), it) } }
 
     /** Feature patches add a call to their feature here. */
     @JvmStatic
@@ -38,11 +44,12 @@ object GuestRuntime {
             Phoenix.install(bridgeNames(), viewProps())
             handleGatewayFrames()
             deleteLoginCopy()
+            wallpaper?.let(::recolorNativeParts)
             registerFeatures()
             posters.connect()
         }
         val handler = Handler(Looper.myLooper()!!)
-        val edited = EditedBridge(bridge)
+        val edited = EditedBridge(bridge, colors)
         val created = GuestPoster(
             post = { task -> handler.post(task) },
             nativeDispatch = { handle, frame -> WasmRuntime.nativeDispatch(handle, frame) },
@@ -132,6 +139,7 @@ internal class GuestPosters {
         Views.connect(poster::dispatch)
         BackPress.connect(poster::dispatch)
         Views.connectRenderer(poster::render)
+        Redraws.connect(poster::render)
     }
 
     fun register(handle: Long, poster: GuestPoster) {
@@ -160,7 +168,9 @@ internal class GuestPoster(
 
     fun call(frame: ByteArray) = enqueue { invoke(frame) }
 
-    fun render(ops: ByteArray) = enqueue { applyOps(ops) }
+    fun render(ops: ByteArray) = render { ops }
+
+    fun render(batch: () -> ByteArray?) = enqueue { batch()?.let(applyOps) }
 
     private fun enqueue(task: (Long) -> Unit) {
         post {
@@ -170,7 +180,11 @@ internal class GuestPoster(
     }
 }
 
-internal class EditedBridge(private val discord: WasmRuntime.Bridge) : WasmRuntime.Bridge by discord {
+/** [colors] are those the views get, or null for Discord's own. */
+internal class EditedBridge(
+    private val discord: WasmRuntime.Bridge,
+    private val colors: ViewColors? = null
+) : WasmRuntime.Bridge by discord {
     override fun invoke(frame: ByteArray): ByteArray? {
         // Discord takes view ops here too, after four zero bytes.
         if (frame.size >= Int.SIZE_BYTES && (0 until Int.SIZE_BYTES).all { frame[it] == 0.toByte() }) {
@@ -178,12 +192,15 @@ internal class EditedBridge(private val discord: WasmRuntime.Bridge) : WasmRunti
             return null
         }
         val call = Host.invoke(frame) ?: return Host.taken(frame)
-        return Host.reply(call, discord.invoke(call))
+        return Host.reply(call, discord.invoke(call))?.let(::withNewPayload)
     }
 
     override fun applyOps(ops: ByteArray, length: Int) {
-        if (onSharePage.get()) return discord.applyOps(ops, length)
-        val edited = RowOrder.apply(Views.render(ops, length))
+        val unedited = onSharePage.get()
+        if (unedited && colors == null) return discord.applyOps(ops, length)
+        val edited = if (unedited) ops.copyOf(length) else RowOrder.apply(Views.render(ops, length))
+        // After the features, which tell Discord's themes apart by their colors.
+        colors?.recolorInPlace(edited)
         discord.applyOps(edited, edited.size)
     }
 }

@@ -8,8 +8,8 @@ import android.os.Build
 import android.util.Log
 import android.view.textclassifier.TextClassificationManager
 import android.view.textclassifier.TextLanguage
+import app.bliola.extension.discord.phoenix.Redraws
 import app.bliola.extension.discord.settings.application
-import app.reseam.discord.phoenix.ui.Views
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -44,8 +44,8 @@ internal sealed interface Translation {
 
 /**
  * Translates texts into the phone's language. Ask for a text whenever it is drawn: the first time it goes to Google,
- * together with the others drawn at that moment, one request at a time, and the views are drawn again once the answer
- * is in. After a failure nothing is sent for [pauseMs], and twice as long after each further one.
+ * together with the others drawn at that moment, one request at a time, and the messages are drawn again once the
+ * answer is in. After a failure nothing is sent for [pauseMs], and twice as long after each further one.
  */
 internal class Translator(
     private val detect: (text: String) -> String? = ::detectedLanguage,
@@ -105,12 +105,12 @@ internal class Translator(
             }
             Log.w("Bliola", "cannot translate", e)
         }
-        Views.refresh()
+        Redraws.request(listOf(MessageContent))
     }
 
     private fun resume() {
         synchronized(this) { paused = false }
-        Views.refresh()
+        Redraws.request(listOf(MessageContent))
     }
 }
 

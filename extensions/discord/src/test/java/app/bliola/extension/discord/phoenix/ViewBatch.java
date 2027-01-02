@@ -34,6 +34,31 @@ public final class ViewBatch {
         return this;
     }
 
+    public ViewBatch update(int node, Map<String, ? extends WireValue> props) {
+        Map<Integer, WireValue> indexed = new HashMap<>();
+        props.forEach((name, value) -> indexed.put(index(name), value));
+        ViewOpsKt.op(ops, new ViewOp.Update(node, indexed));
+        return this;
+    }
+
+    public ViewBatch delete(List<Integer> nodes) {
+        ViewOpsKt.op(ops, new ViewOp.Delete(nodes));
+        return this;
+    }
+
+    /** Brings back the given deleted view and those deleted with it, which Discord encodes as op 11. */
+    public ViewBatch revive(int node) {
+        ops.u8(11);
+        ops.i32(node);
+        return this;
+    }
+
+    /** Adds the bytes of an op that the runtime cannot encode. */
+    public ViewBatch raw(byte[] op) {
+        ops.raw(op);
+        return this;
+    }
+
     public byte[] bytes() {
         byte[] header = ViewOpsKt.emptyViewBatch();
         byte[] body = ops.bytes();
@@ -94,7 +119,7 @@ public final class ViewBatch {
         props.forEach((index, value) -> named.put(FakeDiscord.INSTANCE.getVIEW_PROPS().get(index), value));
     }
 
-    private static int index(String name) {
+    public static int index(String name) {
         int index = FakeDiscord.INSTANCE.getVIEW_PROPS().indexOf(name);
         if (index < 0) throw new IllegalArgumentException("FakeDiscord.VIEW_PROPS lacks " + name);
         return index;

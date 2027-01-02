@@ -45,10 +45,11 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import app.bliola.extension.discord.appearance.wallpaperColor
 import kotlin.math.roundToInt
 import android.widget.Switch as SwitchView
 
-internal const val BLURPLE = 0xFF5865F2.toInt()
+internal val BLURPLE = wallpaperColor(0xFF5865F2).toInt()
 
 private val GROUP_ICONS = mapOf(
     "Appearance" to "paintpaletteicon",

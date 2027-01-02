@@ -19,4 +19,6 @@ dependencies {
     testImplementation(kotlin("test-junit"))
     // Android has org.json, but unit tests get only stubs of it.
     testImplementation("org.json:json:20240303")
+    // The same goes for android.icu, which the tests replace with this.
+    testImplementation("com.ibm.icu:icu4j:78.3")
 }

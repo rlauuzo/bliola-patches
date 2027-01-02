@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file. If you are not using semantic release, then on every release regenerate this file by running \"./gradlew generatePatchesList\" and commit patches-list.json with patches-bundle.json",
-  "version": "1.1.0",
+  "version": "1.2.0-dev.15",
   "patches": [
     {
       "name": "Always use Phoenix",
@@ -33,7 +33,36 @@
     },
     {
       "name": "Appearance",
-      "description": "Adds switches in the Bliola menu to show your phone's own emoji and to put the Bliola dog on seven of Discord's app icons. Before you patch again without this patch, turn the dog icons off, or Discord loses its launcher icon.",
+      "description": "Adds switches in the Bliola menu to show your phone's own emoji, to give Discord the colors of your wallpaper and to put the Bliola dog on seven of Discord's app icons. Before you patch again without this patch, turn the dog icons off, or Discord loses its launcher icon.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.discord",
+          "name": "Discord",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#5865F2",
+          "signatures": [
+            "3c39d23cf9367849a5c699395647fe0e5bfea5a1f1f40d8c717ddc70f8bfa113"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "359.24 - Stable",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Call sounds",
+      "description": "Brings back the sounds for joining, leaving, streams and more, which Google Play doesn't deliver to patched apps. Downloads 3 MB from Discord while patching.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -226,7 +255,7 @@
     },
     {
       "name": "Hide chat components",
-      "description": "Adds switches in the Bliola menu to hide activity invites, gift cards, link cards, reactions and reply previews in chat, and a server's top emoji in the emoji picker.",
+      "description": "Adds switches in the Bliola menu to hide activity invites, gift cards, link cards, reactions, reply previews and system messages in chat, and a server's top emoji in the emoji picker.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -284,7 +313,7 @@
     },
     {
       "name": "Hide promotions",
-      "description": "Hides Nitro, Shop and gift buttons, quests, the contact sync prompt, and Nitro promotions in group chats and the emoji and sticker pickers. Each has a switch in the Bliola menu.",
+      "description": "Hides Nitro, Shop and gift buttons, quests, the contact sync prompt, and Nitro promotions in group chats and the emoji, sticker and soundboard pickers. Each has a switch in the Bliola menu.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -399,6 +428,35 @@
       "options": []
     },
     {
+      "name": "Local favorites",
+      "description": "Lets you add up to 200 favorite channels without Nitro. New ones stay on this phone and aren't sent to Discord.",
+      "default": false,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.discord",
+          "name": "Discord",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#5865F2",
+          "signatures": [
+            "3c39d23cf9367849a5c699395647fe0e5bfea5a1f1f40d8c717ddc70f8bfa113"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "359.24 - Stable",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Log Phoenix bridge",
       "description": "Logs Phoenix's requests, gateway events and views to logcat, for finding what a patch can match after a Discord update. The log holds links, messages and other account data.",
       "default": false,
@@ -429,7 +487,7 @@
     },
     {
       "name": "Media",
-      "description": "Adds switches in the Bliola menu to upload images and videos as they are or in higher quality, to add files attached while editing a message to that message, and to replace a photo or video you sent. Upload limits stay the same.",
+      "description": "Adds switches in the Bliola menu to upload images and videos as they are or in higher quality, to convert VP9 videos for iPhones, to add files attached while editing a message to that message, and to replace a photo or video you sent. Upload limits stay the same.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -458,7 +516,7 @@
     },
     {
       "name": "Privacy",
-      "description": "Blocks analytics, crash reports and tracking in links you send, and adds switches in the Bliola menu to lock the app, keep your status from going idle, hide your typing indicator and keep read state local.",
+      "description": "Blocks analytics, crash reports and tracking in links you send or copy, and adds switches in the Bliola menu to lock the app, give files you send random names, forward messages without their source, keep your status from going idle, hide your typing indicator and keep read state local.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -574,7 +632,7 @@
     },
     {
       "name": "Tweak chat",
-      "description": "Adds switches in the Bliola menu for what chats show: role colors on mentions, staff badges, draft previews, seconds, full search dates, spoilers and blocked messages. Others jump without scrolling or to the first message, reply or delete with taps, turn off message swipes, copy profile text, and skip the prompts for deleting messages and opening masked links.",
+      "description": "Adds switches in the Bliola menu for what chats show: role colors on mentions, staff badges, draft previews, link destinations, seconds, full search dates, spoilers and blocked messages. Others jump without scrolling or to the first message, reply or delete with taps, turn off message swipes, copy profile text, and skip the prompts for deleting and pinning messages and opening masked links.",
       "default": true,
       "category": null,
       "compatiblePackages": [

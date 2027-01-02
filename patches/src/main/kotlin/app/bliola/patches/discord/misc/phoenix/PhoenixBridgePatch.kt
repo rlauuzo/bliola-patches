@@ -15,6 +15,7 @@ import app.morphe.patcher.util.matchAllMethodIndicesForEach
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
@@ -27,6 +28,21 @@ internal fun guestRuntimeMethod(name: String) = Fingerprint(definingClass = GUES
 // The build copies phoenix-runtime's list of the host calls, events and fields it uses.
 internal fun runtimeNames() = object {}.javaClass.getResource("/META-INF/phoenix/host-names.txt")!!
     .readText().lines().filter(String::isNotEmpty)
+
+/**
+ * The text that [instructions] join from an array of strings. Discord cuts its table of names into such strings, also
+ * in the middle of a name, and loads them in another order than the array has.
+ */
+internal fun joinedStrings(instructions: Iterable<Instruction>): String {
+    val loaded = mutableMapOf<Int, String>()
+    for (instruction in instructions) {
+        instruction.getReference<StringReference>()?.let { loaded[instruction.registersUsed.single()] = it.string }
+        if (instruction.opcode == Opcode.FILLED_NEW_ARRAY || instruction.opcode == Opcode.FILLED_NEW_ARRAY_RANGE) {
+            return instruction.registersUsed.joinToString("") { loaded.getValue(it) }
+        }
+    }
+    error("Discord's Phoenix bridge no longer joins its names from an array")
+}
 
 /** Adds the extension to the app. A patch that needs nothing of Phoenix can depend on this alone. */
 internal val extensionPatch = patch {
@@ -41,10 +57,7 @@ internal val phoenixBridgePatch = patch {
     dependsOn(alwaysUsePhoenixPatch, extensionPatch)
 
     execute {
-        val bridgeNames = BridgeNamesFingerprint.method.implementation!!.instructions
-            .mapNotNull { it.getReference<StringReference>()?.string }
-            .flatMap { it.split('\n') }
-            .toSet()
+        val bridgeNames = joinedStrings(BridgeNamesFingerprint.method.implementation!!.instructions).split('\n').toSet()
         val missing = runtimeNames().filterNot(bridgeNames::contains)
         check(missing.isEmpty()) { "Discord's Phoenix bridge lacks names that phoenix-runtime uses: ${missing.joinToString()}" }
 

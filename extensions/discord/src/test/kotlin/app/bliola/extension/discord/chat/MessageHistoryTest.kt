@@ -2,19 +2,23 @@
 
 package app.bliola.extension.discord.chat
 
+import app.bliola.extension.discord.layout.hideReplyPreviews
 import app.bliola.extension.discord.phoenix.FakeDiscord
 import app.bliola.extension.discord.phoenix.Node
 import app.bliola.extension.discord.phoenix.ViewBatch
+import app.bliola.extension.discord.phoenix.chatBody
 import app.bliola.extension.discord.phoenix.node
 import app.bliola.extension.discord.phoenix.render
 import app.bliola.extension.discord.settings.Applies
 import app.bliola.extension.discord.settings.Switch
 import app.bliola.extension.discord.settings.SwitchBoard
+import app.reseam.discord.phoenix.Messages
 import app.reseam.discord.phoenix.WireValue
 import app.reseam.discord.phoenix.host.Host
 import app.reseam.discord.phoenix.host.Networking
 import app.reseam.discord.phoenix.host.event.Http
 import app.reseam.discord.phoenix.ui.ViewProps
+import app.reseam.discord.phoenix.ui.Views
 import app.reseam.discord.phoenix.wire
 import java.io.File
 import kotlin.test.AfterTest
@@ -45,7 +49,7 @@ class MessageHistoryTest {
 
     @AfterTest
     fun stop() {
-        listOf(deletes, edits, hide).forEach { board.set(it, false) }
+        listOf(deletes, edits, hide, replies).forEach { board.set(it, false) }
         archive.clear()
     }
 
@@ -108,6 +112,24 @@ class MessageHistoryTest {
         assertEquals(listOf(6, 5, 4), kept.numbers())
         assertEquals("edited", kept[1].getString("content"))
         assertEquals("3", kept[1].getJSONObject("author").getString("id"))
+    }
+
+    // A restarted Discord draws the messages it saved before it asks for new ones.
+    @Test
+    fun `keeps a deleted message that Phoenix had only from its saved copy`() {
+        FakeDiscord.saved(json(5))
+        assertNull(delete(5))
+        assertEquals(listOf(6, 5), ids("limit=50", 6))
+    }
+
+    // Phoenix may save an edit after it read the message again.
+    @Test
+    fun `keeps what Discord sent when an older saved copy comes after it`() {
+        create(5)
+        update(5, """"content":"edited"""")
+        FakeDiscord.saved(json(5))
+        assertNull(delete(5))
+        assertEquals("edited", page("limit=50", 6).last().getString("content"))
     }
 
     @Test
@@ -272,6 +294,85 @@ class MessageHistoryTest {
     }
 
     @Test
+    fun `tells a picture from its forward in the same chat`() {
+        val picture = "https://cdn.discordapp.com/attachments/9/72/cat.png"
+        val row = row(node("image", "uri" to wire(picture)))
+        create(5, content = "", extra = ""","attachments":[{"url":"$picture"}]""")
+        create(6, content = "", extra = ""","message_snapshots":[{"message":{"attachments":[{"url":"$picture"}]}}]""")
+        delete(5)
+        assertEquals(listOf(false), red(row))
+    }
+
+    /** The row of a deleted picture that was also forwarded to channel 8. */
+    private fun forwardedElsewhere(): Node {
+        val picture = "https://cdn.discordapp.com/attachments/9/$first/fox.png"
+        create(4)
+        create(5, content = "", extra = ""","attachments":[{"url":"$picture"}]""")
+        event(
+            "MESSAGE_CREATE",
+            """{"id":"${first + 6}","channel_id":"8","author":{"id":"3"},"message_snapshots":[{"message":{"attachments":[{"url":"$picture"}]}}]}"""
+        )
+        delete(5)
+        return row(node("image", "uri" to wire(picture)))
+    }
+
+    @Test
+    fun `marks a deleted picture that was forwarded to another channel`() {
+        assertEquals(listOf(true), red(chatBody(listOf("${first + 4}"), forwardedElsewhere())))
+    }
+
+    @Test
+    fun `marks a deleted picture once a row drawn later tells its channel`() {
+        val picture = forwardedElsewhere()
+        render(node("stack", "accessibilityId" to wire("chat-body"), children = listOf(node("list", children = listOf(picture)))))
+        val (list, row, body) = listOf(2, 3, 5)
+        val later = ViewBatch()
+            .create(7, "view", mapOf("accessibilityId" to wire("message-row")))
+            .create(8, "view", content(4).props)
+            .children(7, listOf(8))
+            .children(list, listOf(row, 7))
+            .bytes()
+        assertNotNull(ViewBatch.props(Views.render(later, later.size))[body]?.get("background"))
+    }
+
+    // Each post of a bot may show the same logo beside a picture of its own.
+    @Test
+    fun `marks a deleted message by the picture that only it shows`() {
+        val files = { name: String -> """{"url":"https://cdn.discordapp.com/attachments/9/75/$name.png"}""" }
+        val image = { name: String -> node("image", "uri" to wire("https://cdn.discordapp.com/attachments/9/75/$name.png")) }
+        create(5, content = "", extra = ""","attachments":[${files("logo")},${files("one")}]""")
+        create(6, content = "", extra = ""","attachments":[${files("logo")},${files("two")}]""")
+        delete(5)
+        assertEquals(listOf(true, false), red(row(image("logo"), image("one")), row(image("logo"), image("two"))))
+    }
+
+    @Test
+    fun `marks a deleted forward by the picture it shows`() {
+        val picture = "https://cdn.discordapp.com/attachments/9/73/dog.png"
+        create(5, content = "", extra = ""","message_snapshots":[{"message":{"attachments":[{"url":"$picture"}]}}]""")
+        delete(5)
+        assertEquals(listOf(true), red(row(node("image", "uri" to wire(picture)))))
+    }
+
+    // After a restart, the archive is all that knows an old message.
+    @Test
+    fun `passes a message it puts back to the other features`() {
+        archive.keep(JSONObject(json(5)))
+        edited.clear()
+        assertEquals(listOf(6, 5, 4), ids("limit=50", 6, 4))
+        assertEquals(setOf(6, 5, 4), edited.map { it.toInt() - first }.toSet())
+    }
+
+    @Test
+    fun `puts a kept message back with what another feature hid in it until its switch turned off`() {
+        board.set(replies, true)
+        create(5, extra = ""","type":19,"referenced_message":${json(4)}""")
+        delete(5)
+        board.set(replies, false)
+        assertEquals("m4", page("limit=50").single().getJSONObject("referenced_message").getString("content"))
+    }
+
+    @Test
     fun `marks no reply to a kept message`() {
         deleted(5)
         val author = node("view", "accessibilityId" to wire("message.author:${first + 6}"))
@@ -288,6 +389,22 @@ class MessageHistoryTest {
         assertEquals(emptyList(), quotes(5))
         listOf("b", "c", "d", "e").forEach { update(5, """"content":"$it"""") }
         assertEquals(listOf<String?>("d\nc\nb"), quotes(5))
+    }
+
+    @Test
+    fun `shows what a message said in Phoenix's saved copy when it was edited while Discord was closed`() {
+        FakeDiscord.saved(json(5, content = "a"))
+        answered("limit=50", "[${json(5, content = "b")}]")
+        assertEquals(listOf<String?>("a"), quotes(5))
+    }
+
+    // The archive has the edit from before the restart, and Phoenix's saved copy may not.
+    @Test
+    fun `quotes an earlier version once when the saved copy still says it`() {
+        archive.addEdit("${first + 5}", "a")
+        FakeDiscord.saved(json(5, content = "a"))
+        answered("limit=50", "[${json(5, content = "b")}]")
+        assertEquals(listOf<String?>("a"), quotes(5))
     }
 
     @Test
@@ -324,21 +441,27 @@ class MessageHistoryTest {
 
     companion object {
         private var nextFirst = 1_000
+
+        // The messages another feature gets to change.
+        private val edited = mutableListOf<String>()
         private const val API = "https://discord.com/api/v9"
         private val board = SwitchBoard(read = { null }, write = { _, _ -> }, refresh = { })
         private val archive = MessageArchive(File.createTempFile("bliola", null).apply { delete(); deleteOnExit() })
         private lateinit var deletes: Switch
         private lateinit var edits: Switch
         private lateinit var hide: Switch
+        private lateinit var replies: Switch
         private var received: Http? = null
 
         @BeforeClass
         @JvmStatic
         fun install() {
             FakeDiscord.install()
-            // Registered first, so its messages are gone before history is filled.
+            Messages.edit { edited += it.id }
             hide = board.add("hideBlockedMessages", "Chat", "Hide blocked messages", "", default = false, Applies.AT_ONCE)
                 .also { hideBlockedMessages(it, emptySet()) { } }
+            replies = board.add("hideReplyPreviews", "Chat", "Hide reply previews", "", default = false, Applies.AT_ONCE)
+                .also(::hideReplyPreviews)
             deletes = board.add("keepDeletedMessages", "Chat", "Keep deleted messages", "", default = false, Applies.AT_ONCE)
                 .also { keepDeletedMessages(it, archive) }
             edits = board.add("localEditHistory", "Chat", "Local edit history", "", default = false, Applies.AT_ONCE)
