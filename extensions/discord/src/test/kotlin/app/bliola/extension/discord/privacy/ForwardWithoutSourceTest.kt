@@ -19,6 +19,7 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
@@ -60,6 +61,12 @@ class ForwardWithoutSourceTest {
     private var sendStatus = 200
     private var sendAnswer = """{"id":"3001","channel_id":"$DESTINATION"}"""
     private var cancelDuringCopy = false
+
+    /** Runs on the patch's own thread before its call that sends the copy returns. */
+    private var onSend = { }
+
+    /** Runs before the server answers with the source message. */
+    private var onRead = { }
 
     private val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
         createContext("/attachments") { exchange ->
@@ -251,6 +258,22 @@ class ForwardWithoutSourceTest {
         }
     }
 
+    // The answer can come before the call that sends the copy returns, and Phoenix may then use its id again.
+    @Test
+    fun `answers a forward with the id of the one before`() {
+        messageOnServer = message("text")
+        val returned = CountDownLatch(1)
+        onSend = { returned.await(10, TimeUnit.SECONDS) }
+        assertEquals(200, forward().second?.status)
+        onSend = { }
+        onRead = {
+            returned.countDown()
+            // Time for the first forward to finish while the second is being copied.
+            Thread.sleep(100)
+        }
+        assertEquals(200, forward().second?.status)
+    }
+
     @Test
     fun `sends nothing once Discord cancels the forward`() {
         messageOnServer = message("text", file("81", "a.png"))
@@ -329,11 +352,13 @@ class ForwardWithoutSourceTest {
         Phoenix.connect(
             enqueue = { frame -> events += { FakeDiscord.deliver(frame) } },
             call = { frame ->
+                val request = OwnCalls.request(frame)
                 events += {
-                    val request = OwnCalls.request(frame)
+                    if (request.method == "GET") onRead()
                     if (cancelDuringCopy && request.url.endsWith("/attachments")) Host.invoke(cancel)
                     answer(request)
                 }
+                if (request.url.endsWith("/messages")) onSend()
             }
         )
         val passed = Host.invoke(call)
@@ -342,7 +367,7 @@ class ForwardWithoutSourceTest {
             return true to null
         }
         while (answers.none { it.id == SEND_ID }) {
-            val event = events.poll(if (cancelDuringCopy) 1 else 10, TimeUnit.SECONDS)
+            val event = events.poll(if (cancelDuringCopy) 3 else 10, TimeUnit.SECONDS)
             if (event == null && cancelDuringCopy) return false to null
             assertNotNull(event, "Discord got no answer")()
         }
