@@ -82,8 +82,8 @@ internal fun filterCrashDsnCall(register: Int): String {
 val privacyPatch = phoenixFeaturePatch(
     name = "Privacy",
     description = "Blocks analytics, crash reports and tracking in links you send or copy, and adds switches in the " +
-            "Bliola menu to lock the app, give files you send random names, keep your status from going idle, hide your " +
-            "typing indicator and keep read state local.",
+            "Bliola menu to lock the app, give files you send random names, forward messages without their source, keep " +
+            "your status from going idle, hide your typing indicator and keep read state local.",
     group = "Privacy",
     features = listOf(
         SwitchedFeature(
@@ -131,6 +131,14 @@ val privacyPatch = phoenixFeaturePatch(
             label = "Disable idle status",
             description = "Keeps your status from turning idle while Discord is in the background.",
             feature = "privacy/Privacy;->disableIdleStatus",
+            default = false,
+            applies = Applies.AT_ONCE
+        ),
+        SwitchedFeature(
+            label = "Forward without source",
+            description = "Sends what you forward as a copy from you, without the server and channel it comes from. " +
+                    "Embeds and stickers are left out.",
+            feature = "privacy/ForwardWithoutSource;->forwardWithoutSource",
             default = false,
             applies = Applies.AT_ONCE
         ),

@@ -66,18 +66,29 @@ fun blockCrashReports(switch: Switch) {
 /** The patch passes the DSN of Sentry and Phoenix through this. Sentry treats an empty one as disabled. */
 fun filterCrashDsn(dsn: String?): String? = if (crashReportsBlocked) "" else dsn
 
-fun cleanOutgoingLinks(switch: Switch) = switch.gated {
-    Rest.edit(CreateMessage) { it.body.json.cleanContent() }
-    Rest.edit(EditMessage) { it.body.json.cleanContent() }
-    // A forum post carries its first message.
-    Rest.edit(CreateThread) { it.body.message?.json?.cleanContent() }
-    // Discord's docs leave this route out.
-    Host.edit(Networking.Request) { request ->
-        if ("/users/@me/scheduled-messages" !in request.url) return@edit
-        val message = JSONObject(request.payload.decodeToString().ifEmpty { return@edit })
-        message.cleanContent()
-        request.payload = message.toString().toByteArray()
+@Volatile
+private var sentLinksSwitch: Switch? = null
+
+fun cleanOutgoingLinks(switch: Switch) {
+    sentLinksSwitch = switch
+    switch.gated {
+        Rest.edit(CreateMessage) { it.body.json.cleanContent() }
+        Rest.edit(EditMessage) { it.body.json.cleanContent() }
+        // A forum post carries its first message.
+        Rest.edit(CreateThread) { it.body.message?.json?.cleanContent() }
+        // Discord's docs leave this route out.
+        Host.edit(Networking.Request) { request ->
+            if ("/users/@me/scheduled-messages" !in request.url) return@edit
+            val message = JSONObject(request.payload.decodeToString().ifEmpty { return@edit })
+            message.cleanContent()
+            request.payload = message.toString().toByteArray()
+        }
     }
+}
+
+/** Requests a feature sends itself skip the hooks above, so it passes their messages here. */
+internal fun cleanSentLinks(message: JSONObject) {
+    if (sentLinksSwitch?.enabled == true) message.cleanContent()
 }
 
 fun cleanCopiedLinks(switch: Switch) = switch.gated {
