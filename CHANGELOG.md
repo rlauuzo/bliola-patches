@@ -1,3 +1,9 @@
+## [1.2.0-dev.3](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.2...v1.2.0-dev.3) (2027-01-02)
+
+### 🐛 Bug Fixes
+
+* **Discord:** Keep features working after switching channels ([#94](https://github.com/rlauuzo/bliola-patches/issues/94)) ([c7e106d](https://github.com/rlauuzo/bliola-patches/commit/c7e106d2799acf201855e16b88e2ebb826e72b4a))
+
 ## [1.2.0-dev.2](https://github.com/rlauuzo/bliola-patches/compare/v1.2.0-dev.1...v1.2.0-dev.2) (2026-12-27)
 
 ### ✨ New Features
